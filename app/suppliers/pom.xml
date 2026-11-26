@@ -22,11 +22,11 @@
             <artifactId>contracts</artifactId>
             <version>${project.version}</version>
         </dependency>
-        <dependency>
+        <!-- <dependency>
             <groupId>ru.ttravel</groupId>
             <artifactId>common</artifactId>
             <version>${project.version}</version>
-        </dependency>
+        </dependency> -->
 
         <!-- REST-controllers -->
         <dependency>

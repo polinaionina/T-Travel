@@ -23,11 +23,10 @@
     </properties>
 
     <modules>
+        <module>orchestrator</module>
         <module>contracts</module>
         <module>common</module>
-        <!-- <module>reference</module> -->
-        <!-- <module>suppliers</module> -->
-        <module>orchestrator</module>
-        <module>auth</module>
+        <module>suppliers</module>
+        <module>reference</module>
     </modules>
 </project>
