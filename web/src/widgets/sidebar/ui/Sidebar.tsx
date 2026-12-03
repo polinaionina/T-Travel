@@ -2,6 +2,7 @@ import type { ReactElement } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router';
 
 import { createTripPath, createTripView, homePath, tripViewParam } from '../../../shared/routes';
+import { Brand } from '../../../shared/ui/brand';
 import createTripActiveIcon from '../assets/create-trip-active.svg?no-inline';
 import createTripIcon from '../assets/create-trip.svg?no-inline';
 import settingsIcon from '../assets/settings.svg?no-inline';
@@ -20,11 +21,8 @@ export function Sidebar(): ReactElement {
     return (
         <aside className={styles.sidebar}>
             <div className={styles.top}>
-                <Link className={styles.brand} to={homePath}>
-                    <span className={styles.brandMark} aria-hidden="true">
-                        Т
-                    </span>
-                    Т-Путешествия
+                <Link className={styles.brandLink} to={homePath}>
+                    <Brand />
                 </Link>
 
                 <nav aria-label="Основная навигация">

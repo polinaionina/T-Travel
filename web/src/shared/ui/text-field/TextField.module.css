@@ -1,0 +1,42 @@
+.field {
+    display: grid;
+    gap: 8px;
+    min-inline-size: 0;
+}
+
+.label {
+    font-weight: 500;
+    line-height: 20px;
+}
+
+.input {
+    inline-size: 100%;
+    min-block-size: 62px;
+    padding: var(--space-20);
+    border: 1px solid rgb(116 130 151 / 30%);
+    border-radius: 9px;
+    background-color: #fff;
+    color: var(--color-text);
+    font: inherit;
+    font-size: 16px;
+    line-height: 20px;
+}
+
+.input::placeholder {
+    color: #67758a;
+    opacity: 1;
+}
+
+.input:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: -2px;
+}
+
+.input[aria-invalid='true'] {
+    border-color: #b42318;
+}
+
+.error {
+    color: #b42318;
+    line-height: 20px;
+}

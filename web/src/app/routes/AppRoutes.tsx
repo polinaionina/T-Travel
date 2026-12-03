@@ -1,9 +1,17 @@
 import type { ReactElement } from 'react';
 import { Link, Route, Routes, useSearchParams } from 'react-router';
 
+import { LoginPage, RegisterPage } from '../../pages/auth';
 import { MyTripsPage } from '../../pages/my-trips';
 import { TripParametersPage } from '../../pages/trip-parameters';
-import { createTripView, homePath, tripViewParam } from '../../shared/routes';
+import {
+    createTripView,
+    homePath,
+    loginPath,
+    registerPath,
+    tripViewParam,
+} from '../../shared/routes';
+import { AuthLayout } from '../layouts/AuthLayout';
 import { RootLayout } from '../layouts/RootLayout';
 
 function TripsRoute(): ReactElement {
@@ -18,6 +26,10 @@ function TripsRoute(): ReactElement {
 export function AppRoutes(): ReactElement {
     return (
         <Routes>
+            <Route element={<AuthLayout />}>
+                <Route path={loginPath} element={<LoginPage />} />
+                <Route path={registerPath} element={<RegisterPage />} />
+            </Route>
             <Route element={<RootLayout />}>
                 <Route index element={<TripsRoute />} />
                 <Route
