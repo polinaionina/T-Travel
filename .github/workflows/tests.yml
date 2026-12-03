@@ -4,9 +4,24 @@ on:
   pull_request:
     branches:
       - main
+    paths:
+      - 'app/**/*.java'
+      - 'app/**/*.xml'
+      - 'app/**/*.yml'
+      - 'app/**/*.yaml'
+      - 'app/**/*.properties'
+      - '.github/workflows/**'
+
   push:
     branches:
       - main
+    paths:
+      - 'app/**/*.java'
+      - 'app/**/*.xml'
+      - 'app/**/*.yml'
+      - 'app/**/*.yaml'
+      - 'app/**/*.properties'
+      - '.github/workflows/**'
 
 permissions:
   contents: read
@@ -28,4 +43,4 @@ jobs:
           cache: maven
 
       - name: Run Maven tests
-        run: mvn -B -f app/orchestrator/pom.xml test
+        run: mvn -B -f app/pom.xml clean verify
