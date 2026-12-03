@@ -58,7 +58,9 @@ CANCELLED: отменено, брони сняты, деньги не списа
 
 ## 4. Таблица переходов OrderStateMachine
 
-![alt](image.png)
+Диаграмма показывает переходы заказа. У его компонентов своя машина состояний, `ComponentStateMachine`. При успешном резервировании компонент переходит из `RESERVING` в `RESERVED`.
+
+![Диаграмма переходов заказа](image.png)
 
 ## 5. Основной сценарий
 
@@ -78,7 +80,7 @@ CANCELLED: отменено, брони сняты, деньги не списа
 3. получает предложение, фиксирует цену и снимок;
 4. создаёт новый OrderComponent в PENDING с нужным stepNo;
 5. вызывает ComponentProcessor.reserve (синхронно, пользователь ждёт на странице): статус RESERVING, запись в ComponentAttempt, вызов SupplierClient.reserve с ключом {orderId}:{componentId}:RESERVE;
-6. при успехе сохраняет externalBookingId, ставит deadlineAt (срок удержания, 15 минут), статус RESERVED, пересчитывает total_price;
+6. при успехе сохраняет externalBookingId и deadlineAt (срок удержания, 15 минут), переводит компонент в RESERVED и пересчитывает total_price;
 7. записывает событие COMPONENT_RESERVED и возвращает OrderView.
 
 Итоговый экран. Web показывает состав заказа, цену и таймер до deadlineAt. Пользователь нажимает «Подтвердить»: POST /orders/{id}/submit.
