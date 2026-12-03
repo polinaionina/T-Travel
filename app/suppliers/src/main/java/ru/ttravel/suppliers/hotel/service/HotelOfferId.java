@@ -11,7 +11,11 @@ public record HotelOfferId(Long roomTypeId, LocalDate checkIn, LocalDate checkOu
         if (value == null) {
             return null;
         }
+<<<<<<< HEAD
         String[] p = value.split("_", -1);
+=======
+        String[] p = value.split("_");
+>>>>>>> 30e8173 (fix hotel and add hotel service and controller)
         if (p.length != 4 || !PREFIX.equals(p[0])) {
             return null;
         }

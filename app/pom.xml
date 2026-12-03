@@ -25,7 +25,7 @@
     <modules>
         <module>orchestrator</module>
         <module>contracts</module>
-        <module>common</module>
+        <!-- <module>common</module> -->
         <module>suppliers</module>
         <module>reference</module>
     </modules>

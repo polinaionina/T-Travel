@@ -16,7 +16,7 @@ public class Airport {
     private String code;
 
     @Column(name = "city_id", nullable = false)
-    private Integer cityId;
+    private Long cityId;
 
     @Column(name = "name", nullable = false)
     private String name;
@@ -39,7 +39,7 @@ public class Airport {
      * @param name     airport name
      * @param timezone timezone where the airport is located
      */
-    public Airport(String code, Integer cityId, String name, String timezone) {
+    public Airport(String code, Long cityId, String name, String timezone) {
         this.code = code;
         this.cityId = cityId;
         this.name = name;
@@ -54,11 +54,11 @@ public class Airport {
         this.code = code;
     }
 
-    public Integer getCityId() {
+    public Long getCityId() {
         return cityId;
     }
 
-    public void setCityId(Integer cityId) {
+    public void setCityId(Long cityId) {
         this.cityId = cityId;
     }
 

@@ -1,6 +1,17 @@
 package ru.ttravel.reference.api;
 import org.springframework.http.HttpStatus;
 
+import java.util.List;
+
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
+import ru.ttravel.contracts.reference.CityDto;
+import ru.ttravel.reference.domain.City;
+import ru.ttravel.reference.repository.CityRepository;
+
 @RestController
 @RequestMapping("/cities")
 public class CityController {
