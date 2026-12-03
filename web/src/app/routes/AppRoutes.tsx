@@ -1,9 +1,9 @@
+import { lazy, Suspense } from 'react';
 import type { ReactElement } from 'react';
 import { Link, Route, Routes, useSearchParams } from 'react-router';
 
 import { LoginPage, RegisterPage } from '../../pages/auth';
 import { MyTripsPage } from '../../pages/my-trips';
-import { TripParametersPage } from '../../pages/trip-parameters';
 import {
     createTripView,
     homePath,
@@ -14,10 +14,18 @@ import {
 import { AuthLayout } from '../layouts/AuthLayout';
 import { RootLayout } from '../layouts/RootLayout';
 
+const TripParametersPage = lazy(() =>
+    import('../../pages/trip-parameters').then((module) => ({
+        default: module.TripParametersPage,
+    })),
+);
+
 function TripsRoute(): ReactElement {
     const [searchParams] = useSearchParams();
     return searchParams.get(tripViewParam) === createTripView ? (
-        <TripParametersPage />
+        <Suspense fallback={<p role="status">Загружаем форму поездки…</p>}>
+            <TripParametersPage />
+        </Suspense>
     ) : (
         <MyTripsPage />
     );
