@@ -1,40 +1,44 @@
 import type { ReactElement } from 'react';
 
 import { createTripPath } from '../../../shared/routes';
-import { ButtonLink } from '../../../shared/ui/button';
-import emptyTripsIllustration from '../assets/empty-trips.svg?no-inline';
+import { Button, ButtonLink } from '../../../shared/ui/button';
+import { useTrips } from '../model/useTrips';
+import { MyTripsEmptyState } from './MyTripsEmptyState';
+import { MyTripsList } from './MyTripsList';
 import styles from './MyTripsPage.module.css';
 
 export function MyTripsPage(): ReactElement {
+    const { state, retry } = useTrips();
+    const orders = state.status === 'ready' ? state.orders : null;
+    const hasTrips = orders !== null && orders.length > 0;
+
     return (
         <div className={styles.page}>
-            <h1 className={styles.title}>Мои поездки</h1>
-            <section className={styles.emptyState} aria-labelledby="empty-trips-title">
-                <div className={styles.illustrationFrame}>
-                    <img
-                        className={styles.illustration}
-                        src={emptyTripsIllustration}
-                        alt=""
-                        width={249}
-                        height={204}
-                    />
-                </div>
-                <div className={styles.emptyContent}>
-                    <div>
-                        <h2 className={styles.emptyTitle} id="empty-trips-title">
-                            Здесь пока нет поездок
-                        </h2>
-                        <p className={styles.description}>
-                            Самое время запланировать своё путешествие.
-                            <br />
-                            Создайте первую поездку, а мы поможем организовать всё в одном месте
-                        </p>
-                    </div>
+            <div className={styles.pageHeader}>
+                <h1>Мои поездки</h1>
+                {hasTrips && (
                     <ButtonLink className={styles.createTripLink} to={createTripPath}>
                         Создать поездку
                     </ButtonLink>
+                )}
+            </div>
+            {state.status === 'loading' && (
+                <p className={styles.feedbackText} role="status">
+                    Загружаем поездки…
+                </p>
+            )}
+            {state.status === 'error' && (
+                <div className={styles.errorState}>
+                    <p className={styles.feedbackText} role="alert">
+                        Не удалось загрузить поездки
+                    </p>
+                    <Button variant="secondary" onClick={retry}>
+                        Повторить
+                    </Button>
                 </div>
-            </section>
+            )}
+            {orders?.length === 0 && <MyTripsEmptyState />}
+            {hasTrips && <MyTripsList orders={orders} />}
         </div>
     );
 }

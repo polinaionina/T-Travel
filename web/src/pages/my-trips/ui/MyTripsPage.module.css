@@ -3,9 +3,12 @@
     gap: 24px;
 }
 
-.title {
+.pageHeader {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
+    justify-content: space-between;
+    gap: var(--space-10);
     min-block-size: 48px;
 }
 
@@ -52,7 +55,18 @@
     line-height: normal;
 }
 
-.emptyContent .createTripLink {
+.page .createTripLink {
     inline-size: 220px;
     font-size: 17px;
+}
+
+.feedbackText {
+    margin: 0;
+    color: var(--color-text-muted);
+}
+
+.errorState {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-10);
 }

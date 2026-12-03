@@ -1,0 +1,54 @@
+.section {
+    display: grid;
+    gap: 12px;
+}
+
+.heading {
+    margin: 0;
+    font-size: 22px;
+    font-weight: var(--font-weight-semibold);
+    line-height: 27px;
+}
+
+.list {
+    display: grid;
+    gap: var(--space-10);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.card {
+    display: grid;
+    align-content: start;
+    gap: 9px;
+    inline-size: min(540px, 100%);
+    min-block-size: 164px;
+    padding: 26px 28px;
+    border-radius: 16px;
+    background-color: #fff;
+    line-height: normal;
+    overflow-wrap: anywhere;
+}
+
+.title,
+.detail,
+.status {
+    margin: 0;
+}
+
+.title {
+    font-size: 22px;
+    font-weight: var(--font-weight-semibold);
+}
+
+.detail {
+    color: #5d6b7f;
+    font-size: 16px;
+}
+
+.status {
+    color: var(--color-accent);
+    font-size: 15px;
+    font-weight: 500;
+}
