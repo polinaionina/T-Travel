@@ -28,5 +28,6 @@
         <!-- <module>reference</module> -->
         <!-- <module>suppliers</module> -->
         <module>orchestrator</module>
+        <module>auth</module>
     </modules>
 </project>
