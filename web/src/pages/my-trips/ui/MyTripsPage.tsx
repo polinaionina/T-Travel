@@ -1,13 +1,16 @@
 import type { ReactElement } from 'react';
-import { Link } from 'react-router';
 
 import { createTripPath } from '../../../shared/routes';
+import { ButtonLink } from '../../../shared/ui/button';
+import styles from './MyTripsPage.module.css';
 
 export function MyTripsPage(): ReactElement {
     return (
         <>
             <h1>Мои поездки</h1>
-            <Link to={createTripPath}>Создать поездку</Link>
+            <ButtonLink className={styles.createTripLink} to={createTripPath}>
+                Создать поездку
+            </ButtonLink>
         </>
     );
 }

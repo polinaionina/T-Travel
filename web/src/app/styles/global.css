@@ -1,0 +1,27 @@
+@import '../../shared/styles/tokens.css';
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background-color: var(--color-background);
+    color: var(--color-text);
+    font-family: var(--font-family), serif;
+    font-size: var(--font-size-body);
+    line-height: 1.5;
+}
+
+h1 {
+    margin: 0;
+    font-size: var(--font-size-heading);
+    font-weight: var(--font-weight-bold);
+    line-height: 1.4;
+}
+
+a {
+    color: var(--color-accent);
+}
