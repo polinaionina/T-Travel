@@ -1,0 +1,4 @@
+export const homePath = '/';
+export const tripViewParam = 'view';
+export const createTripView = 'create-trip';
+export const createTripPath = `${homePath}?${tripViewParam}=${createTripView}`;
