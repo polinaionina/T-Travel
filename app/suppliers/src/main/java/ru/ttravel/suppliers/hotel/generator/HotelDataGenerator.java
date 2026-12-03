@@ -6,6 +6,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+import java.util.Comparator;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
@@ -13,6 +14,8 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import ru.ttravel.suppliers.ReferenceClient;
+import ru.ttravel.contracts.reference.CityDto;
 import ru.ttravel.suppliers.hotel.domain.Hotel;
 import ru.ttravel.suppliers.hotel.domain.RoomAvailability;
 import ru.ttravel.suppliers.hotel.domain.RoomType;
@@ -28,18 +31,10 @@ import ru.ttravel.suppliers.hotel.repository.RoomTypeRepository;
  */
 @Component
 public class HotelDataGenerator implements ApplicationRunner {
-    private record City(String name, double lat, double lon) {}
 
     private record TypeTemplate(String code, String name, int capacity,
                                 double priceFactor, int minRooms, int maxRooms) {}
 
-    private static final List<City> CITIES = List.of(
-            new City("Moscow", 55.7558, 37.6173),
-            new City("Saint Petersburg", 59.9343, 30.3351),
-            new City("Sochi", 43.5855, 39.7231),
-            new City("Kazan", 55.7961, 49.1064),
-            new City("Kaliningrad", 54.7104, 20.4522),
-            new City("Yekaterinburg", 56.8389, 60.6057));
 
     private static final List<TypeTemplate> TYPES = List.of(
             new TypeTemplate("STANDARD", "Standard room", 2, 1.0, 5, 12),
@@ -57,6 +52,7 @@ public class HotelDataGenerator implements ApplicationRunner {
     private final HotelRepository hotels;
     private final RoomTypeRepository roomTypes;
     private final RoomAvailabilityRepository availability;
+    private final ReferenceClient referenceClient;
 
     private final long seed;
     private final int daysAhead;
@@ -64,11 +60,13 @@ public class HotelDataGenerator implements ApplicationRunner {
     public HotelDataGenerator(HotelRepository hotels,
                               RoomTypeRepository roomTypes,
                               RoomAvailabilityRepository availability,
+                                ReferenceClient referenceClient,
                               @Value("${simulator.hotel.seed:67}") long seed,
                               @Value("${simulator.hotel.days-ahead:90}") int daysAhead) {
         this.hotels = hotels;
         this.roomTypes = roomTypes;
         this.availability = availability;
+        this.referenceClient = referenceClient;
         this.seed = seed;
         this.daysAhead = daysAhead;
     }
@@ -81,21 +79,24 @@ public class HotelDataGenerator implements ApplicationRunner {
         }
         Random random = new Random(seed);
         LocalDate firstNight = LocalDate.now(ZoneOffset.UTC).plusDays(1);
-
-        for (City city : CITIES) {
+        List<CityDto> cities = referenceClient.loadCities().stream()
+                .sorted(Comparator.comparing(CityDto::id))
+                .toList();
+        for (CityDto city : cities) {
             for (int i = 0; i < HOTELS_PER_CITY; i++) {
                 generateHotel(city, random, firstNight);
             }
         }
     }
 
-    private void generateHotel(City city, Random random, LocalDate firstNight) {
+
+    private void generateHotel(CityDto city, Random random, LocalDate firstNight) {
         int stars = 3 + random.nextInt(3);
         Hotel hotel = hotels.save(new Hotel(
                 NAME_PREFIXES[random.nextInt(NAME_PREFIXES.length)] + " "
                         + city.name() + " "
                         + NAME_SUFFIXES[random.nextInt(NAME_SUFFIXES.length)],
-                city.name(),
+                city.id(),
                 "st. " + STREETS[random.nextInt(STREETS.length)] + ", " + (1 + random.nextInt(120)),
                 stars,
                 true,

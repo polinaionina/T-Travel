@@ -28,7 +28,7 @@ public class Hotel {
     private String name;
 
     @Column(name = "city_id", nullable = false)
-    private Integer cityId;
+    private Long cityId;
 
     @Column(name = "address", nullable = false)
     private String address;
@@ -61,7 +61,7 @@ public class Hotel {
      * @param lat     latitude, may be {@code null}
      * @param lon     longitude, may be {@code null}
      */
-    public Hotel(String name, Integer cityId, String address, Integer stars, 
+    public Hotel(String name, Long cityId, String address, Integer stars, 
         Boolean status, Double lat, Double lon) {
             this.name = name;
             this.cityId = cityId;
@@ -88,11 +88,11 @@ public class Hotel {
         this.name = name;
     }
 
-    public Integer getCityId() {
+    public Long getCityId() {
         return cityId;
     }
 
-    public void setCityId(Integer cityId) {
+    public void setCityId(Long cityId) {
         this.cityId = cityId;
     }
 

@@ -12,10 +12,11 @@ import ru.ttravel.contracts.supplier.models.SupplierOperationStatus;
 import ru.ttravel.contracts.supplier.request.ReserveRequest;
 import ru.ttravel.contracts.supplier.response.ReserveResponse;
 import ru.ttravel.suppliers.airline.domain.Booking;
-import ru.ttravel.suppliers.airline.domain.BookingStatus;
+import ru.ttravel.suppliers.models.BookingStatus;
 import ru.ttravel.suppliers.airline.domain.Flight;
 import ru.ttravel.suppliers.airline.domain.FlightFare;
-import ru.ttravel.suppliers.airline.repository.BookingRepository;
+import ru.ttravel.suppliers.airline.repository.AirlineBookingRepository;
+import ru.ttravel.suppliers.airline.repository.AirlineBookingRepository;
 import ru.ttravel.suppliers.airline.repository.FlightFareRepository;
 
 @Component
@@ -24,9 +25,9 @@ public class AirlineReserveTx {
     private static final String CURRENCY = "RUB";
 
     private final FlightFareRepository fares;
-    private final BookingRepository bookings;
+    private final AirlineBookingRepository bookings;
 
-    public AirlineReserveTx(FlightFareRepository fares, BookingRepository bookings) {
+    public AirlineReserveTx(FlightFareRepository fares, AirlineBookingRepository bookings) {
         this.fares = fares;
         this.bookings = bookings;
     }

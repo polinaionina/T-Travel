@@ -28,8 +28,9 @@ import java.time.ZoneOffset;
  * <p>
  * The status and cancellation time are changed only together, via {@link #cancel()}.
  */
-@Entity
-@Table(name = "booking")
+
+@Entity(name = "AirlineBooking")
+@Table(name = "airline_booking")
 public class Booking {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

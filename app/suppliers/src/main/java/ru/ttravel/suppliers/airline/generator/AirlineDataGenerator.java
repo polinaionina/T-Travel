@@ -96,7 +96,7 @@ public class AirlineDataGenerator implements ApplicationRunner{
                 new Aircraft("73H", "Boeing 737-800", 189)));
     }
 
-    private static Integer cityId(Map<String, CityDto> cities, String code) {
+    private static Long cityId(Map<String, CityDto> cities, String code) {
         CityDto city = cities.get(code);
         if (city == null) {
             throw new IllegalStateException("City not found in reference service: " + code);

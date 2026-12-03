@@ -10,6 +10,8 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
@@ -17,6 +19,7 @@ import jakarta.persistence.UniqueConstraint;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import ru.ttravel.suppliers.models.BookingStatus;
 
 /**
  * A room reservation in the hotel simulator.
@@ -29,8 +32,8 @@ import java.time.ZoneOffset;
  * <p>
  * The status and the cancellation time are changed only together, via {@link #cancel()}.
  */
-@Entity
-@Table(name = "booking")
+@Entity(name = "HotelBooking")
+@Table(name = "hotel_booking")
 public class Booking {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -61,6 +64,7 @@ public class Booking {
     private String requestId;
 
     /** Booking state: {@code CONFIRMED} or {@code CANCELLED}. */
+    @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false)
     private BookingStatus status;
 
