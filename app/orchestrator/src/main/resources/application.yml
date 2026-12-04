@@ -1,0 +1,26 @@
+server:
+  port: 8082
+
+suppliers:
+  url: http://localhost:8085
+
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5433/reference
+    username: postgres
+    password: Polina2112!
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        default_schema: orchestrator
+    show-sql: true
+
+  flyway:
+    enabled: true
+    schemas: orchestrator
+    default-schema: orchestrator
+    create-schemas: true

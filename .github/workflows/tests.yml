@@ -1,0 +1,46 @@
+name: Unit Tests
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'app/**/*.java'
+      - 'app/**/*.xml'
+      - 'app/**/*.yml'
+      - 'app/**/*.yaml'
+      - 'app/**/*.properties'
+      - '.github/workflows/**'
+
+  push:
+    branches:
+      - main
+    paths:
+      - 'app/**/*.java'
+      - 'app/**/*.xml'
+      - 'app/**/*.yml'
+      - 'app/**/*.yaml'
+      - 'app/**/*.properties'
+      - '.github/workflows/**'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Run unit tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      - name: Run Maven tests
+        run: mvn -B -f app/pom.xml clean verify
