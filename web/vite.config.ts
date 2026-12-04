@@ -1,8 +1,6 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv } from 'vite';
 
-import { ordersDemo } from './dev/orders-demo.js';
-
 // https://vite.dev/config/
 export default defineConfig(({ command, isPreview, mode }) => {
     const { ORCHESTRATOR_URL } = loadEnv(mode, process.cwd(), 'ORCHESTRATOR_URL');
@@ -10,7 +8,10 @@ export default defineConfig(({ command, isPreview, mode }) => {
     const useDemo = command === 'serve' && !isPreview && !orchestratorUrl;
 
     return {
-        plugins: [react(), useDemo && ordersDemo()],
+        plugins: [react()],
+        define: {
+            'import.meta.env.VITE_ENABLE_MSW': JSON.stringify(String(useDemo)),
+        },
         server: {
             proxy: useDemo
                 ? undefined

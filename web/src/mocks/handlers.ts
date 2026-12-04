@@ -1,0 +1,86 @@
+import { http, HttpResponse } from 'msw/http';
+
+const demoUser = {
+    id: '8',
+    email: 'new-traveler@example.test',
+    password: 'demo1234',
+};
+
+function dateOffset(days: number): string {
+    const date = new Date();
+    date.setUTCDate(date.getUTCDate() + days);
+    return date.toISOString().slice(0, 10);
+}
+
+const demoOrders = [
+    {
+        id: 101,
+        title: 'Выходные в Стамбуле',
+        destination: 'Стамбул',
+        country: 'Турция',
+        dateFrom: dateOffset(16),
+        dateTo: dateOffset(19),
+        status: 'CONFIRMED',
+    },
+    {
+        id: 102,
+        title: 'Зимние каникулы в Альпах',
+        destination: 'Альпы',
+        country: 'Швейцария',
+        dateFrom: dateOffset(37),
+        dateTo: dateOffset(43),
+        status: 'CONFIRMED',
+    },
+    {
+        id: 103,
+        title: 'Отдых на Санторини',
+        destination: 'Санторини',
+        country: 'Греция',
+        dateFrom: dateOffset(-181),
+        dateTo: dateOffset(-174),
+        status: 'CONFIRMED',
+    },
+];
+
+export const handlers = [
+    http.post('/auth/login', async ({ request }) => {
+        const credentials: unknown = await request.json().catch(() => null);
+
+        if (
+            !credentials ||
+            typeof credentials !== 'object' ||
+            !('email' in credentials) ||
+            typeof credentials.email !== 'string' ||
+            credentials.email.trim().toLowerCase() !== demoUser.email ||
+            !('password' in credentials) ||
+            credentials.password !== demoUser.password
+        ) {
+            return HttpResponse.json({ code: 'INVALID_CREDENTIALS' }, { status: 401 });
+        }
+
+        return HttpResponse.json({ userId: demoUser.id });
+    }),
+    http.get('/orders', ({ request }) => {
+        const { searchParams } = new URL(request.url);
+        const userId = searchParams.get('userId')?.trim();
+        const page = Number(searchParams.get('page') ?? '0');
+        const size = Number(searchParams.get('size') ?? '50');
+
+        if (
+            !userId ||
+            !Number.isSafeInteger(page) ||
+            page < 0 ||
+            !Number.isSafeInteger(size) ||
+            size < 1
+        ) {
+            return HttpResponse.json(
+                { code: 'VALIDATION_ERROR', message: 'Invalid orders query' },
+                { status: 400 },
+            );
+        }
+
+        const orders = userId === demoUser.id ? [] : demoOrders;
+        const content = orders.slice(page * size, (page + 1) * size);
+        return HttpResponse.json({ content, totalPages: Math.ceil(orders.length / size) });
+    }),
+];

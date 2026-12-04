@@ -6,10 +6,19 @@ import '@fontsource-variable/inter';
 import { AppRoutes } from './routes/AppRoutes';
 import './styles/global.css';
 
-createRoot(document.getElementById('root')!).render(
-    <StrictMode>
-        <BrowserRouter>
-            <AppRoutes />
-        </BrowserRouter>
-    </StrictMode>,
-);
+async function startApp(): Promise<void> {
+    if (import.meta.env.DEV && import.meta.env.VITE_ENABLE_MSW === 'true') {
+        const { worker } = await import('../mocks/browser');
+        await worker.start();
+    }
+
+    createRoot(document.getElementById('root')!).render(
+        <StrictMode>
+            <BrowserRouter>
+                <AppRoutes />
+            </BrowserRouter>
+        </StrictMode>,
+    );
+}
+
+void startApp();

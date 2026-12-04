@@ -8,6 +8,7 @@ interface AuthFormProps {
     description: ReactNode;
     children: ReactNode;
     submitLabel: string;
+    isSubmitting?: boolean;
     alternative: ReactNode;
     onSubmit: FormEventHandler<HTMLFormElement>;
 }
@@ -17,6 +18,7 @@ export function AuthForm({
     description,
     children,
     submitLabel,
+    isSubmitting,
     alternative,
     onSubmit,
 }: AuthFormProps): ReactElement {
@@ -27,7 +29,7 @@ export function AuthForm({
                 <p className={styles.description}>{description}</p>
             </div>
             {children}
-            <Button className={styles.submit} type="submit">
+            <Button className={styles.submit} type="submit" disabled={isSubmitting}>
                 {submitLabel}
             </Button>
             <div className={styles.alternative}>{alternative}</div>
