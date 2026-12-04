@@ -182,20 +182,25 @@
 }
 
 .destination {
+    grid-template-columns: minmax(0, 1fr);
     gap: 16px;
     padding: 24px;
 }
 
 .photo {
     position: relative;
+    inline-size: 100%;
     aspect-ratio: 382 / 406;
+    overflow: hidden;
+    border-radius: var(--radius-md);
 }
 
 .photo > img {
-    display: block;
-    inline-size: 100%;
-    block-size: 100%;
-    object-fit: cover;
+    position: absolute;
+    inset-block-start: -2.71%;
+    inset-inline-start: -21.77%;
+    inline-size: 145.58%;
+    block-size: 105.42%;
 }
 
 .country {
@@ -211,6 +216,7 @@
     font-size: 12px;
     font-weight: var(--font-weight-semibold);
     line-height: normal;
+    white-space: nowrap;
 }
 
 .destinationTitle {
