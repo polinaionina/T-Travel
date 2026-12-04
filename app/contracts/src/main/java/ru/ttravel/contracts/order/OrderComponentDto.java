@@ -2,16 +2,19 @@ package ru.ttravel.contracts.order;
 
 import ru.ttravel.contracts.offer.OfferType;
 
-import java.math.BigDecimal;
-import java.util.UUID;
+import java.time.OffsetDateTime;
 
 public record OrderComponentDto(
-        UUID id,
+        Long id,
         OfferType type,
+        Integer stepNo,
         String status,
-        BigDecimal price,
+        Long price,
         String currency,
         String offerId,
         String externalBookingId,
-        Object offer
+        OffsetDateTime deadlineAt,
+        Object offer,
+        Integer attemptsCount,
+        String lastError
 ) {}

@@ -1,11 +1,15 @@
 package ru.ttravel.contracts.order;
 
 import java.time.OffsetDateTime;
-import java.util.UUID;
 
 public record OrderEventDto(
-        UUID id,
+        Long id,
+        Long orderId,
+        Long componentId,
         String eventType,
-        String description,
+        String fromStatus,
+        String toStatus,
+        String reason,
+        Object payload,
         OffsetDateTime createdAt
 ) {}

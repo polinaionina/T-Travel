@@ -107,4 +107,19 @@ public class NotificationService {
 
         notification.markRead();
     }
+
+    @Transactional
+    public void markAsRead(Long notificationId)
+            throws NotificationNotFoundException {
+
+        Notification notification = notificationRepository
+                .findById(notificationId)
+                .orElseThrow(() ->
+                        new NotificationNotFoundException(notificationId)
+                );
+
+        log.debug("Notification marked as read: notificationId={}", notificationId);
+
+        notification.markRead();
+    }
 }

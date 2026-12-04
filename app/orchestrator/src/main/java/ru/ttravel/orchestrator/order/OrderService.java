@@ -38,6 +38,8 @@ public class OrderService {
         ComponentStatus.RESERVING
     );
 
+    public record CreateOrderResult(TripOrder order, boolean created) {}
+
     public OrderService(
         OrderRepository orderRepository,
         IdempotencyService idempotencyService,
@@ -46,6 +48,48 @@ public class OrderService {
         this.orderRepository = orderRepository;
         this.idempotencyService = idempotencyService;
         this.orderTransitionService = orderTransitionService;
+    }
+
+    @Transactional
+    public CreateOrderResult createOrder(Long userId, String idempotencyKey)
+            throws OrchestratorException {
+
+        var existing = idempotencyService.findExistingOrder(userId, idempotencyKey);
+
+        if (existing.isPresent()) {
+            return new CreateOrderResult(existing.get(), false);
+        }
+
+        String requestHash = idempotencyService.calculateHash(
+                userId.toString()
+        );
+
+        TripOrder order = new TripOrder(
+                userId,
+                "RUB",
+                idempotencyKey,
+                requestHash
+        );
+        return new CreateOrderResult(orderRepository.save(order), true);
+    }
+
+    @Transactional(readOnly = true)
+    public TripOrder getOrder(Long orderId) throws OrderNotFoundException {
+        return orderRepository.findWithComponentsById(orderId)
+                .orElseThrow(() -> new OrderNotFoundException(orderId));
+    }
+
+    @Transactional(readOnly = true)
+    public Page<TripOrder> getUserOrders(
+            Long userId,
+            OrderStatus status,
+            Pageable pageable
+    ) {
+        if (status == null) {
+            return orderRepository.findByUserId(userId, pageable);
+        }
+
+        return orderRepository.findByUserIdAndStatus(userId, status, pageable);
     }
 
     /**

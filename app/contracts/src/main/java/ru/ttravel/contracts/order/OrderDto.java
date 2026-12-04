@@ -1,18 +1,16 @@
 package ru.ttravel.contracts.order;
 
-import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
-import java.util.UUID;
 
 public record OrderDto(
-        UUID id,
-        UUID userId,
+        Long id,
+        Long userId,
         String status,
-        BigDecimal totalPrice,
+        Long totalPrice,
         String currency,
         String failureReason,
-        String requiredAction,
-        OffsetDateTime holdUntil,
+        OffsetDateTime createdAt,
+        OffsetDateTime updatedAt,
         List<OrderComponentDto> components
 ) {}
