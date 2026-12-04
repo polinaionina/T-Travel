@@ -9,7 +9,7 @@ interface TripPickerProps {
     value: ReactNode;
     icon: string;
     indicator?: string;
-    wide?: boolean;
+    calendar?: boolean;
     invalid?: boolean;
     children: (close: () => void) => ReactNode;
 }
@@ -19,7 +19,7 @@ export function TripPicker({
     value,
     icon,
     indicator,
-    wide,
+    calendar,
     invalid,
     children,
 }: TripPickerProps): ReactElement {
@@ -36,7 +36,9 @@ export function TripPicker({
             <button
                 id={`${id}-trigger`}
                 type="button"
-                className={styles.fieldControl}
+                className={
+                    calendar ? `${styles.fieldControl} ${styles.dateControl}` : styles.fieldControl
+                }
                 aria-haspopup="dialog"
                 aria-expanded={open}
                 aria-controls={open ? id : undefined}
@@ -62,8 +64,8 @@ export function TripPicker({
                 open={open}
                 anchorEl={anchor}
                 onClose={close}
-                anchorOrigin={{ vertical: 'bottom', horizontal: wide ? 'left' : 'right' }}
-                transformOrigin={{ vertical: 'top', horizontal: wide ? 'left' : 'right' }}
+                anchorOrigin={{ vertical: 'bottom', horizontal: calendar ? 'left' : 'right' }}
+                transformOrigin={{ vertical: 'top', horizontal: calendar ? 'left' : 'right' }}
                 slotProps={{
                     paper: {
                         id,
@@ -72,7 +74,7 @@ export function TripPicker({
                         'aria-labelledby': `${id}-label`,
                         sx: {
                             mt: '4px',
-                            width: wide ? 680 : 350,
+                            width: calendar ? 680 : 350,
                             p: '18px',
                             borderRadius: '12px',
                             fontFamily: 'var(--font-family)',

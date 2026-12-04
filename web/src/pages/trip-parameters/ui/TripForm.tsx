@@ -79,7 +79,7 @@ export function TripForm({ value, onChange, onSearch }: TripFormProps): ReactEle
                     value={
                         dates.start ? dateLabel(dates) : <span className={styles.muted}>Когда</span>
                     }
-                    wide
+                    calendar
                     invalid={error === 'dates'}
                 >
                     {(close) => (

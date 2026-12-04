@@ -1,5 +1,4 @@
 import Autocomplete, { createFilterOptions } from '@mui/material/Autocomplete';
-import TextField from '@mui/material/TextField';
 import { useId, useState } from 'react';
 import type { ReactElement } from 'react';
 
@@ -45,9 +44,7 @@ export function CityField({ label, icon, value, onChange }: CityFieldProps): Rea
                 }}
                 onClose={() => setOpen(false)}
                 forcePopupIcon={false}
-                clearText="Очистить"
                 noOptionsText="Город не найден"
-                className={styles.cityField}
                 slotProps={{ paper: { className: styles.citySuggestions } }}
                 renderOption={({ key, ...props }, city) => (
                     <li key={key} {...props}>
@@ -55,28 +52,24 @@ export function CityField({ label, icon, value, onChange }: CityFieldProps): Rea
                         <span className={styles.code}>{city}</span>
                     </li>
                 )}
-                renderInput={(params) => (
-                    <TextField
-                        {...params}
-                        placeholder={label}
-                        slotProps={{
-                            ...params.slotProps,
-                            input: {
-                                ...params.slotProps.input,
-                                startAdornment: <img src={icon} width={20} height={20} alt="" />,
-                                endAdornment: (
-                                    <>
-                                        {value && (
-                                            <span className={styles.code} aria-hidden="true">
-                                                {value}
-                                            </span>
-                                        )}
-                                        {params.slotProps.input.endAdornment}
-                                    </>
-                                ),
-                            },
-                        }}
-                    />
+                renderInput={({ slotProps }) => (
+                    <div
+                        ref={slotProps.input.ref}
+                        onMouseDown={slotProps.input.onMouseDown}
+                        className={`${styles.fieldControl} ${styles.cityControl}`}
+                    >
+                        <img src={icon} width={20} height={20} alt="" />
+                        <input
+                            {...slotProps.htmlInput}
+                            className={styles.cityInput}
+                            placeholder={label}
+                        />
+                        {value && (
+                            <span className={styles.code} aria-hidden="true">
+                                {value}
+                            </span>
+                        )}
+                    </div>
                 )}
             />
         </div>

@@ -55,7 +55,7 @@ export function TripParametersPage(): ReactElement {
             </div>
             <div className={styles.columns}>
                 <TripForm value={parameters} onChange={setParameters} onSearch={search} />
-                {(!parameters.to || parameters.to === 'IST') && <DestinationCard />}
+                <DestinationCard />
             </div>
         </section>
     );

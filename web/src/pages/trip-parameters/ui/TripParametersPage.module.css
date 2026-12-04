@@ -61,6 +61,7 @@
 
 .field {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 8px;
     min-inline-size: 0;
     color: var(--color-text-muted);
@@ -76,8 +77,9 @@
     gap: 12px;
     inline-size: 100%;
     min-inline-size: 0;
-    min-block-size: 58px;
-    padding: 8px 15px;
+    block-size: 58px;
+    padding: 0 15px;
+    overflow: hidden;
     border: 1px solid var(--color-surface);
     border-radius: var(--radius-lg);
     background-color: #f7f9fc;
@@ -92,7 +94,13 @@
     flex: none;
 }
 
+.dateControl {
+    gap: 8px;
+    padding-inline: 11px;
+}
+
 .fieldControl:focus-visible,
+.cityControl:focus-within,
 .fieldControl[aria-expanded='true'] {
     outline: 2px solid var(--color-accent);
     outline-offset: -2px;
@@ -105,49 +113,39 @@
 .fieldValue {
     flex: 1;
     min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .fieldControl[aria-expanded='true'] .indicator {
     rotate: 180deg;
 }
 
-.cityField :global(.MuiOutlinedInput-root) {
-    min-block-size: 58px;
-    gap: 12px;
-    padding: 8px 15px;
-    border-radius: var(--radius-lg);
-    background: #f7f9fc;
-    color: var(--color-text);
-    font: 500 15px / normal var(--font-family);
+.cityControl {
+    display: grid;
+    grid-template-columns: 20px minmax(0, 1fr) 32px;
+    cursor: text;
 }
 
-.cityField :global(.MuiOutlinedInput-root .MuiAutocomplete-input) {
+.cityInput {
+    inline-size: 100%;
     min-inline-size: 0;
     padding: 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: inherit;
+    font: inherit;
 }
 
-.cityField input::placeholder {
+.cityInput::placeholder {
     color: var(--color-text-muted);
     opacity: 1;
 }
 
-.cityField :global(.MuiOutlinedInput-notchedOutline),
-.cityField :global(.MuiOutlinedInput-root:hover .MuiOutlinedInput-notchedOutline) {
-    border-color: var(--color-surface);
-}
-
-.cityField :global(.MuiOutlinedInput-root.Mui-focused .MuiOutlinedInput-notchedOutline) {
-    border-color: var(--color-accent);
-}
-
-.cityField :global(.MuiAutocomplete-endAdornment) {
-    position: static;
-    flex: none;
-}
-
-.cityField :global(.MuiAutocomplete-clearIndicator) {
-    margin: 0;
-    padding: 0;
+.cityControl .code {
+    justify-self: end;
 }
 
 .citySuggestions:global(.MuiAutocomplete-paper) {
