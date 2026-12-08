@@ -43,7 +43,7 @@
 }
 
 .formTitle {
-    font-size: 21px;
+    font-size: 22px;
 }
 
 .note {
@@ -78,14 +78,14 @@
     inline-size: 100%;
     min-inline-size: 0;
     block-size: 58px;
-    padding: 0 15px;
+    padding: 0 16px;
     overflow: hidden;
     border: 1px solid var(--color-surface);
     border-radius: var(--radius-lg);
     background-color: #f7f9fc;
     color: var(--color-text);
     font: inherit;
-    font-size: 15px;
+    font-size: 16px;
     text-align: start;
     cursor: pointer;
 }
@@ -96,7 +96,7 @@
 
 .dateControl {
     gap: 8px;
-    padding-inline: 11px;
+    padding-inline: 12px;
 }
 
 .fieldControl:focus-visible,
@@ -176,7 +176,7 @@
 
 .form .searchButton {
     inline-size: 100%;
-    font-size: 17px;
+    font-size: 18px;
 }
 
 .destination {
@@ -208,7 +208,7 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    padding: 7px 15px 7px 12px;
+    padding: 8px 16px 8px 12px;
     border-radius: 100px;
     background: #fff;
     font-size: 12px;
@@ -218,7 +218,7 @@
 }
 
 .destinationTitle {
-    font-size: 25px;
+    font-size: 26px;
 }
 
 .weather {
@@ -227,7 +227,7 @@
     align-items: center;
     gap: var(--space-10);
     margin: 0;
-    font-size: 13px;
+    font-size: 14px;
     line-height: normal;
 }
 

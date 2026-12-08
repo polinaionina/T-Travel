@@ -26,7 +26,7 @@
 
 .button[data-size='compact'] {
     min-block-size: 39px;
-    padding: var(--space-10) 35px;
+    padding: var(--space-10) 36px;
     border-radius: var(--radius-md);
     font-size: var(--font-size-button-compact);
     font-weight: var(--font-weight-semibold);

@@ -5,8 +5,12 @@
     inline-size: min(300px, 100%);
 }
 
-.tripTypes button + button {
-    margin-inline-start: -1px;
+.tripTypes button + button:not([aria-pressed='true']) {
+    border-inline-start-width: 0;
+}
+
+.tripTypes button:has(+ button[aria-pressed='true']) {
+    border-inline-end-width: 0;
 }
 
 .tripTypes button[aria-pressed='true'],
@@ -39,7 +43,7 @@
 }
 
 .calendar :global(.rdp-caption_label) {
-    font-size: 15px;
+    font-size: 16px;
     font-weight: 500;
     text-transform: capitalize;
 }

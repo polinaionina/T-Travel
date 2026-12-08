@@ -9,7 +9,7 @@
     margin: 0;
     font-size: 22px;
     font-weight: var(--font-weight-semibold);
-    line-height: 27px;
+    line-height: 28px;
 }
 
 .list {
@@ -31,7 +31,7 @@
 .card {
     display: grid;
     align-content: start;
-    gap: 9px;
+    gap: 10px;
     inline-size: min(540px, 100%);
     min-inline-size: 0;
     min-block-size: 164px;
@@ -60,6 +60,6 @@
 
 .status {
     color: var(--color-accent);
-    font-size: 15px;
+    font-size: 16px;
     font-weight: 500;
 }

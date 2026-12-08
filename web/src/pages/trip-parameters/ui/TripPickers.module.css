@@ -14,10 +14,10 @@
 }
 
 .choices button {
-    padding: 7px 10px;
+    padding: 8px 10px;
     border: 1px solid #e7ecf2;
     border-radius: 0;
-    font-size: 13px;
+    font-size: 14px;
 }
 
 .choices button[aria-pressed='true'] {

@@ -14,7 +14,7 @@
     min-block-size: 62px;
     padding: var(--space-20);
     border: 1px solid rgb(116 130 151 / 30%);
-    border-radius: 9px;
+    border-radius: 10px;
     background-color: #fff;
     color: var(--color-text);
     font: inherit;
