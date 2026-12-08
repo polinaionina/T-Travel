@@ -1,9 +1,6 @@
 import { useState } from 'react';
 import type { FormEvent, ReactElement } from 'react';
 
-import { Button } from '../../../shared/ui/button';
-import addPassenger from '../assets/offers/add-passenger.svg?no-inline';
-import deletePassenger from '../assets/offers/delete-passenger.svg?no-inline';
 import styles from './PassengerDetails.module.css';
 
 function Consent(): ReactElement {
@@ -15,30 +12,10 @@ function Consent(): ReactElement {
     );
 }
 
-function PassengerFields({
-    id,
-    index,
-    removable,
-    onRemove,
-}: {
-    id: number;
-    index: number;
-    removable: boolean;
-    onRemove: () => void;
-}): ReactElement {
+function PassengerFields({ number }: { number: number }): ReactElement {
     return (
         <section className={styles.card}>
-            <header className={styles.heading}>
-                <h2>Пассажир {index + 1}</h2>
-                <button
-                    type="button"
-                    disabled={!removable}
-                    onClick={onRemove}
-                    aria-label={`Удалить пассажира ${index + 1}`}
-                >
-                    <img alt="" src={deletePassenger} width={20} height={20} />
-                </button>
-            </header>
+            <h2>Пассажир {number}</h2>
             <div className={styles.fields}>
                 <input
                     aria-label="Фамилия"
@@ -60,10 +37,10 @@ function PassengerFields({
                 </label>
                 <div className={styles.gender} role="group" aria-label="Пол">
                     <label>
-                        <input type="radio" name={`gender-${id}`} required value="female" />Ж
+                        <input type="radio" name={`gender-${number}`} required value="female" />Ж
                     </label>
                     <label>
-                        <input type="radio" name={`gender-${id}`} required value="male" />М
+                        <input type="radio" name={`gender-${number}`} required value="male" />М
                     </label>
                 </div>
                 <label className={styles.control}>
@@ -97,17 +74,7 @@ function PassengerFields({
 }
 
 export function PassengerDetails({ count }: { count: number }): ReactElement {
-    const [passengers, setPassengers] = useState(() =>
-        Array.from({ length: Math.min(count, 30) }, (_, index) => index + 1),
-    );
-    const [nextId, setNextId] = useState(passengers.length + 1);
     const [completed, setCompleted] = useState(false);
-
-    function add(): void {
-        setPassengers((previous) => [...previous, nextId]);
-        setNextId((previous) => previous + 1);
-        setCompleted(false);
-    }
 
     function submit(event: FormEvent<HTMLFormElement>): void {
         event.preventDefault();
@@ -152,24 +119,9 @@ export function PassengerDetails({ count }: { count: number }): ReactElement {
                     должны совпадать
                 </p>
             </div>
-            {passengers.map((id, index) => (
-                <PassengerFields
-                    key={id}
-                    id={id}
-                    index={index}
-                    removable={passengers.length > 1}
-                    onRemove={() => {
-                        setPassengers((previous) =>
-                            previous.filter((passenger) => passenger !== id),
-                        );
-                        setCompleted(false);
-                    }}
-                />
+            {Array.from({ length: Math.min(count, 30) }, (_, index) => (
+                <PassengerFields key={index + 1} number={index + 1} />
             ))}
-            <Button className={styles.add} variant="secondary" onClick={add}>
-                <img alt="" src={addPassenger} width={13} height={13} />
-                Добавить пассажира
-            </Button>
             {completed && <p role="status">Данные заполнены. Проверка заказа пока недоступна.</p>}
         </form>
     );
