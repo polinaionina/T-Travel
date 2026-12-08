@@ -23,7 +23,7 @@ export function AuthForm({
     onSubmit,
 }: AuthFormProps): ReactElement {
     return (
-        <form className={styles.card} method="post" onSubmit={onSubmit}>
+        <form className={styles.card} method="post" onSubmit={onSubmit} noValidate>
             <div className={styles.intro}>
                 <h1 className={styles.title}>{title}</h1>
                 <p className={styles.description}>{description}</p>

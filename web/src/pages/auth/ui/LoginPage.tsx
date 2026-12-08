@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import type { FormEvent, ReactElement } from 'react';
 import { Link, useNavigate } from 'react-router';
+import { z } from 'zod';
 
 import { homePath, registerPath } from '../../../shared/routes';
 import { TextField } from '../../../shared/ui/text-field';
+import { loginResponseSchema, loginSchema } from '../model/auth-schemas';
 import { AuthForm } from './AuthForm';
 import styles from './AuthForm.module.css';
 
@@ -13,45 +15,57 @@ export function LoginPage({
     onMockSignIn?: (userId: string) => void;
 }): ReactElement {
     const navigate = useNavigate();
-    const [error, setError] = useState('');
+    const [errors, setErrors] = useState<
+        Partial<Record<keyof z.infer<typeof loginSchema>, string[]>>
+    >({});
+    const [signInError, setSignInError] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
+
+    function clearError(field: keyof z.infer<typeof loginSchema>): void {
+        setErrors((previous) => ({ ...previous, [field]: undefined }));
+        setSignInError('');
+    }
 
     async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
         event.preventDefault();
+        setSignInError('');
+        const fields = Object.fromEntries(new FormData(event.currentTarget));
+        const result = loginSchema.safeParse(fields);
+
+        if (!result.success) {
+            setErrors(z.flattenError(result.error).fieldErrors);
+            return;
+        }
+
+        setErrors({});
 
         if (!onMockSignIn) {
             void navigate(homePath, { replace: true });
             return;
         }
 
-        const fields = new FormData(event.currentTarget);
-        setError('');
         setIsSubmitting(true);
 
         try {
             const response = await fetch('/auth/login', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    email: fields.get('email'),
-                    password: fields.get('password'),
-                }),
+                body: JSON.stringify(result.data),
             });
 
             if (response.status === 401) {
-                setError('Неверная почта или пароль');
+                setSignInError('Неверная почта или пароль');
                 return;
             }
 
             if (!response.ok) throw new Error(`Login failed with HTTP ${response.status}`);
 
-            const { userId } = await response.json();
-            if (typeof userId !== 'string' || !userId) throw new Error('Invalid login response');
+            const { userId } = loginResponseSchema.parse(await response.json());
 
             onMockSignIn(userId);
             void navigate(homePath, { replace: true });
         } catch {
-            setError('Не удалось войти. Попробуйте ещё раз');
+            setSignInError('Не удалось войти. Попробуйте ещё раз');
         } finally {
             setIsSubmitting(false);
         }
@@ -83,7 +97,8 @@ export function LoginPage({
                     type="email"
                     autoComplete="username"
                     placeholder="example@mail.ru"
-                    onChange={() => setError('')}
+                    error={errors.email?.[0]}
+                    onChange={() => clearError('email')}
                     required
                 />
                 <TextField
@@ -92,8 +107,8 @@ export function LoginPage({
                     type="password"
                     autoComplete="current-password"
                     placeholder="Введите пароль"
-                    error={error}
-                    onChange={() => setError('')}
+                    error={errors.password?.[0] ?? signInError}
+                    onChange={() => clearError('password')}
                     required
                 />
             </div>

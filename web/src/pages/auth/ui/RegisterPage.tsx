@@ -1,26 +1,35 @@
 import { useState } from 'react';
 import type { FormEvent, ReactElement } from 'react';
 import { Link, useNavigate } from 'react-router';
+import { z } from 'zod';
 
 import { loginPath } from '../../../shared/routes';
 import { TextField } from '../../../shared/ui/text-field';
+import { registerSchema } from '../model/auth-schemas';
 import { AuthForm } from './AuthForm';
 import styles from './AuthForm.module.css';
 
+type RegistrationField = keyof z.infer<typeof registerSchema>;
+
 export function RegisterPage(): ReactElement {
     const navigate = useNavigate();
-    const [passwordMismatch, setPasswordMismatch] = useState(false);
+    const [errors, setErrors] = useState<Partial<Record<RegistrationField, string[]>>>({});
 
-    function clearPasswordError(): void {
-        setPasswordMismatch(false);
+    function clearError(field: RegistrationField): void {
+        setErrors((previous) => ({
+            ...previous,
+            [field]: undefined,
+            ...(field === 'password' ? { passwordConfirmation: undefined } : {}),
+        }));
     }
 
     function handleSubmit(event: FormEvent<HTMLFormElement>): void {
         event.preventDefault();
-        const fields = new FormData(event.currentTarget);
+        const fields = Object.fromEntries(new FormData(event.currentTarget));
+        const result = registerSchema.safeParse(fields);
 
-        if (fields.get('password') !== fields.get('passwordConfirmation')) {
-            setPasswordMismatch(true);
+        if (!result.success) {
+            setErrors(z.flattenError(result.error).fieldErrors);
             return;
         }
 
@@ -47,6 +56,8 @@ export function RegisterPage(): ReactElement {
                     type="text"
                     autoComplete="name"
                     placeholder="Введите фамилию и имя"
+                    error={errors.fullName?.[0]}
+                    onChange={() => clearError('fullName')}
                     required
                 />
                 <TextField
@@ -55,6 +66,8 @@ export function RegisterPage(): ReactElement {
                     type="email"
                     autoComplete="email"
                     placeholder="example@mail.ru"
+                    error={errors.email?.[0]}
+                    onChange={() => clearError('email')}
                     required
                 />
                 <TextField
@@ -63,7 +76,8 @@ export function RegisterPage(): ReactElement {
                     type="password"
                     autoComplete="new-password"
                     placeholder="Придумайте пароль"
-                    onChange={clearPasswordError}
+                    error={errors.password?.[0]}
+                    onChange={() => clearError('password')}
                     required
                 />
                 <TextField
@@ -72,8 +86,8 @@ export function RegisterPage(): ReactElement {
                     type="password"
                     autoComplete="new-password"
                     placeholder="Введите пароль ещё раз"
-                    error={passwordMismatch ? 'Пароли не совпадают' : undefined}
-                    onChange={clearPasswordError}
+                    error={errors.passwordConfirmation?.[0]}
+                    onChange={() => clearError('passwordConfirmation')}
                     required
                 />
             </div>
