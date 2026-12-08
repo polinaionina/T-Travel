@@ -23,7 +23,14 @@ export function TripParametersPage(): ReactElement {
     }
 
     if (query.has('step') && isPlannedTrip(trip)) {
-        return <TripOffers trip={trip} query={query} onChange={setQuery} />;
+        return (
+            <TripOffers
+                key={tripParametersQuery(trip).toString()}
+                trip={trip}
+                query={query}
+                onChange={setQuery}
+            />
+        );
     }
 
     return <TripParametersForm key={query.toString()} initial={trip} onSearch={search} />;

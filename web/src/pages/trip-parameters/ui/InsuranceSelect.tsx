@@ -1,0 +1,81 @@
+import Menu from '@mui/material/Menu';
+import MenuItem from '@mui/material/MenuItem';
+import { useId, useState } from 'react';
+import type { ReactElement } from 'react';
+
+import chevron from '../assets/offers/insurance-chevron.svg?no-inline';
+import styles from './InsuranceSelect.module.css';
+
+interface InsuranceSelectProps {
+    label: string;
+    value: string;
+    options: readonly string[];
+    onChange: (value: string) => void;
+}
+
+export function InsuranceSelect({
+    label,
+    value,
+    options,
+    onChange,
+}: InsuranceSelectProps): ReactElement {
+    const id = useId();
+    const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
+    const open = anchor !== null;
+
+    function close(): void {
+        setAnchor(null);
+    }
+
+    return (
+        <div className={styles.select}>
+            <button
+                type="button"
+                id={`${id}-trigger`}
+                className={styles.trigger}
+                aria-haspopup="menu"
+                aria-expanded={open}
+                aria-controls={open ? `${id}-menu` : undefined}
+                onClick={(event) => setAnchor(event.currentTarget)}
+            >
+                <span className={styles.caption}>
+                    <span className={styles.label}>{label}</span>
+                    <span className={styles.value}>{value}</span>
+                </span>
+                <img className={styles.chevron} src={chevron} width={22} height={22} alt="" />
+            </button>
+            <Menu
+                anchorEl={anchor}
+                open={open}
+                onClose={close}
+                anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
+                transformOrigin={{ vertical: 'top', horizontal: 'left' }}
+                slotProps={{
+                    paper: { className: styles.popup, style: { width: anchor?.offsetWidth } },
+                    list: {
+                        id: `${id}-menu`,
+                        'aria-labelledby': `${id}-trigger`,
+                        className: styles.list,
+                        disablePadding: true,
+                    },
+                }}
+            >
+                {options.map((option) => (
+                    <MenuItem
+                        key={option}
+                        className={styles.option}
+                        role="menuitemradio"
+                        aria-checked={option === value}
+                        selected={option === value}
+                        onClick={() => {
+                            close();
+                            if (option !== value) onChange(option);
+                        }}
+                    >
+                        {option}
+                    </MenuItem>
+                ))}
+            </Menu>
+        </div>
+    );
+}

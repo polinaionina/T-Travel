@@ -14,6 +14,7 @@ const istanbulOffers: readonly HotelOffer[] = [
         price: 42_500,
         distance: '320 м',
         stars: 4,
+        room: 'Стандартный номер для двоих',
     },
     {
         id: 'milport',
@@ -25,6 +26,7 @@ const istanbulOffers: readonly HotelOffer[] = [
         price: 31_000,
         distance: '7,3 км',
         stars: 3,
+        room: 'Стандартный номер',
     },
     {
         id: 'zoom',
@@ -36,6 +38,7 @@ const istanbulOffers: readonly HotelOffer[] = [
         price: 22_800,
         distance: '1,1 км',
         stars: 3,
+        room: 'Стандартный номер',
     },
 ];
 

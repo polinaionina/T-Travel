@@ -1,26 +1,36 @@
-import { useState } from 'react';
+import { useEffect } from 'react';
 import type { FormEvent, ReactElement } from 'react';
+import { useLocation } from 'react-router';
 
+import type { Passenger, PassengerDraft } from '../../../entities/passenger';
 import styles from './PassengerDetails.module.css';
 
-function Consent(): ReactElement {
+function Consent({ accepted = false }: { accepted?: boolean }): ReactElement {
     return (
         <label className={styles.consent}>
-            <input type="checkbox" required />
+            <input type="checkbox" defaultChecked={accepted} required />
             <span>Я даю согласие на обработку персональных данных</span>
         </label>
     );
 }
 
-function PassengerFields({ number }: { number: number }): ReactElement {
+function PassengerFields({
+    number,
+    initial,
+}: {
+    number: number;
+    initial?: Passenger;
+}): ReactElement {
     return (
-        <section className={styles.card}>
+        <section className={styles.card} id={`passenger-${number}`} tabIndex={-1}>
             <h2>Пассажир {number}</h2>
             <div className={styles.fields}>
                 <input
                     aria-label="Фамилия"
                     placeholder="Фамилия"
                     autoComplete="family-name"
+                    name={`surname-${number}`}
+                    defaultValue={initial?.surname}
                     required
                 />
                 <input
@@ -28,24 +38,53 @@ function PassengerFields({ number }: { number: number }): ReactElement {
                     aria-label="Имя"
                     placeholder="Имя"
                     autoComplete="given-name"
+                    name={`givenName-${number}`}
+                    defaultValue={initial?.givenName}
                     required
                 />
-                <input aria-label="Отчество" placeholder="Отчество" />
+                <input
+                    aria-label="Отчество"
+                    placeholder="Отчество"
+                    name={`patronymic-${number}`}
+                    defaultValue={initial?.patronymic}
+                />
                 <label className={styles.control}>
                     <span>Дата рождения</span>
-                    <input type="date" required />
+                    <input
+                        type="date"
+                        name={`birthDate-${number}`}
+                        defaultValue={initial?.birthDate}
+                        required
+                    />
                 </label>
                 <div className={styles.gender} role="group" aria-label="Пол">
                     <label>
-                        <input type="radio" name={`gender-${number}`} required value="female" />Ж
+                        <input
+                            type="radio"
+                            name={`gender-${number}`}
+                            required
+                            value="female"
+                            defaultChecked={initial?.gender === 'female'}
+                        />
+                        Ж
                     </label>
                     <label>
-                        <input type="radio" name={`gender-${number}`} required value="male" />М
+                        <input
+                            type="radio"
+                            name={`gender-${number}`}
+                            required
+                            value="male"
+                            defaultChecked={initial?.gender === 'male'}
+                        />
+                        М
                     </label>
                 </div>
                 <label className={styles.control}>
                     <span>Гражданство</span>
-                    <select defaultValue="Россия">
+                    <select
+                        name={`citizenship-${number}`}
+                        defaultValue={initial?.citizenship ?? 'Россия'}
+                    >
                         <option>Россия</option>
                         <option>Другое</option>
                     </select>
@@ -53,41 +92,76 @@ function PassengerFields({ number }: { number: number }): ReactElement {
                 <input
                     aria-label="Серия и номер паспорта"
                     placeholder="Серия и № паспорта"
+                    name={`documentNumber-${number}`}
+                    defaultValue={initial?.documentNumber}
                     required
                 />
                 <label className={styles.control}>
                     <span>Срок действия</span>
-                    <input type="date" />
+                    <input
+                        type="date"
+                        name={`documentExpiry-${number}`}
+                        defaultValue={initial?.documentExpiry}
+                    />
                 </label>
                 <label className={styles.control}>
                     <span>Тип документа</span>
-                    <select defaultValue="Паспорт РФ">
+                    <select
+                        name={`documentType-${number}`}
+                        defaultValue={initial?.documentType ?? 'Паспорт РФ'}
+                    >
                         <option>Паспорт РФ</option>
                         <option>Загранпаспорт</option>
                         <option>Другой документ</option>
                     </select>
                 </label>
             </div>
-            <Consent />
+            <Consent accepted={Boolean(initial)} />
         </section>
     );
 }
 
-export function PassengerDetails({ count }: { count: number }): ReactElement {
-    const [completed, setCompleted] = useState(false);
+interface PassengerDetailsProps {
+    count: number;
+    initial?: PassengerDraft;
+    onComplete: (draft: PassengerDraft) => void;
+}
+
+export function PassengerDetails({
+    count,
+    initial,
+    onComplete,
+}: PassengerDetailsProps): ReactElement {
+    const { hash } = useLocation();
+    const passengerCount = Math.min(count, 30);
+
+    useEffect(() => {
+        if (/^#passenger-\d+$/.test(hash)) document.getElementById(hash.slice(1))?.focus();
+    }, [hash]);
 
     function submit(event: FormEvent<HTMLFormElement>): void {
         event.preventDefault();
-        setCompleted(true);
+        const fields = new FormData(event.currentTarget);
+        const read = (name: string): string => String(fields.get(name) ?? '').trim();
+        const passengers = Array.from({ length: passengerCount }, (_, index): Passenger => {
+            const number = index + 1;
+            return {
+                surname: read(`surname-${number}`),
+                givenName: read(`givenName-${number}`),
+                patronymic: read(`patronymic-${number}`),
+                birthDate: read(`birthDate-${number}`),
+                gender: read(`gender-${number}`) === 'female' ? 'female' : 'male',
+                citizenship: read(`citizenship-${number}`),
+                documentType: read(`documentType-${number}`),
+                documentNumber: read(`documentNumber-${number}`),
+                documentExpiry: read(`documentExpiry-${number}`),
+            };
+        });
+        onComplete({ email: read('email'), phone: read('phone'), passengers });
     }
 
     return (
-        <form
-            id="passenger-details"
-            className={styles.form}
-            onSubmit={submit}
-            onChange={() => setCompleted(false)}
-        >
+        <form id="passenger-details" className={styles.form} onSubmit={submit}>
             <section className={styles.card}>
                 <h2>Контактная информация</h2>
                 <p>
@@ -100,6 +174,8 @@ export function PassengerDetails({ count }: { count: number }): ReactElement {
                         aria-label="Электронная почта"
                         placeholder="Электронная почта"
                         autoComplete="email"
+                        name="email"
+                        defaultValue={initial?.email}
                         required
                     />
                     <input
@@ -107,10 +183,12 @@ export function PassengerDetails({ count }: { count: number }): ReactElement {
                         aria-label="Номер телефона"
                         placeholder="Номер телефона"
                         autoComplete="tel"
+                        name="phone"
+                        defaultValue={initial?.phone}
                         required
                     />
                 </div>
-                <Consent />
+                <Consent accepted={Boolean(initial)} />
             </section>
             <div className={styles.notice}>
                 <strong>Заполняйте данные как в документе</strong>
@@ -119,10 +197,13 @@ export function PassengerDetails({ count }: { count: number }): ReactElement {
                     должны совпадать
                 </p>
             </div>
-            {Array.from({ length: Math.min(count, 30) }, (_, index) => (
-                <PassengerFields key={index + 1} number={index + 1} />
+            {Array.from({ length: passengerCount }, (_, index) => (
+                <PassengerFields
+                    key={index + 1}
+                    number={index + 1}
+                    initial={initial?.passengers[index]}
+                />
             ))}
-            {completed && <p role="status">Данные заполнены. Проверка заказа пока недоступна.</p>}
         </form>
     );
 }

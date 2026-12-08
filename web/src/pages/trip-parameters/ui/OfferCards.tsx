@@ -29,9 +29,11 @@ export function FlightCard({
                 <strong className={styles.price}>{priceLabel(offer.price)}</strong>
             </header>
             {offer.legs.map((leg, index) => (
-                <div className={styles.leg} key={leg.time}>
+                <div className={styles.leg} key={leg.departure.time}>
                     <div className={styles.legTimes}>
-                        <p>{leg.time}</p>
+                        <p>
+                            {leg.departure.time}–{leg.arrival.time}
+                        </p>
                         <div>
                             <p>{leg.duration}</p>
                             <p className={styles.muted}>Прямой рейс</p>

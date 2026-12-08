@@ -1,0 +1,46 @@
+export interface ReviewFlight {
+    price: number;
+    travelers: number;
+    cabin: string;
+    carriers: readonly { name: string; logo: string; flightNumber?: string }[];
+    legs: readonly {
+        departure: { code: string; time: string };
+        arrival: { code: string; time: string };
+        duration: string;
+        baggage: boolean;
+    }[];
+}
+
+export interface ReviewHotel {
+    title: string;
+    city: string;
+    stars: number;
+    room?: string;
+    nights: string;
+    price: number;
+}
+
+export interface ReviewTransfer {
+    title: string;
+    price: number;
+    seats: number;
+    shuttle?: boolean;
+    roundTrip: boolean;
+}
+
+export interface ReviewInsurance {
+    price: number;
+    destination: string;
+    coverage: string;
+    basePrice: number;
+    options: readonly { id: string; title: string; price: number }[];
+}
+
+export interface ReviewServices {
+    flight: ReviewFlight;
+    hotel: ReviewHotel;
+    transfer?: ReviewTransfer;
+    insurance?: ReviewInsurance;
+}
+
+export type EditPaths = Record<keyof ReviewServices | 'passengers', string>;

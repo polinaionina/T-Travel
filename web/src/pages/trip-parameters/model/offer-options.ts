@@ -60,7 +60,8 @@ export function nightLabel(nights: number): string {
 }
 
 export interface FlightLeg {
-    time: string;
+    departure: { code: string; time: string };
+    arrival: { code: string; time: string };
     duration: string;
     dates: string;
     route: string;
@@ -70,13 +71,11 @@ export interface FlightLeg {
 export interface FlightOffer {
     id: string;
     price: number;
-    carriers: Array<{ name: string; logo: string }>;
+    carriers: Array<{ name: string; logo: string; flightNumber?: string }>;
     legs: FlightLeg[];
 }
 
-function airport(city: City, moscowAirport: string): string {
-    return city === 'MOW' ? moscowAirport : `${cities[city]} (${city})`;
-}
+const moscowAirports = { DME: 'Домодедово', VKO: 'Внуково', SVO: 'Шереметьево' };
 
 function legDates(date: string, overnight = false): string {
     const departure = new Date(date);
@@ -85,16 +84,44 @@ function legDates(date: string, overnight = false): string {
     return `${flightDate.format(departure)} – ${flightDate.format(arrival)}`;
 }
 
+function flightLeg(
+    from: City,
+    to: City,
+    moscowCode: keyof typeof moscowAirports,
+    details: {
+        departureTime: string;
+        arrivalTime: string;
+        duration: string;
+        date: string;
+        overnight?: boolean;
+        baggage: boolean;
+    },
+): FlightLeg {
+    const airportLabel = (city: City): string =>
+        city === 'MOW'
+            ? `${moscowAirports[moscowCode]} (${moscowCode})`
+            : `${cities[city]} (${city})`;
+
+    return {
+        departure: { code: from === 'MOW' ? moscowCode : from, time: details.departureTime },
+        arrival: { code: to === 'MOW' ? moscowCode : to, time: details.arrivalTime },
+        route: `${airportLabel(from)} – ${airportLabel(to)}`,
+        dates: legDates(details.date, details.overnight),
+        duration: details.duration,
+        baggage: details.baggage,
+    };
+}
+
 export function flightOffers(trip: PlannedTrip): FlightOffer[] {
     const { from, to, dates } = trip;
-    const outbound = {
-        time: '12:25–16:10',
+    const outbound = flightLeg(from, to, 'DME', {
+        departureTime: '12:25',
+        arrivalTime: '16:10',
         duration: '3\u00a0ч\u00a045\u00a0мин',
-        dates: legDates(dates.start),
-        route: `${airport(from, 'Домодедово (DME)')} – ${airport(to, 'Домодедово (DME)')}`,
+        date: dates.start,
         baggage: dates.kind === 'round-trip',
-    };
-    const carrier = { name: 'Ural Airlines', logo: ural };
+    });
+    const carrier = { name: 'Ural Airlines', logo: ural, flightNumber: 'U6 274' };
 
     if (dates.kind === 'one-way') {
         return [{ id: 'ural', price: 22_800, carriers: [carrier], legs: [outbound] }];
@@ -104,16 +131,16 @@ export function flightOffers(trip: PlannedTrip): FlightOffer[] {
         {
             id: 'ural-aeroflot',
             price: 48_600,
-            carriers: [carrier, { name: 'Аэрофлот', logo: aeroflot }],
+            carriers: [carrier, { name: 'Аэрофлот', logo: aeroflot, flightNumber: 'SU 2136' }],
             legs: [
                 outbound,
-                {
-                    time: '17:00–21:45',
+                flightLeg(to, from, 'VKO', {
+                    departureTime: '17:00',
+                    arrivalTime: '21:45',
                     duration: '4\u00a0ч\u00a045\u00a0мин',
-                    dates: legDates(dates.end),
-                    route: `${airport(to, 'Внуково (VKO)')} – ${airport(from, 'Внуково (VKO)')}`,
+                    date: dates.end,
                     baggage: true,
-                },
+                }),
             ],
         },
         {
@@ -122,13 +149,14 @@ export function flightOffers(trip: PlannedTrip): FlightOffer[] {
             carriers: [carrier, { name: 'Победа', logo: pobeda }],
             legs: [
                 outbound,
-                {
-                    time: '20:00–00:45',
+                flightLeg(to, from, 'SVO', {
+                    departureTime: '20:00',
+                    arrivalTime: '00:45',
                     duration: '4\u00a0ч\u00a045\u00a0мин',
-                    dates: legDates(dates.end, true),
-                    route: `${airport(to, 'Шереметьево (SVO)')} – ${airport(from, 'Шереметьево (SVO)')}`,
+                    date: dates.end,
+                    overnight: true,
                     baggage: true,
-                },
+                }),
             ],
         },
     ];

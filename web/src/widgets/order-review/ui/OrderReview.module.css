@@ -1,0 +1,252 @@
+.page {
+    display: grid;
+    gap: 20px;
+    line-height: 1.45;
+}
+
+.page :is(h2, h3, h4, p, dl, dd) {
+    margin: 0;
+}
+
+.intro,
+.trip,
+.service,
+.passengers {
+    display: grid;
+    gap: 10px;
+}
+
+.intro p,
+.trip p,
+.muted {
+    color: var(--color-text-muted);
+}
+
+.trip h2,
+.serviceHeader h3,
+.passenger h3 {
+    font-size: 22px;
+    font-weight: 500;
+}
+
+.back {
+    justify-self: start;
+    text-decoration: none;
+}
+
+.back:hover {
+    text-decoration: underline;
+}
+
+.columns {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: start;
+    gap: 20px;
+}
+
+.services {
+    display: grid;
+    min-width: 0;
+    gap: 20px;
+}
+
+.serviceHeader,
+.serviceHeader > div,
+.row,
+.highlights,
+.highlights li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.serviceHeader,
+.row {
+    justify-content: space-between;
+}
+
+.serviceHeader,
+.service > h4 {
+    padding-inline: 10px;
+}
+
+.service h4 {
+    font-size: 18px;
+    font-weight: 500;
+}
+
+.edit {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+}
+
+.edit:hover,
+.edit:focus-visible {
+    background: var(--color-selected);
+}
+
+.badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: #dff6df;
+    color: #087c61;
+    white-space: nowrap;
+}
+
+.card,
+.passengerPanel {
+    border-radius: 16px;
+    background: white;
+}
+
+.card {
+    display: grid;
+    gap: 10px;
+    min-width: 0;
+    padding: 16px 20px 20px;
+}
+
+.logo {
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.price {
+    font-size: 20px;
+    white-space: nowrap;
+}
+
+.journey span,
+.passengerAttributes dt {
+    color: var(--color-text-muted);
+    font-size: 12px;
+}
+
+.journey {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 6px;
+}
+
+.station,
+.rail {
+    display: grid;
+    gap: 2px;
+    text-align: center;
+}
+
+.rail {
+    padding-block-start: 4px;
+}
+
+.rail img {
+    width: 100%;
+    height: 12px;
+    object-fit: fill;
+}
+
+.highlights {
+    flex-wrap: wrap;
+    margin: 0;
+    padding: 0;
+    color: var(--color-text-muted);
+    font-size: 12px;
+    list-style: none;
+}
+
+.highlights li:first-child {
+    color: var(--color-text);
+}
+
+.attributes {
+    display: grid;
+    gap: 8px;
+    padding-block-start: 10px;
+    border-top: 1px solid #e8ecf1;
+}
+
+.attributes > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.attributes dt {
+    color: var(--color-text-muted);
+}
+
+.attributes dd {
+    text-align: end;
+}
+
+.passengers > h2 {
+    padding-inline: 10px;
+    font-size: 18px;
+    font-weight: 400;
+}
+
+.passenger,
+.payment {
+    display: grid;
+    gap: 16px;
+    padding: 20px;
+}
+
+.passenger + .passenger,
+.payment {
+    border-top: 1px solid #e8ecf1;
+}
+
+.passenger h3 {
+    font-weight: var(--font-weight-semibold);
+}
+
+.passengerName,
+.passengerAttributes dd {
+    font-size: 18px;
+    overflow-wrap: anywhere;
+}
+
+.passengerAttributes {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, max-content));
+    gap: 14px 20px;
+}
+
+.payment .row {
+    align-items: baseline;
+    font-size: 16px;
+    font-weight: var(--font-weight-semibold);
+}
+
+.payment strong {
+    font-size: 26px;
+    white-space: nowrap;
+}
+
+@media (max-width: 1120px) {
+    .columns {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 480px) {
+    .passengerAttributes {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .card,
+    .passenger,
+    .payment {
+        padding: 14px;
+    }
+}

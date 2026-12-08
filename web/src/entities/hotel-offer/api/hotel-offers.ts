@@ -11,6 +11,7 @@ const hotelOffersSchema = z.array(
         price: z.number().nonnegative(),
         distance: z.string(),
         stars: z.number().int().min(0).max(5),
+        room: z.string().optional(),
     }),
 );
 

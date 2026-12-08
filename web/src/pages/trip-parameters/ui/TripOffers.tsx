@@ -1,10 +1,13 @@
+import { useState } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import { useHotelOffers } from '../../../entities/hotel-offer';
+import type { PassengerDraft } from '../../../entities/passenger';
 import { priceLabel } from '../../../shared/lib/price-label';
 import { Button } from '../../../shared/ui/button';
 import { HotelOffers } from '../../../widgets/hotel-offers';
+import { OrderReview } from '../../../widgets/order-review';
 import flight from '../assets/offers/flight.svg?no-inline';
 import flightActive from '../assets/offers/flight-active.svg?no-inline';
 import hotel from '../assets/offers/hotel.svg?no-inline';
@@ -27,7 +30,7 @@ import {
     tripDateLabel,
 } from '../model/offer-options';
 import type { PlannedTrip } from '../model/offer-options';
-import { cities } from '../model/trip-parameters';
+import { cabins, cities } from '../model/trip-parameters';
 import { InsuranceOptions } from './InsuranceOptions';
 import { FlightCard, TransferCard } from './OfferCards';
 import { PassengerDetails } from './PassengerDetails';
@@ -86,6 +89,7 @@ function RouteDirection({
 }
 
 export function TripOffers({ trip, query, onChange }: TripOffersProps): ReactElement {
+    const [passengerDraft, setPassengerDraft] = useState<PassengerDraft>();
     const roundTrip = trip.dates.kind === 'round-trip';
     const flights = flightOffers(trip);
     const passengers = passengerCount(trip);
@@ -110,14 +114,13 @@ export function TripOffers({ trip, query, onChange }: TripOffersProps): ReactEle
         insuranceActivities.find((value) => value === query.get('activity')) ??
         insuranceActivities[0];
     const extras = query.getAll('extra');
-    const insurancePrice =
+    const insuranceAddOns = insuranceOptions.filter(({ id }) => extras.includes(id));
+    const insuranceBasePrice =
         Math.round((661 * passengers) / 2) +
         insuranceAmounts.indexOf(amount) * 220 +
-        insuranceActivities.indexOf(activity) * 180 +
-        insuranceOptions.reduce(
-            (sum, option) => sum + (extras.includes(option.id) ? option.price : 0),
-            0,
-        );
+        insuranceActivities.indexOf(activity) * 180;
+    const insurancePrice =
+        insuranceBasePrice + insuranceAddOns.reduce((sum, option) => sum + option.price, 0);
 
     const canOpen: Record<TripStep, boolean> = {
         flight: true,
@@ -128,13 +131,13 @@ export function TripOffers({ trip, query, onChange }: TripOffersProps): ReactEle
     };
     const requested = query.get('step');
     const step: TripStep =
-        requested === 'passengers' && canOpen.passengers
+        (requested === 'passengers' || requested === 'review') && canOpen.passengers
             ? 'passengers'
             : (steps.find(({ id }) => id === requested && canOpen[id])?.id ??
               (chosenFlight ? 'hotel' : 'flight'));
     const position = steps.findIndex(({ id }) => id === step);
 
-    function stepQuery(destination?: TripStep): URLSearchParams {
+    function stepQuery(destination?: TripStep | 'review'): URLSearchParams {
         const next = new URLSearchParams(query);
         if (destination) {
             next.set('step', destination);
@@ -225,6 +228,53 @@ export function TripOffers({ trip, query, onChange }: TripOffersProps): ReactEle
         onChange(next);
     }
 
+    function reviewTrip(draft: PassengerDraft): void {
+        setPassengerDraft(draft);
+        onChange(stepQuery('review'));
+    }
+
+    if (requested === 'review' && passengerDraft && chosenFlight && chosenHotel) {
+        return (
+            <OrderReview
+                description={`${date} · ${passengerLabel(passengers)}`}
+                route={
+                    <RouteDirection
+                        from={cities[trip.from]}
+                        to={cities[trip.to]}
+                        roundTrip={roundTrip}
+                    />
+                }
+                services={{
+                    flight: { ...chosenFlight, cabin: cabins[trip.cabin], travelers: passengers },
+                    hotel: { ...chosenHotel, nights },
+                    transfer: chosenTransfer && {
+                        title: chosenTransfer.title,
+                        price: transferPrice(chosenTransfer, passengers),
+                        seats: chosenTransfer.shuttle ? passengers : chosenTransfer.seats,
+                        shuttle: chosenTransfer.shuttle,
+                        roundTrip,
+                    },
+                    insurance: selected.insurance && {
+                        basePrice: insuranceBasePrice,
+                        destination: cities[trip.to],
+                        price: insurancePrice,
+                        coverage: selected.insurance.title,
+                        options: insuranceAddOns,
+                    },
+                }}
+                passengers={passengerDraft.passengers}
+                editPaths={{
+                    flight: `?${stepQuery('flight')}`,
+                    hotel: `?${stepQuery('hotel')}`,
+                    transfer: `?${stepQuery('transfer')}`,
+                    insurance: `?${stepQuery('insurance')}`,
+                    passengers: `?${stepQuery('passengers')}`,
+                }}
+                total={total}
+            />
+        );
+    }
+
     return (
         <section className={styles.page}>
             <header>
@@ -308,7 +358,13 @@ export function TripOffers({ trip, query, onChange }: TripOffersProps): ReactEle
                             onToggle={toggleExtra}
                         />
                     )}
-                    {step === 'passengers' && <PassengerDetails count={passengers} />}
+                    {step === 'passengers' && (
+                        <PassengerDetails
+                            count={passengers}
+                            initial={passengerDraft}
+                            onComplete={reviewTrip}
+                        />
+                    )}
                 </div>
                 <aside className={styles.summary} aria-label="Ваша поездка">
                     <div className={styles.summaryHeading}>

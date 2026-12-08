@@ -1,0 +1,131 @@
+.group {
+    display: grid;
+    gap: 10px;
+}
+
+.group > .direction {
+    padding-inline: 10px;
+    color: #000;
+    font-weight: 400;
+}
+
+.ticket {
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+    padding: 16px 20px 22px;
+    border-radius: 16px;
+    background: white;
+}
+
+.header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.logo {
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.logo[data-return='true'] {
+    border: 1px solid #00529c;
+}
+
+.price {
+    margin-inline-start: auto;
+    font-size: 18px;
+    line-height: 1.5;
+    white-space: nowrap;
+}
+
+.carrier {
+    color: #000;
+    font-size: 14px;
+    line-height: 1.45;
+}
+
+.carrier strong {
+    font-weight: var(--font-weight-semibold);
+}
+
+.journey {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 8px;
+}
+
+.station {
+    display: grid;
+    justify-items: center;
+    white-space: nowrap;
+}
+
+.station strong {
+    min-width: 32px;
+    color: #111827;
+    font-size: 14px;
+    line-height: 1.65;
+    letter-spacing: 0.2px;
+    text-align: center;
+}
+
+.station time,
+.route span {
+    color: #6b7280;
+    font-size: 12px;
+    line-height: 1.7;
+    letter-spacing: 0.3px;
+}
+
+.route {
+    position: relative;
+    min-width: 0;
+    padding-block-start: 14px;
+    text-align: center;
+}
+
+.route img {
+    position: absolute;
+    inset-block-start: 6px;
+    inset-inline: 0;
+    display: block;
+    width: 100%;
+    height: 12px;
+    object-fit: fill;
+}
+
+.route span {
+    display: block;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.details,
+.details li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.details {
+    flex-wrap: wrap;
+    margin: 0;
+    padding: 0;
+    color: var(--color-text-muted);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: normal;
+    list-style: none;
+}
+
+.details li:first-child {
+    display: block;
+}
+
+.baggage {
+    color: var(--color-text);
+}
