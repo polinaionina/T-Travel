@@ -1,0 +1,129 @@
+.card {
+    --offer-photo-width: 224px;
+    display: grid;
+    grid-template-columns: minmax(124px, var(--offer-photo-width)) minmax(0, 1fr);
+    gap: 20px;
+    padding: 10px;
+    border: 1px solid transparent;
+    border-radius: 16px;
+    background: white;
+}
+
+.card[data-selected='true'] {
+    outline: 2px solid var(--color-accent);
+    outline-offset: -2px;
+}
+
+.card[data-large-image='true'] {
+    --offer-photo-width: 272px;
+    --offer-photo-mobile-ratio: 16 / 9;
+    --offer-photo-alignment: stretch;
+}
+
+.image {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+    align-self: var(--offer-photo-alignment, center);
+    object-fit: cover;
+    border-radius: var(--radius-md);
+}
+
+.body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 20px 10px 20px 0;
+}
+
+.body :is(h2, p) {
+    margin: 0;
+}
+
+.heading,
+.footer,
+.rating,
+.price {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.heading,
+.footer {
+    justify-content: space-between;
+}
+
+.heading h2 {
+    font-size: 22px;
+    font-weight: 500;
+    line-height: 1.25;
+}
+
+.rating,
+.price span {
+    color: var(--color-text-muted);
+}
+
+.rating strong {
+    padding: 2px 10px;
+    border-radius: 20px;
+    background: #00a328;
+    color: var(--color-on-accent);
+    font-weight: var(--font-weight-bold);
+}
+
+.footer {
+    flex-wrap: wrap;
+    margin-block-start: auto;
+    padding-block-start: 12px;
+}
+
+.footer > .select {
+    margin-inline-start: auto;
+}
+
+.price {
+    flex-wrap: wrap;
+    align-items: baseline;
+}
+
+.price strong {
+    font-size: 26px;
+    white-space: nowrap;
+    line-height: 1.2;
+}
+
+button.select[data-size='compact'] {
+    flex: 0 0 auto;
+    inline-size: 140px;
+    padding-inline: 24px;
+    white-space: nowrap;
+}
+
+@media (max-width: 1250px) {
+    .card {
+        grid-template-columns: minmax(100px, min(35%, var(--offer-photo-width))) minmax(0, 1fr);
+        gap: 12px;
+    }
+}
+
+@media (max-width: 520px) {
+    .card {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .image {
+        aspect-ratio: var(--offer-photo-mobile-ratio, 1);
+    }
+
+    .body {
+        padding: 4px 8px 8px;
+    }
+
+    .heading h2,
+    .price strong {
+        font-size: 18px;
+    }
+}

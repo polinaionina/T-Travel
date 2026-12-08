@@ -1,12 +1,9 @@
 import aeroflot from '../assets/offers/aeroflot.png';
-import central from '../assets/offers/central.png';
 import comfort from '../assets/offers/comfort.png';
-import milport from '../assets/offers/milport.png';
 import minivan from '../assets/offers/minivan.png';
 import pobeda from '../assets/offers/pobeda.png';
 import shuttle from '../assets/offers/shuttle.png';
 import ural from '../assets/offers/ural.png';
-import zoom from '../assets/offers/zoom.png';
 import { cities } from './trip-parameters';
 import type { City, TripParameters } from './trip-parameters';
 
@@ -26,11 +23,6 @@ export function passengerCount({ passengers }: TripParameters): number {
     return passengers.adults + passengers.children + passengers.infants;
 }
 
-const money = new Intl.NumberFormat('ru-RU', {
-    style: 'currency',
-    currency: 'RUB',
-    maximumFractionDigits: 0,
-});
 const shortDate = new Intl.DateTimeFormat('ru-RU', {
     day: 'numeric',
     month: 'long',
@@ -42,10 +34,6 @@ const flightDate = new Intl.DateTimeFormat('ru-RU', {
     weekday: 'short',
     timeZone: 'UTC',
 });
-
-export function priceLabel(price: number): string {
-    return money.format(price);
-}
 
 export function tripDateLabel({ start, end }: TripParameters['dates']): string {
     const label = end
@@ -154,44 +142,6 @@ interface RatedOffer {
     reviews: string;
     price: number;
 }
-
-export interface HotelOffer extends RatedOffer {
-    distance: string;
-    stars: number;
-}
-
-export const hotels: HotelOffer[] = [
-    {
-        id: 'central',
-        title: 'Istanbul Central Hotel',
-        image: central,
-        rating: '8,7',
-        reviews: '758 оценок',
-        price: 42_500,
-        distance: '320 м',
-        stars: 4,
-    },
-    {
-        id: 'milport',
-        title: 'Milport Hotel Levent',
-        image: milport,
-        rating: '7,8',
-        reviews: '333 оценки',
-        price: 31_000,
-        distance: '7,3 км',
-        stars: 3,
-    },
-    {
-        id: 'zoom',
-        title: 'Zoom Hotel',
-        image: zoom,
-        rating: '8,2',
-        reviews: '946 оценок',
-        price: 22_800,
-        distance: '1,1 км',
-        stars: 3,
-    },
-];
 
 export interface TransferOffer extends RatedOffer {
     description: string;

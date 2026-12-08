@@ -15,7 +15,7 @@ export default defineConfig(({ command, isPreview, mode }) => {
         server: {
             proxy: useDemo
                 ? undefined
-                : { '^/orders(?:[/?]|$)': orchestratorUrl ?? 'http://127.0.0.1:8082' },
+                : { '^/(orders|offers)(?:[/?]|$)': orchestratorUrl ?? 'http://127.0.0.1:8082' },
         },
     };
 });

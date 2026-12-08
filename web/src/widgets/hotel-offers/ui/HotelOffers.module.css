@@ -1,0 +1,46 @@
+.list {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.feedback {
+    display: grid;
+    justify-items: start;
+    gap: 10px;
+}
+
+.feedback p {
+    margin: 0;
+}
+
+.empty {
+    display: grid;
+    justify-items: center;
+    gap: 10px;
+    padding: 20px 0;
+    text-align: center;
+}
+
+.empty img {
+    max-width: 100%;
+    height: auto;
+    margin-block-end: 18px;
+}
+
+.empty h2 {
+    margin: 0;
+    font-size: 22px;
+}
+
+.empty p {
+    max-width: 450px;
+    margin: 0;
+    color: var(--color-text-muted);
+}
+
+.empty a {
+    margin-block-start: 16px;
+}

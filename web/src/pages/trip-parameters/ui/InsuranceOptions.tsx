@@ -1,12 +1,8 @@
 import type { ReactElement } from 'react';
 
+import { priceLabel } from '../../../shared/lib/price-label';
 import check from '../assets/offers/insurance-check.svg?no-inline';
-import {
-    insuranceActivities,
-    insuranceAmounts,
-    insuranceOptions,
-    priceLabel,
-} from '../model/offer-options';
+import { insuranceActivities, insuranceAmounts, insuranceOptions } from '../model/offer-options';
 import styles from './TripOffers.module.css';
 
 interface InsuranceProps {

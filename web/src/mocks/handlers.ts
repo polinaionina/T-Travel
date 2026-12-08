@@ -1,5 +1,7 @@
 import { http, HttpResponse } from 'msw/http';
 
+import { getDemoHotelOffers } from './hotel-offers';
+
 const demoUser = {
     id: '8',
     email: 'new-traveler@example.test',
@@ -43,6 +45,15 @@ const demoOrders = [
 ];
 
 export const handlers = [
+    http.get('/offers', ({ request }) => {
+        const { searchParams } = new URL(request.url);
+        if (searchParams.get('type') !== 'HOTEL') return;
+
+        const city = searchParams.get('city')?.trim();
+        if (!city) return HttpResponse.json({ code: 'VALIDATION_ERROR' }, { status: 400 });
+
+        return HttpResponse.json(getDemoHotelOffers(city));
+    }),
     http.post('/auth/login', async ({ request }) => {
         const credentials: unknown = await request.json().catch(() => null);
 

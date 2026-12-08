@@ -1,19 +1,20 @@
 import type { ReactElement, ReactNode } from 'react';
 import { Link } from 'react-router';
 
-import { Button, ButtonLink } from '../../../shared/ui/button';
+import { useHotelOffers } from '../../../entities/hotel-offer';
+import { priceLabel } from '../../../shared/lib/price-label';
+import { Button } from '../../../shared/ui/button';
+import { HotelOffers } from '../../../widgets/hotel-offers';
 import flight from '../assets/offers/flight.svg?no-inline';
 import flightActive from '../assets/offers/flight-active.svg?no-inline';
 import hotel from '../assets/offers/hotel.svg?no-inline';
 import hotelActive from '../assets/offers/hotel-active.svg?no-inline';
 import insurance from '../assets/offers/insurance.svg?no-inline';
 import insuranceActive from '../assets/offers/insurance-active.svg?no-inline';
-import noHotels from '../assets/offers/no-hotels.svg?no-inline';
 import transfer from '../assets/offers/transfer.svg?no-inline';
 import transferActive from '../assets/offers/transfer-active.svg?no-inline';
 import {
     flightOffers,
-    hotels,
     insuranceActivities,
     insuranceAmounts,
     insuranceOptions,
@@ -21,7 +22,6 @@ import {
     nightLabel,
     passengerCount,
     passengerLabel,
-    priceLabel,
     transferPrice,
     transfers,
     tripDateLabel,
@@ -29,7 +29,7 @@ import {
 import type { PlannedTrip } from '../model/offer-options';
 import { cities } from '../model/trip-parameters';
 import { InsuranceOptions } from './InsuranceOptions';
-import { FlightCard, HotelCard, TransferCard } from './OfferCards';
+import { FlightCard, TransferCard } from './OfferCards';
 import { PassengerDetails } from './PassengerDetails';
 import styles from './TripOffers.module.css';
 
@@ -89,8 +89,14 @@ export function TripOffers({ trip, query, onChange }: TripOffersProps): ReactEle
     const roundTrip = trip.dates.kind === 'round-trip';
     const flights = flightOffers(trip);
     const passengers = passengerCount(trip);
-    const offeredHotels = trip.to === 'IST' ? hotels : [];
     const chosenFlight = flights.find(({ id }) => id === query.get('flight'));
+    const { state: hotelOffers, retry: retryHotels } = useHotelOffers(
+        chosenFlight || query.has('hotel')
+            ? { city: trip.to, dateFrom: trip.dates.start, dateTo: trip.dates.end }
+            : null,
+    );
+    const offeredHotels = hotelOffers.status === 'ready' ? hotelOffers.offers : [];
+    const hasNoHotels = hotelOffers.status === 'ready' && offeredHotels.length === 0;
     const chosenHotel = offeredHotels.find(({ id }) => id === query.get('hotel'));
     const chosenTransfer = transfers.find(
         ({ id, seats, shuttle }) =>
@@ -210,7 +216,8 @@ export function TripOffers({ trip, query, onChange }: TripOffersProps): ReactEle
     const nextStep = steps[position + 1]?.id ?? 'passengers';
     const previousStep = step === 'passengers' ? 'insurance' : steps[position - 1]?.id;
     const backLink = `?${stepQuery(previousStep)}`;
-    const canContinue = Boolean(selected[step === 'passengers' ? 'flight' : step]);
+    const canContinue =
+        step === 'flight' ? Boolean(chosenFlight) : step !== 'hotel' || Boolean(chosenHotel);
 
     function continueTrip(): void {
         const next = stepQuery(nextStep);
@@ -230,23 +237,30 @@ export function TripOffers({ trip, query, onChange }: TripOffersProps): ReactEle
             </header>
             {step !== 'passengers' && (
                 <nav aria-label="Услуги поездки" className={styles.tabs}>
-                    {steps.map(({ id, label, icon, active }) => (
-                        <button
-                            key={id}
-                            type="button"
-                            disabled={!canOpen[id]}
-                            aria-current={id === step ? 'step' : undefined}
-                            onClick={() => onChange(stepQuery(id))}
-                        >
-                            <img src={canOpen[id] ? active : icon} width={17} height={17} alt="" />
-                            {label}
-                        </button>
-                    ))}
+                    {steps.map(({ id, label, icon, active }, index) => {
+                        const isFuture = index > position;
+                        const isCurrent = index === position;
+
+                        return (
+                            <button
+                                key={id}
+                                type="button"
+                                disabled={isFuture}
+                                aria-current={isCurrent ? 'step' : undefined}
+                                onClick={() => {
+                                    if (index < position) onChange(stepQuery(id));
+                                }}
+                            >
+                                <img src={isFuture ? icon : active} width={17} height={17} alt="" />
+                                {label}
+                            </button>
+                        );
+                    })}
                 </nav>
             )}
             <div className={styles.columns}>
                 <div className={styles.offerList}>
-                    {!(step === 'hotel' && !offeredHotels.length) && (
+                    {!(step === 'hotel' && hasNoHotels) && (
                         <Link className={styles.back} to={backLink}>
                             <span
                                 className={styles.arrow}
@@ -265,28 +279,15 @@ export function TripOffers({ trip, query, onChange }: TripOffersProps): ReactEle
                                 onSelect={() => toggleOffer('flight', offer.id)}
                             />
                         ))}
-                    {step === 'hotel' &&
-                        offeredHotels.map((offer) => (
-                            <HotelCard
-                                key={offer.id}
-                                offer={offer}
-                                nights={nights}
-                                selected={chosenHotel?.id === offer.id}
-                                onSelect={() => toggleOffer('hotel', offer.id)}
-                            />
-                        ))}
-                    {step === 'hotel' && offeredHotels.length === 0 && (
-                        <div className={styles.empty}>
-                            <img src={noHotels} alt="" />
-                            <h2>Похоже, придётся расположиться в шалаше</h2>
-                            <p>
-                                Для этого направления свободных отелей не нашлось. Попробуйте
-                                изменить параметры поездки.
-                            </p>
-                            <ButtonLink to={`?${stepQuery()}`} variant="secondary">
-                                Изменить параметры
-                            </ButtonLink>
-                        </div>
+                    {step === 'hotel' && (
+                        <HotelOffers
+                            state={hotelOffers}
+                            onRetry={retryHotels}
+                            nights={nights}
+                            selectedId={chosenHotel?.id}
+                            onSelect={(id) => toggleOffer('hotel', id)}
+                            editTripPath={`?${stepQuery()}`}
+                        />
                     )}
                     {step === 'transfer' &&
                         transfers.map((offer) => (
@@ -353,9 +354,6 @@ export function TripOffers({ trip, query, onChange }: TripOffersProps): ReactEle
                             <Button onClick={continueTrip} disabled={!canContinue}>
                                 Продолжить
                             </Button>
-                        )}
-                        {step === 'hotel' && offeredHotels.length > 0 && (
-                            <Link to={backLink}>Вернуться к предыдущему шагу</Link>
                         )}
                         {step === 'transfer' && (
                             <button type="button" onClick={() => continueWithout('transfer')}>
