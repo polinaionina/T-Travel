@@ -1,8 +1,8 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense } from 'react';
 import type { ReactElement } from 'react';
 import { Link, Route, Routes, useSearchParams } from 'react-router';
 
-import { LoginPage, RegisterPage } from '../../pages/auth';
+import { LoginPage, RegisterPage, useAuthStore } from '../../pages/auth';
 import { MyTripsPage } from '../../pages/my-trips';
 import {
     createTripView,
@@ -20,7 +20,10 @@ const TripParametersPage = lazy(() =>
     })),
 );
 
-function TripsRoute({ userId }: { userId?: string }): ReactElement {
+const mockEnabled = import.meta.env.DEV && import.meta.env.VITE_ENABLE_MSW === 'true';
+
+function TripsRoute(): ReactElement {
+    const userId = useAuthStore((state) => (mockEnabled ? state.userId : undefined));
     const [searchParams] = useSearchParams();
     return searchParams.get(tripViewParam) === createTripView ? (
         <Suspense fallback={<p role="status">Загружаем форму поездки…</p>}>
@@ -32,27 +35,14 @@ function TripsRoute({ userId }: { userId?: string }): ReactElement {
 }
 
 export function AppRoutes(): ReactElement {
-    const mockEnabled = import.meta.env.DEV && import.meta.env.VITE_ENABLE_MSW === 'true';
-    const [userId, setUserId] = useState(() =>
-        mockEnabled ? (sessionStorage.getItem('t-travel:demo-user-id') ?? undefined) : undefined,
-    );
-
-    function signIn(id: string): void {
-        sessionStorage.setItem('t-travel:demo-user-id', id);
-        setUserId(id);
-    }
-
     return (
         <Routes>
             <Route element={<AuthLayout />}>
-                <Route
-                    path={loginPath}
-                    element={<LoginPage onMockSignIn={mockEnabled ? signIn : undefined} />}
-                />
+                <Route path={loginPath} element={<LoginPage mockEnabled={mockEnabled} />} />
                 <Route path={registerPath} element={<RegisterPage />} />
             </Route>
             <Route element={<RootLayout />}>
-                <Route index element={<TripsRoute userId={userId} />} />
+                <Route index element={<TripsRoute />} />
                 <Route
                     path="*"
                     element={

@@ -6,15 +6,13 @@ import { z } from 'zod';
 import { homePath, registerPath } from '../../../shared/routes';
 import { TextField } from '../../../shared/ui/text-field';
 import { loginResponseSchema, loginSchema } from '../model/auth-schemas';
+import { useAuthStore } from '../model/auth-store';
 import { AuthForm } from './AuthForm';
 import styles from './AuthForm.module.css';
 
-export function LoginPage({
-    onMockSignIn,
-}: {
-    onMockSignIn?: (userId: string) => void;
-}): ReactElement {
+export function LoginPage({ mockEnabled }: { mockEnabled: boolean }): ReactElement {
     const navigate = useNavigate();
+    const signIn = useAuthStore((state) => state.signIn);
     const [errors, setErrors] = useState<
         Partial<Record<keyof z.infer<typeof loginSchema>, string[]>>
     >({});
@@ -39,7 +37,7 @@ export function LoginPage({
 
         setErrors({});
 
-        if (!onMockSignIn) {
+        if (!mockEnabled) {
             void navigate(homePath, { replace: true });
             return;
         }
@@ -62,7 +60,7 @@ export function LoginPage({
 
             const { userId } = loginResponseSchema.parse(await response.json());
 
-            onMockSignIn(userId);
+            signIn(userId);
             void navigate(homePath, { replace: true });
         } catch {
             setSignInError('Не удалось войти. Попробуйте ещё раз');
