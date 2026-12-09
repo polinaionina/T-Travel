@@ -10,6 +10,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.interceptor.TransactionAspectSupport;
 
+import ru.ttravel.contracts.supplier.models.SupplierBookingStatus;
 import ru.ttravel.contracts.supplier.models.SupplierError;
 import ru.ttravel.contracts.supplier.models.SupplierOperationStatus;
 import ru.ttravel.contracts.supplier.request.ReserveRequest;
@@ -85,8 +86,13 @@ public class HotelReserveTx {
                 managedType, offer.checkIn(), offer.checkOut(), 1,
                 request.requestId(), BookingStatus.RESERVED, totalPrice));
 
-        return new ReserveResponse(SupplierOperationStatus.SUCCESS,
-                String.valueOf(booking.getId()), totalPrice, CURRENCY, null);
+        return new ReserveResponse(
+                SupplierOperationStatus.SUCCESS,
+                SupplierBookingStatus.RESERVED,
+                String.valueOf(booking.getId()),
+                totalPrice,
+                CURRENCY,
+                null);
     }
 
     @Transactional(readOnly = true)
@@ -96,14 +102,31 @@ public class HotelReserveTx {
 
     private ReserveResponse replayOf(Booking booking) {
         if (booking.getStatus() == BookingStatus.CANCELLED) {
-            return failed("INVALID_STATE", "Booking for this requestId was already cancelled");
+            return new ReserveResponse(
+                    SupplierOperationStatus.FAILED,
+                    SupplierBookingStatus.CANCELLED,
+                    String.valueOf(booking.getId()),
+                    null,
+                    null,
+                    new SupplierError("INVALID_STATE",
+                            "Booking for this requestId was already cancelled"));
         }
-        return new ReserveResponse(SupplierOperationStatus.SUCCESS,
-                String.valueOf(booking.getId()), booking.getTotalPrice(), CURRENCY, null);
+        return new ReserveResponse(
+                SupplierOperationStatus.SUCCESS,
+                SupplierBookingStatus.valueOf(booking.getStatus().name()),
+                String.valueOf(booking.getId()),
+                booking.getTotalPrice(),
+                CURRENCY,
+                null);
     }
 
     private ReserveResponse failed(String code, String message) {
-        return new ReserveResponse(SupplierOperationStatus.FAILED, null, null, null,
+        return new ReserveResponse(
+                SupplierOperationStatus.FAILED,
+                null,
+                null,
+                null,
+                null,
                 new SupplierError(code, message));
     }
 }

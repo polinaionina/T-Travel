@@ -7,15 +7,16 @@ import java.util.Optional;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import ru.ttravel.contracts.supplier.models.SupplierBookingStatus;
 import ru.ttravel.contracts.supplier.models.SupplierError;
 import ru.ttravel.contracts.supplier.models.SupplierOperationStatus;
 import ru.ttravel.contracts.supplier.request.ReserveRequest;
 import ru.ttravel.contracts.supplier.response.ReserveResponse;
+
 import ru.ttravel.suppliers.airline.domain.Booking;
 import ru.ttravel.suppliers.models.BookingStatus;
 import ru.ttravel.suppliers.airline.domain.Flight;
 import ru.ttravel.suppliers.airline.domain.FlightFare;
-import ru.ttravel.suppliers.airline.repository.AirlineBookingRepository;
 import ru.ttravel.suppliers.airline.repository.AirlineBookingRepository;
 import ru.ttravel.suppliers.airline.repository.FlightFareRepository;
 
@@ -74,6 +75,7 @@ public class AirlineReserveTx {
 
         return new ReserveResponse(
                 SupplierOperationStatus.SUCCESS,
+                SupplierBookingStatus.RESERVED,
                 String.valueOf(booking.getId()),
                 booking.getPrice(),
                 CURRENCY,
@@ -87,10 +89,19 @@ public class AirlineReserveTx {
 
     private ReserveResponse replayOf(Booking booking) {
         if (booking.getStatus() == BookingStatus.CANCELLED) {
-            return failed("INVALID_STATE", "Booking for this requestId was already cancelled");
+            return new ReserveResponse(
+                    SupplierOperationStatus.FAILED,
+                    SupplierBookingStatus.CANCELLED,
+                    String.valueOf(booking.getId()),
+                    null,
+                    null,
+                    new SupplierError("INVALID_STATE",
+                            "Booking for this requestId was already cancelled"));
         }
+
         return new ReserveResponse(
                 SupplierOperationStatus.SUCCESS,
+                SupplierBookingStatus.valueOf(booking.getStatus().name()),
                 String.valueOf(booking.getId()),
                 booking.getPrice(),
                 CURRENCY,
@@ -98,8 +109,13 @@ public class AirlineReserveTx {
     }
 
     private ReserveResponse failed(String code, String message) {
-        return new ReserveResponse(SupplierOperationStatus.FAILED, null, null, null,
-                new SupplierError(code, message));
+        return new ReserveResponse(
+            SupplierOperationStatus.FAILED, 
+            null, 
+            null, 
+            null,
+            null,
+            new SupplierError(code, message));
     }
 
     private Long parseId(String value) {

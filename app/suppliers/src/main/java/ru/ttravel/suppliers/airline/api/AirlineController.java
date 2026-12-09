@@ -32,7 +32,7 @@ public class AirlineController {
     @PostMapping("/reserve")
     public ResponseEntity<ReserveResponse> reserve(@RequestBody ReserveRequest request) {
         ReserveResponse response = service.reserve(request);
-        return ResponseEntity.status(httpStatus(response.status(), response.error())).body(response);
+        return ResponseEntity.status(httpStatus(response.operationStatus(), response.error())).body(response);
     }
 
     @PostMapping("/confirm")

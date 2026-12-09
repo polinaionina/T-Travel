@@ -103,13 +103,17 @@ public class AirlineService {
     public CancelResponse cancel(CancelRequest request) {
         Booking booking = find(request.externalBookingId());
         if (booking == null) {
-            return new CancelResponse(SupplierOperationStatus.FAILED,
+            return new CancelResponse(
+                    SupplierOperationStatus.FAILED,
+                    SupplierBookingStatus.NOT_FOUND,
                     new SupplierError("BOOKING_NOT_FOUND",
                             "Booking not found: " + request.externalBookingId()));
         }
 
         if (booking.getStatus() == BookingStatus.CANCELLED) {
-            return new CancelResponse(SupplierOperationStatus.SUCCESS, null); // seat is not released twice
+            // repeated cancellation: success, the seat is not released twice
+            return new CancelResponse(SupplierOperationStatus.SUCCESS,
+                    SupplierBookingStatus.CANCELLED, null);
         }
 
         Long fareId = booking.getFare().getId();
@@ -117,7 +121,8 @@ public class AirlineService {
         bookings.saveAndFlush(booking);
         fares.releaseSeats(fareId, 1);
 
-        return new CancelResponse(SupplierOperationStatus.SUCCESS, null);
+        return new CancelResponse(SupplierOperationStatus.SUCCESS,
+                SupplierBookingStatus.CANCELLED, null);
     }
 
     // ---------- status ----------
@@ -126,12 +131,14 @@ public class AirlineService {
     public BookingStatusResponse status(BookingStatusRequest request) {
         Booking booking = find(request.externalBookingId());
         if (booking == null) {
+            // NOT_FOUND is a normal answer, not an error: error stays null
             return new BookingStatusResponse(SupplierBookingStatus.NOT_FOUND,
-                    request.externalBookingId());
+                    request.externalBookingId(), null);
         }
         return new BookingStatusResponse(
                 SupplierBookingStatus.valueOf(booking.getStatus().name()),
-                String.valueOf(booking.getId()));
+                String.valueOf(booking.getId()),
+                null);
     }
 
     // ---------- helpers ----------
