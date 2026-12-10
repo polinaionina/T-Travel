@@ -27,6 +27,7 @@ import {
     passengerLabel,
     reviewTripLabel,
     transferPrice,
+    transferSchedule,
     transfers,
     tripDateLabel,
 } from '../model/offer-options';
@@ -203,7 +204,7 @@ export function TripOffers({ trip, query, onChange }: TripOffersProps): ReactEle
             details: `${date} · ${nights}`,
         },
         transfer: chosenTransfer && {
-            price: transferPrice(chosenTransfer, passengers),
+            price: transferPrice(chosenTransfer, passengers, roundTrip),
             title: chosenTransfer.title,
             details: <RouteDirection from="Аэропорт" to="Отель" roundTrip={roundTrip} />,
         },
@@ -250,10 +251,9 @@ export function TripOffers({ trip, query, onChange }: TripOffersProps): ReactEle
                     hotel: { ...chosenHotel, nights },
                     transfer: chosenTransfer && {
                         title: chosenTransfer.title,
-                        price: transferPrice(chosenTransfer, passengers),
+                        legs: transferSchedule(chosenTransfer, passengers, chosenFlight),
                         seats: chosenTransfer.shuttle ? passengers : chosenTransfer.seats,
                         shuttle: chosenTransfer.shuttle,
-                        roundTrip,
                     },
                     insurance: selected.insurance && {
                         basePrice: insuranceBasePrice,
@@ -340,6 +340,7 @@ export function TripOffers({ trip, query, onChange }: TripOffersProps): ReactEle
                                 key={offer.id}
                                 offer={offer}
                                 passengers={passengers}
+                                roundTrip={roundTrip}
                                 selected={chosenTransfer?.id === offer.id}
                                 onSelect={() => toggleOffer('transfer', offer.id)}
                             />

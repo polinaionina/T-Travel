@@ -1,42 +1,54 @@
 import type { ReactElement } from 'react';
 
 import { priceLabel } from '../../../shared/lib/price-label';
-import transferLogo from '../assets/transfer-logo.png';
 import type { ReviewServices as Services, ReviewTransfer } from '../model/review';
 import { ReviewFlightTicket } from './ReviewFlightTicket';
-import { ReviewRouteCard } from './ReviewRouteCard';
 import { ReviewSection } from './ReviewSection';
 import routeStyles from './ReviewRouteCard.module.css';
 import styles from './OrderReview.module.css';
 
 function TransferTicket({
     transfer,
-    returnLeg = false,
+    leg,
+    returnLeg,
 }: {
     transfer: ReviewTransfer;
-    returnLeg?: boolean;
+    leg: ReviewTransfer['legs'][number];
+    returnLeg: boolean;
 }): ReactElement {
     const capacity = transfer.shuttle ? `Мест: ${transfer.seats}` : `1–${transfer.seats}\u00a0чел.`;
+    const [from, to] = returnLeg ? ['Отель', 'Аэропорт'] : ['Аэропорт', 'Отель'];
+    const hours = Math.floor(leg.durationMinutes / 60);
+    const minutes = leg.durationMinutes % 60;
+    const duration =
+        leg.durationMinutes <= 60
+            ? `${leg.durationMinutes} мин`
+            : [`${hours}ч`, minutes ? `${minutes}м` : ''].filter(Boolean).join(' ');
 
     return (
-        <ReviewRouteCard
-            returnLeg={returnLeg}
-            logo={transferLogo}
-            cost={
-                returnLeg ? (
-                    <span className={routeStyles.included}>Входит в стоимость трансфера</span>
-                ) : (
-                    <strong className={routeStyles.price}>{priceLabel(transfer.price)}</strong>
-                )
-            }
-            details={`${capacity} · Мест багажа: ${transfer.seats}`}
-        >
-            <div className={`${routeStyles.times} ${routeStyles.transferRoute}`}>
-                <strong>{returnLeg ? 'Отель' : 'Аэропорт'}</strong>
-                <div className={routeStyles.routeLine}>{transfer.title}</div>
-                <strong>{returnLeg ? 'Аэропорт' : 'Отель'}</strong>
+        <section className={routeStyles.group}>
+            <div className={routeStyles.ticket}>
+                <header className={routeStyles.transferHeader}>
+                    <h4 className={routeStyles.direction}>{returnLeg ? 'Обратно' : 'Туда'}</h4>
+                    <strong className={routeStyles.price}>{priceLabel(leg.price)}</strong>
+                </header>
+                <p className={routeStyles.vehicle}>{transfer.title}</p>
+                <div className={`${routeStyles.times} ${routeStyles.transferRoute}`}>
+                    <div className={routeStyles.transferStop}>
+                        <time dateTime={leg.departure}>{leg.departure.slice(11)}</time>
+                        <p>{from}</p>
+                    </div>
+                    <div className={routeStyles.routeLine}>{duration}</div>
+                    <div className={routeStyles.transferStop}>
+                        <time dateTime={leg.arrival}>{leg.arrival.slice(11)}</time>
+                        <p>{to}</p>
+                    </div>
+                </div>
+                <p className={routeStyles.fare}>
+                    {capacity} · Мест багажа: {transfer.seats}
+                </p>
             </div>
-        </ReviewRouteCard>
+        </section>
     );
 }
 
@@ -87,8 +99,14 @@ export function ReviewServices({ services }: { services: Services }): ReactEleme
             </ReviewSection>
             {transfer && (
                 <ReviewSection title="Трансфер">
-                    <TransferTicket transfer={transfer} />
-                    {transfer.roundTrip && <TransferTicket transfer={transfer} returnLeg />}
+                    {transfer.legs.map((leg, index) => (
+                        <TransferTicket
+                            key={leg.departure}
+                            transfer={transfer}
+                            leg={leg}
+                            returnLeg={index > 0}
+                        />
+                    ))}
                 </ReviewSection>
             )}
             {insurance && (

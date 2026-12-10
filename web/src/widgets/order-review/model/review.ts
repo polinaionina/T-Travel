@@ -30,10 +30,14 @@ export interface ReviewHotel {
 
 export interface ReviewTransfer {
     title: string;
-    price: number;
+    legs: readonly {
+        departure: string;
+        arrival: string;
+        durationMinutes: number;
+        price: number;
+    }[];
     seats: number;
     shuttle?: boolean;
-    roundTrip: boolean;
 }
 
 export interface ReviewInsurance {

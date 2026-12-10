@@ -212,6 +212,8 @@ interface RatedOffer {
 export interface TransferOffer extends RatedOffer {
     description: string;
     seats: number;
+    returnPrice: number;
+    durationMinutes: number;
     shuttle?: boolean;
 }
 
@@ -223,6 +225,8 @@ export const transfers: TransferOffer[] = [
         rating: '9,1',
         reviews: '13 оценок',
         price: 3_500,
+        returnPrice: 3_200,
+        durationMinutes: 45,
         description: 'Личный автомобиль с водителем для комфортной поездки',
         seats: 3,
     },
@@ -233,6 +237,8 @@ export const transfers: TransferOffer[] = [
         rating: '8,1',
         reviews: '17 оценок',
         price: 4_300,
+        returnPrice: 3_900,
+        durationMinutes: 45,
         description: 'Просторный минивэн для вашей компании',
         seats: 6,
     },
@@ -243,14 +249,42 @@ export const transfers: TransferOffer[] = [
         rating: '9,7',
         reviews: '28 оценок',
         price: 750,
+        returnPrice: 650,
+        durationMinutes: 60,
         description: 'Общий шаттл для комфортной поездки',
         seats: 0,
         shuttle: true,
     },
 ];
 
-export function transferPrice(transfer: TransferOffer, passengers: number): number {
-    return transfer.price * (transfer.shuttle ? passengers : 1);
+export function transferPrice(
+    transfer: TransferOffer,
+    passengers: number,
+    roundTrip: boolean,
+): number {
+    const fare = transfer.price + (roundTrip ? transfer.returnPrice : 0);
+    return fare * (transfer.shuttle ? passengers : 1);
+}
+
+export function transferSchedule(transfer: TransferOffer, passengers: number, flight: FlightOffer) {
+    const { durationMinutes } = transfer;
+    const quantity = transfer.shuttle ? passengers : 1;
+    const minute = 60_000;
+
+    return flight.legs.map((leg, index) => {
+        const returnLeg = index > 0;
+        const endpoint = returnLeg ? leg.departure : leg.arrival;
+        const flightTime = Date.parse(`${endpoint.date}T${endpoint.time}:00Z`);
+        const offset = returnLeg ? -(120 + durationMinutes) : 40;
+        const departure = flightTime + offset * minute;
+
+        return {
+            departure: new Date(departure).toISOString().slice(0, 16),
+            arrival: new Date(departure + durationMinutes * minute).toISOString().slice(0, 16),
+            durationMinutes,
+            price: (returnLeg ? transfer.returnPrice : transfer.price) * quantity,
+        };
+    });
 }
 
 export const insuranceAmounts = ['35 000 €', '50 000 €', '100 000 €'];

@@ -64,8 +64,9 @@ export function FlightCard({
 export function TransferCard({
     offer,
     passengers,
+    roundTrip,
     ...choice
-}: OfferChoice & { offer: TransferOffer; passengers: number }): ReactElement {
+}: OfferChoice & { offer: TransferOffer; passengers: number; roundTrip: boolean }): ReactElement {
     const capacity = offer.shuttle ? passengers : offer.seats;
     const fits = passengers <= capacity;
 
@@ -76,7 +77,7 @@ export function TransferCard({
             largeImage
             rating={offer.rating}
             reviews={offer.reviews}
-            price={transferPrice(offer, passengers)}
+            price={transferPrice(offer, passengers, roundTrip)}
             selected={choice.selected}
             action={<OfferSelectButton {...choice} disabled={!fits} />}
         >
@@ -84,7 +85,7 @@ export function TransferCard({
                 <p>{offer.description}</p>
                 <p>
                     {offer.shuttle
-                        ? `${priceLabel(offer.price)} / место × ${passengers}`
+                        ? `${priceLabel(transferPrice(offer, 1, roundTrip))} / место × ${passengers}`
                         : 'Стоимость за автомобиль'}
                 </p>
             </div>
