@@ -3,7 +3,6 @@ import type { ReactElement } from 'react';
 import { Link } from 'react-router';
 
 import { loginPath } from '../../../shared/routes';
-import bellIcon from '../assets/bell.svg?no-inline';
 import chevronDownIcon from '../assets/chevron-down.svg?no-inline';
 import styles from './Header.module.css';
 
@@ -37,7 +36,7 @@ export function Header({ profile }: HeaderProps): ReactElement {
                     setPopup({ type: 'notifications', anchor: event.currentTarget })
                 }
             >
-                <img className={styles.icon} src={bellIcon} alt="" width={20} height={20} />
+                <span className={styles.bell} aria-hidden="true" />
             </button>
             <span className={styles.divider} aria-hidden="true" />
             {profile ? (

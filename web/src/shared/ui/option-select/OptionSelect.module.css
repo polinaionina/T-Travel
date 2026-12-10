@@ -41,14 +41,15 @@
     background: white;
 }
 
-.trigger[data-appearance='field'][aria-invalid='true'] {
-    border-color: #b42318;
-}
-
 .trigger[data-appearance='field']:is([aria-expanded='true'], :focus-visible) {
     border-color: var(--color-accent);
     box-shadow: inset 0 0 0 1px var(--color-accent);
     outline: none;
+}
+
+.trigger[data-appearance='field'][aria-invalid='true'] {
+    border-color: #b42318;
+    box-shadow: inset 0 0 0 1px #b42318;
 }
 
 .caption {

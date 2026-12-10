@@ -18,7 +18,6 @@ interface OrderReviewProps {
     passengers: readonly Passenger[];
     passengersPath: string;
     editOrderPath: string;
-    total: number;
 }
 
 export function OrderReview({
@@ -29,12 +28,21 @@ export function OrderReview({
     passengers,
     passengersPath,
     editOrderPath,
-    total,
 }: OrderReviewProps): ReactElement {
     const heading = useRef<HTMLHeadingElement>(null);
     const status = useReviewBooking(services, booking);
     const selected = Object.keys(booking.offers) as BookingService[];
     const failed = selected.filter((service) => status(service) === 'unconfirmed');
+    const servicePrices: Record<BookingService, number> = {
+        flight: services.flight.price,
+        hotel: services.hotel.price,
+        transfer: services.transfer?.legs.reduce((sum, leg) => sum + leg.price, 0) ?? 0,
+        insurance: services.insurance?.price ?? 0,
+    };
+    const total = selected.reduce(
+        (sum, service) => sum + (status(service) === 'unconfirmed' ? 0 : servicePrices[service]),
+        0,
+    );
     let paymentHint: string | undefined;
     if (failed.length === 1 && failed[0] === 'hotel') {
         paymentHint = 'Оплата станет доступна после замены отеля';

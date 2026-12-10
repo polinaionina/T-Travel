@@ -68,7 +68,13 @@ export function ReviewSection({
                 </Link>
             )}
             <div className={styles.sectionBody} id={id} hidden={!expanded}>
-                {children}
+                {status === 'unconfirmed' ? (
+                    <p className={styles.muted}>
+                        Это предложение недоступно. Выберите другой вариант.
+                    </p>
+                ) : (
+                    children
+                )}
             </div>
         </section>
     );

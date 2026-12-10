@@ -6,14 +6,16 @@ import { useHotelOffers } from '../../../entities/hotel-offer';
 import type { PassengerDraft } from '../../../entities/passenger';
 import { priceLabel } from '../../../shared/lib/price-label';
 import { Button } from '../../../shared/ui/button';
+import { EmptyOffers } from '../../../shared/ui/offer-card/EmptyOffers';
 import { HotelOffers } from '../../../widgets/hotel-offers';
-import { OrderReview } from '../../../widgets/order-review';
+import { OrderReview, readRejectedOffers } from '../../../widgets/order-review';
 import flight from '../assets/offers/flight.svg?no-inline';
 import flightActive from '../assets/offers/flight-active.svg?no-inline';
 import hotel from '../assets/offers/hotel.svg?no-inline';
 import hotelActive from '../assets/offers/hotel-active.svg?no-inline';
 import insurance from '../assets/offers/insurance.svg?no-inline';
 import insuranceActive from '../assets/offers/insurance-active.svg?no-inline';
+import noFlights from '../assets/offers/no-flights.svg?no-inline';
 import transfer from '../assets/offers/transfer.svg?no-inline';
 import transferActive from '../assets/offers/transfer-active.svg?no-inline';
 import {
@@ -37,7 +39,13 @@ import {
     reviewDraftParam,
     saveReviewDraft,
 } from '../model/passenger-review-draft';
-import { cabins, cities, russianCities, tripParametersQuery } from '../model/trip-parameters';
+import {
+    cabins,
+    cities,
+    russianCities,
+    todayIso,
+    tripParametersQuery,
+} from '../model/trip-parameters';
 import { InsuranceOptions } from './InsuranceOptions';
 import { FlightCard, TransferCard } from './OfferCards';
 import { PassengerDetails } from './PassengerDetails';
@@ -47,6 +55,7 @@ export type TripStep = 'flight' | 'hotel' | 'transfer' | 'insurance' | 'passenge
 
 const serviceEditParam = 'editService';
 const transferFlightParam = 'transferFlight';
+const hotelNightsParam = 'hotelNights';
 
 const steps = [
     {
@@ -127,22 +136,43 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
     }));
     const passengerDraft = savedDraft.id === draftId ? savedDraft.draft : undefined;
     const roundTrip = trip.dates.kind === 'round-trip';
-    const flights = flightOffers(trip);
-    const chosenFlight = flights.find(({ id }) => id === query.get('flight'));
+    const allFlights = flightOffers(trip);
+    const rejected = readRejectedOffers(draftId);
+    const flights =
+        trip.dates.start < todayIso()
+            ? []
+            : allFlights.filter(({ id }) => !rejected.flight?.includes(id));
+    const chosenFlight = allFlights.find(({ id }) => id === query.get('flight'));
+    const selectedFlight = flights.find(({ id }) => id === query.get('flight'));
     const { state: hotelOffers, retry: retryHotels } = useHotelOffers(
         chosenFlight || query.has('hotel')
             ? { city: trip.to, dateFrom: trip.dates.start, dateTo: trip.dates.end }
             : null,
     );
     const offeredHotels = hotelOffers.status === 'ready' ? hotelOffers.offers : [];
-    const hasNoHotels = hotelOffers.status === 'ready' && offeredHotels.length === 0;
+    const hasNoHotels =
+        hotelOffers.status === 'ready' &&
+        offeredHotels.every(({ id }) => rejected.hotel?.includes(id));
     const chosenHotel = offeredHotels.find(({ id }) => id === query.get('hotel'));
+    const selectedHotel =
+        chosenHotel && !rejected.hotel?.includes(chosenHotel.id) ? chosenHotel : undefined;
     const chosenTransfer = transfers.find(
         ({ id, seats, shuttle }) =>
             id === query.get('transfer') && (shuttle || seats >= passengers),
     );
+    const selectedTransfer =
+        chosenTransfer && !rejected.transfer?.includes(chosenTransfer.id)
+            ? chosenTransfer
+            : undefined;
     const date = tripDateLabel(trip.dates);
-    const nights = nightLabel(nightCount(trip.dates));
+    const requestedNights = Number(query.get(hotelNightsParam));
+    const stayNights = roundTrip
+        ? nightCount(trip.dates)
+        : Number.isSafeInteger(requestedNights) && requestedNights > 0
+          ? requestedNights
+          : 1;
+    const nights = nightLabel(stayNights);
+    const hotelPrice = (chosenHotel?.price ?? 0) * (roundTrip ? 1 : stayNights);
     const amount =
         insuranceAmounts.find((value) => value === query.get('coverage')) ?? insuranceAmounts[0];
     const activity =
@@ -156,6 +186,9 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
         insuranceActivities.indexOf(activity) * 180;
     const insurancePrice =
         insuranceBasePrice + insuranceAddOns.reduce((sum, option) => sum + option.price, 0);
+    const insuranceIncluded = query.get('insurance') === 'yes';
+    const insuranceOffer = [amount, activity, insuranceAddOns.map(({ id }) => id)];
+    const insuranceOfferId = JSON.stringify(insuranceOffer);
 
     const canOpen: Record<TripStep, boolean> = {
         flight: true,
@@ -193,12 +226,19 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                 'extra',
                 'insurance',
                 transferFlightParam,
+                hotelNightsParam,
                 reviewDraftParam,
             ]) {
                 next.delete(key);
             }
         }
         return next;
+    }
+
+    function changeHotelNights(count: number): void {
+        const next = new URLSearchParams(query);
+        next.set(hotelNightsParam, String(count));
+        onChange(next);
     }
 
     function toggleOffer(field: 'flight' | 'hotel' | 'transfer', id: string): void {
@@ -231,9 +271,9 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
     }
 
     const selected: Partial<Record<(typeof steps)[number]['id'], SelectedService>> = {
-        flight: chosenFlight && {
-            price: chosenFlight.price,
-            title: chosenFlight.carriers.map(({ name }) => name).join(' | '),
+        flight: selectedFlight && {
+            price: selectedFlight.price,
+            title: selectedFlight.carriers.map(({ name }) => name).join(' | '),
             details: (
                 <RouteDirection
                     from={cities[trip.from]}
@@ -242,18 +282,19 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                 />
             ),
         },
-        hotel: chosenHotel && {
-            price: chosenHotel.price,
-            title: chosenHotel.title,
-            details: `${date} · ${nights}`,
+        hotel: selectedHotel && {
+            price: hotelPrice,
+            title: selectedHotel.title,
+            details: roundTrip ? `${date} · ${nights}` : nights,
         },
-        transfer: chosenTransfer && {
-            price: transferPrice(chosenTransfer, passengers, roundTrip),
-            title: chosenTransfer.title,
+        transfer: selectedTransfer && {
+            price: transferPrice(selectedTransfer, passengers, roundTrip),
+            title: selectedTransfer.title,
             details: <RouteDirection from="Аэропорт" to="Отель" roundTrip={roundTrip} />,
         },
         insurance:
-            step === 'insurance' || query.get('insurance') === 'yes'
+            (step === 'insurance' || insuranceIncluded) &&
+            !rejected.insurance?.includes(insuranceOfferId)
                 ? {
                       price: insurancePrice,
                       title: `${amount} · ${activity.toLowerCase()}`,
@@ -265,11 +306,14 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
     const nextStep = steps[position + 1]?.id ?? 'passengers';
     const previousStep = step === 'passengers' ? 'insurance' : steps[position - 1]?.id;
     const backLink = `?${stepQuery(previousStep)}`;
-    const canContinue = editingService
-        ? Boolean(chosenFlight && chosenHotel && (step !== 'transfer' || chosenTransfer))
-        : step === 'flight'
-          ? Boolean(chosenFlight)
-          : step !== 'hotel' || Boolean(chosenHotel);
+    const canContinue =
+        step === 'flight'
+            ? Boolean(selectedFlight)
+            : step === 'hotel'
+              ? Boolean(selectedHotel)
+              : step === 'transfer' && editingService
+                ? Boolean(selectedTransfer)
+                : step !== 'insurance' || !rejected.insurance?.includes(insuranceOfferId);
 
     function continueTrip(): void {
         const next = stepQuery(editingService ? 'review' : nextStep);
@@ -313,18 +357,15 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
     }
 
     if (requested === 'review' && draftId && passengerDraft && chosenFlight && chosenHotel) {
-        const insuranceOffer = selected.insurance
-            ? [amount, activity, insuranceAddOns.map(({ id }) => id)]
-            : null;
         const previousKey = JSON.stringify([
             draftId,
             chosenFlight.id,
             chosenHotel.id,
             chosenTransfer?.id,
-            insuranceOffer,
+            insuranceIncluded ? insuranceOffer : null,
         ]);
         const transferFlight =
-            flights.find(({ id }) => id === query.get(transferFlightParam)) ?? chosenFlight;
+            allFlights.find(({ id }) => id === query.get(transferFlightParam)) ?? chosenFlight;
 
         function editServicePath(service: (typeof steps)[number]['id']): string {
             const next = stepQuery(service);
@@ -337,9 +378,12 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
 
         const offers = {
             flight: chosenFlight.id,
-            hotel: chosenHotel.id,
+            hotel:
+                !roundTrip && stayNights !== 1
+                    ? JSON.stringify([chosenHotel.id, stayNights])
+                    : chosenHotel.id,
             ...(chosenTransfer && { transfer: chosenTransfer.id }),
-            ...(insuranceOffer && { insurance: JSON.stringify(insuranceOffer) }),
+            ...(insuranceIncluded && { insurance: insuranceOfferId }),
         };
 
         return (
@@ -349,6 +393,7 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                     id: draftId,
                     previousKey,
                     offers,
+                    hotelOfferId: chosenHotel.id,
                     editPaths: {
                         flight: editServicePath('flight'),
                         hotel: editServicePath('hotel'),
@@ -366,25 +411,26 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                 }
                 services={{
                     flight: { ...chosenFlight, cabin: cabins[trip.cabin], travelers: passengers },
-                    hotel: { ...chosenHotel, nights },
+                    hotel: { ...chosenHotel, price: hotelPrice, nights },
                     transfer: chosenTransfer && {
                         title: chosenTransfer.title,
                         legs: transferSchedule(chosenTransfer, passengers, transferFlight),
                         seats: chosenTransfer.shuttle ? passengers : chosenTransfer.seats,
                         shuttle: chosenTransfer.shuttle,
                     },
-                    insurance: selected.insurance && {
-                        basePrice: insuranceBasePrice,
-                        price: insurancePrice,
-                        activity,
-                        coverage: amount,
-                        options: insuranceAddOns,
-                    },
+                    insurance: insuranceIncluded
+                        ? {
+                              basePrice: insuranceBasePrice,
+                              price: insurancePrice,
+                              activity,
+                              coverage: amount,
+                              options: insuranceAddOns,
+                          }
+                        : undefined,
                 }}
                 passengers={passengerDraft.passengers}
                 passengersPath={`?${stepQuery('passengers')}`}
                 editOrderPath={`?${stepQuery('flight')}`}
-                total={total}
             />
         );
     }
@@ -429,16 +475,18 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
             )}
             <div className={styles.columns}>
                 <div className={styles.offerList}>
-                    {!editingService && !(step === 'hotel' && hasNoHotels) && (
-                        <Link className={styles.back} to={backLink}>
-                            <span
-                                className={styles.arrow}
-                                data-direction="left"
-                                aria-hidden="true"
-                            />
-                            {back[step]}
-                        </Link>
-                    )}
+                    {!editingService &&
+                        !(step === 'hotel' && hasNoHotels) &&
+                        !(step === 'flight' && flights.length === 0) && (
+                            <Link className={styles.back} to={backLink}>
+                                <span
+                                    className={styles.arrow}
+                                    data-direction="left"
+                                    aria-hidden="true"
+                                />
+                                {back[step]}
+                            </Link>
+                        )}
                     {step === 'flight' &&
                         flights.map((offer) => (
                             <FlightCard
@@ -448,27 +496,44 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                                 onSelect={() => toggleOffer('flight', offer.id)}
                             />
                         ))}
+                    {step === 'flight' && flights.length === 0 && (
+                        <EmptyOffers
+                            image={noFlights}
+                            width={202}
+                            title="Кажется, в эти даты можно улететь только на Луну"
+                            description="На выбранные даты билетов не нашлось. Попробуйте изменить даты поездки."
+                            to={`?${stepQuery()}`}
+                        />
+                    )}
                     {step === 'hotel' && (
                         <HotelOffers
                             state={hotelOffers}
                             onRetry={retryHotels}
                             nights={nights}
-                            selectedId={chosenHotel?.id}
+                            nightSelection={
+                                roundTrip
+                                    ? undefined
+                                    : { count: stayNights, onChange: changeHotelNights }
+                            }
+                            rejectedIds={rejected.hotel}
+                            selectedId={selectedHotel?.id}
                             onSelect={(id) => toggleOffer('hotel', id)}
                             editTripPath={`?${stepQuery()}`}
                         />
                     )}
                     {step === 'transfer' &&
-                        transfers.map((offer) => (
-                            <TransferCard
-                                key={offer.id}
-                                offer={offer}
-                                passengers={passengers}
-                                roundTrip={roundTrip}
-                                selected={chosenTransfer?.id === offer.id}
-                                onSelect={() => toggleOffer('transfer', offer.id)}
-                            />
-                        ))}
+                        transfers
+                            .filter(({ id }) => !rejected.transfer?.includes(id))
+                            .map((offer) => (
+                                <TransferCard
+                                    key={offer.id}
+                                    offer={offer}
+                                    passengers={passengers}
+                                    roundTrip={roundTrip}
+                                    selected={chosenTransfer?.id === offer.id}
+                                    onSelect={() => toggleOffer('transfer', offer.id)}
+                                />
+                            ))}
                     {step === 'insurance' && (
                         <InsuranceOptions
                             amount={amount}

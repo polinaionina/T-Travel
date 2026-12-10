@@ -1,0 +1,30 @@
+.empty {
+    display: grid;
+    justify-items: center;
+    gap: 30px;
+    padding-block: 20px;
+    text-align: center;
+}
+
+.empty img {
+    max-width: 100%;
+    height: auto;
+}
+
+.empty h2 {
+    margin: 0;
+    font-size: 22px;
+    line-height: 1.4;
+}
+
+.empty p {
+    max-width: 527px;
+    margin: 10px 0 0;
+    color: var(--color-text-muted);
+    font-size: 17px;
+    line-height: normal;
+}
+
+.empty a {
+    width: min(220px, 100%);
+}

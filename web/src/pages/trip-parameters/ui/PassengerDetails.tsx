@@ -82,19 +82,18 @@ function PassengerFields({
     number,
     initial,
     international,
-    genderMissing,
-    onGenderChange,
+    validationAttempted,
 }: {
     number: number;
     initial?: Passenger;
     international: boolean;
-    genderMissing: boolean;
-    onGenderChange: () => void;
+    validationAttempted: boolean;
 }): ReactElement {
     const [noPatronymic, setNoPatronymic] = useState(Boolean(initial && !initial.patronymic));
     const [gender, setGender] = useState(
         initial ? (initial.gender === 'female' ? genders[1] : genders[0]) : '',
     );
+    const genderMissing = validationAttempted && !gender;
     const savedType = documentTypes.find((type) => type === initial?.documentType);
     const [selectedType, setSelectedType] = useState<DocumentType | undefined>(savedType);
     const type = selectedType ?? (international ? internationalPassport : passport);
@@ -117,6 +116,7 @@ function PassengerFields({
                     autoComplete="family-name"
                     name={`surname-${number}`}
                     defaultValue={initial?.surname}
+                    pattern={String.raw`.*\S.*`}
                     required
                 />
                 <input
@@ -125,6 +125,7 @@ function PassengerFields({
                     autoComplete="given-name"
                     name={`givenName-${number}`}
                     defaultValue={initial?.givenName}
+                    pattern={String.raw`.*\S.*`}
                     required
                 />
                 <input
@@ -157,10 +158,7 @@ function PassengerFields({
                         value={gender}
                         options={genders}
                         invalid={genderMissing}
-                        onChange={(value) => {
-                            setGender(value);
-                            onGenderChange();
-                        }}
+                        onChange={setGender}
                     />
                     {genderMissing && (
                         <p className={styles.genderError} role="alert">
@@ -227,7 +225,7 @@ export function PassengerDetails({
     onComplete,
 }: PassengerDetailsProps): ReactElement {
     const { hash } = useLocation();
-    const [missingGender, setMissingGender] = useState<number>();
+    const [validationAttempted, setValidationAttempted] = useState(false);
     const passengerCount = Math.min(count, 30);
 
     useEffect(() => {
@@ -236,11 +234,11 @@ export function PassengerDetails({
 
     function submit(event: FormEvent<HTMLFormElement>): void {
         event.preventDefault();
+        setValidationAttempted(true);
         const fields = new FormData(event.currentTarget);
         const read = (name: string): string => String(fields.get(name) ?? '').trim();
         for (let number = 1; number <= passengerCount; number++) {
             if (!read(`gender-${number}`)) {
-                setMissingGender(number);
                 document.getElementById(`gender-${number}`)?.focus();
                 return;
             }
@@ -265,7 +263,13 @@ export function PassengerDetails({
     }
 
     return (
-        <form id="passenger-details" className={styles.form} onSubmit={submit}>
+        <form
+            id="passenger-details"
+            className={styles.form}
+            data-validation-attempted={validationAttempted ? 'true' : undefined}
+            onInvalidCapture={() => setValidationAttempted(true)}
+            onSubmit={submit}
+        >
             <section className={styles.card}>
                 <h2>Контактная информация</h2>
                 <p>
@@ -309,10 +313,7 @@ export function PassengerDetails({
                     number={index + 1}
                     initial={initial?.passengers[index]}
                     international={international}
-                    genderMissing={missingGender === index + 1}
-                    onGenderChange={() => {
-                        if (missingGender === index + 1) setMissingGender(undefined);
-                    }}
+                    validationAttempted={validationAttempted}
                 />
             ))}
         </form>

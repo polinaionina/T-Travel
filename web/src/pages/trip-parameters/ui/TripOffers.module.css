@@ -219,6 +219,7 @@
 .summaryHeading p {
     margin-block-start: 6px;
     color: var(--color-text-muted);
+    font-size: 16px;
 }
 .services {
     display: grid;
@@ -230,7 +231,7 @@
 .services li {
     display: grid;
     gap: 6px;
-    font-size: 12px;
+    font-size: 14px;
 }
 .serviceHeader {
     font-size: 16px;

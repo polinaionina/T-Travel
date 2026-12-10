@@ -5,7 +5,7 @@
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    gap: var(--space-10);
+    gap: 5px;
     min-block-size: 80px;
     padding-inline: 40px;
     border-block-end: 1px solid var(--color-surface);
@@ -76,6 +76,14 @@
 .notifications:hover,
 .notifications[aria-expanded='true'] {
     background: var(--color-selected);
+    color: var(--color-accent);
+}
+
+.bell {
+    width: 20px;
+    height: 20px;
+    background-color: currentColor;
+    mask: url('../assets/bell.svg') center / contain no-repeat;
 }
 
 .notificationsEmpty {
