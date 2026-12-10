@@ -335,17 +335,20 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
             return `?${next}`;
         }
 
+        const offers = {
+            flight: chosenFlight.id,
+            hotel: chosenHotel.id,
+            ...(chosenTransfer && { transfer: chosenTransfer.id }),
+            ...(insuranceOffer && { insurance: JSON.stringify(insuranceOffer) }),
+        };
+
         return (
             <OrderReview
+                key={JSON.stringify([draftId, offers])}
                 booking={{
                     id: draftId,
                     previousKey,
-                    offers: {
-                        flight: chosenFlight.id,
-                        hotel: chosenHotel.id,
-                        ...(chosenTransfer && { transfer: chosenTransfer.id }),
-                        ...(insuranceOffer && { insurance: JSON.stringify(insuranceOffer) }),
-                    },
+                    offers,
                     editPaths: {
                         flight: editServicePath('flight'),
                         hotel: editServicePath('hotel'),

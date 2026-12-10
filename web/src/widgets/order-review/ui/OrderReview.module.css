@@ -277,6 +277,23 @@
     padding: 20px;
 }
 
+.paymentAction {
+    display: grid;
+    gap: 10px;
+}
+
+.payment .paymentButton:disabled {
+    background-color: #e8ecf1;
+    color: var(--color-text-muted);
+    font-size: 17px;
+}
+
+.paymentHint {
+    color: var(--color-text-muted);
+    font-size: 12px;
+    text-align: center;
+}
+
 .passenger + .passenger {
     padding-block-start: 16px;
     border-top: 1px solid #e8ecf1;

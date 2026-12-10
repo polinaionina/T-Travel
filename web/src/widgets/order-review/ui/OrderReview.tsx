@@ -4,7 +4,8 @@ import { Link } from 'react-router';
 
 import type { Passenger } from '../../../entities/passenger';
 import editIcon from '../assets/edit.svg';
-import type { ReviewBooking, ReviewServices as Services } from '../model/review';
+import type { BookingService, ReviewBooking, ReviewServices as Services } from '../model/review';
+import { useReviewBooking } from '../model/use-review-booking';
 import { ReviewPassengers } from './ReviewPassengers';
 import { ReviewServices } from './ReviewServices';
 import styles from './OrderReview.module.css';
@@ -31,6 +32,17 @@ export function OrderReview({
     total,
 }: OrderReviewProps): ReactElement {
     const heading = useRef<HTMLHeadingElement>(null);
+    const status = useReviewBooking(services, booking);
+    const selected = Object.keys(booking.offers) as BookingService[];
+    const failed = selected.filter((service) => status(service) === 'unconfirmed');
+    let paymentHint: string | undefined;
+    if (failed.length === 1 && failed[0] === 'hotel') {
+        paymentHint = 'Оплата станет доступна после замены отеля';
+    } else if (failed.length > 0) {
+        paymentHint = 'Оплата станет доступна после замены неподтверждённых услуг';
+    } else if (selected.some((service) => status(service) === 'booking')) {
+        paymentHint = 'Оплата станет доступна после бронирования всех услуг';
+    }
 
     useEffect(() => {
         heading.current?.focus();
@@ -55,12 +67,8 @@ export function OrderReview({
                 <p>{description}</p>
             </div>
             <div className={styles.columns}>
-                <ReviewServices
-                    key={JSON.stringify([booking.id, booking.offers])}
-                    services={services}
-                    booking={booking}
-                />
-                <ReviewPassengers passengers={passengers} total={total} />
+                <ReviewServices services={services} booking={booking} status={status} />
+                <ReviewPassengers passengers={passengers} total={total} paymentHint={paymentHint} />
             </div>
         </section>
     );

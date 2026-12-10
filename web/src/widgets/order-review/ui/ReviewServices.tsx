@@ -1,8 +1,13 @@
 import type { ReactElement } from 'react';
 
 import { priceLabel } from '../../../shared/lib/price-label';
-import type { ReviewBooking, ReviewServices as Services, ReviewTransfer } from '../model/review';
-import { useReviewBooking } from '../model/use-review-booking';
+import type {
+    BookingService,
+    BookingStatus,
+    ReviewBooking,
+    ReviewServices as Services,
+    ReviewTransfer,
+} from '../model/review';
 import { ReviewFlightTicket } from './ReviewFlightTicket';
 import { ReviewSection } from './ReviewSection';
 import routeStyles from './ReviewRouteCard.module.css';
@@ -56,12 +61,13 @@ function TransferTicket({
 export function ReviewServices({
     services,
     booking,
+    status,
 }: {
     services: Services;
     booking: ReviewBooking;
+    status: (service: BookingService) => BookingStatus;
 }): ReactElement {
     const { flight, hotel, transfer, insurance } = services;
-    const status = useReviewBooking(services, booking);
     const ticketPrice = flight.price / (flight.travelers * flight.legs.length);
 
     return (

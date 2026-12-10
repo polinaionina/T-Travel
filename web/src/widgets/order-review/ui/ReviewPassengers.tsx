@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type { ReactElement } from 'react';
 
 import { internationalPassport } from '../../../entities/passenger';
@@ -66,11 +66,14 @@ function PassengerCard({
 export function ReviewPassengers({
     passengers,
     total,
+    paymentHint,
 }: {
     passengers: readonly Passenger[];
     total: number;
+    paymentHint?: string;
 }): ReactElement {
     const [paymentMessage, setPaymentMessage] = useState(false);
+    const hintId = useId();
 
     return (
         <aside className={styles.passengers} aria-label="Данные пассажиров и оплата">
@@ -84,7 +87,21 @@ export function ReviewPassengers({
                     <span>Итого</span>
                     <strong>{priceLabel(total)}</strong>
                 </div>
-                <Button onClick={() => setPaymentMessage(true)}>Перейти к оплате</Button>
+                <div className={styles.paymentAction}>
+                    <Button
+                        className={styles.paymentButton}
+                        disabled={Boolean(paymentHint)}
+                        aria-describedby={paymentHint ? hintId : undefined}
+                        onClick={() => setPaymentMessage(true)}
+                    >
+                        Перейти к оплате
+                    </Button>
+                    {paymentHint && (
+                        <p className={styles.paymentHint} id={hintId}>
+                            {paymentHint}
+                        </p>
+                    )}
+                </div>
                 {paymentMessage && (
                     <p className={styles.muted} role="status">
                         Оплата пока недоступна.
