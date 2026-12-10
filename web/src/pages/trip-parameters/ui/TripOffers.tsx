@@ -30,7 +30,7 @@ import {
     tripDateLabel,
 } from '../model/offer-options';
 import type { PlannedTrip } from '../model/offer-options';
-import { cabins, cities } from '../model/trip-parameters';
+import { cabins, cities, russianCities } from '../model/trip-parameters';
 import { InsuranceOptions } from './InsuranceOptions';
 import { FlightCard, TransferCard } from './OfferCards';
 import { PassengerDetails } from './PassengerDetails';
@@ -361,6 +361,7 @@ export function TripOffers({ trip, query, onChange }: TripOffersProps): ReactEle
                     {step === 'passengers' && (
                         <PassengerDetails
                             count={passengers}
+                            international={!russianCities.has(trip.to)}
                             initial={passengerDraft}
                             onComplete={reviewTrip}
                         />

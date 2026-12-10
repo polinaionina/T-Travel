@@ -37,12 +37,17 @@
 
 .label {
     color: #5d6b7f;
-    font-size: 12px;
+    font-size: var(--select-label-size, 12px);
 }
 
 .value {
     font-size: 16px;
-    font-weight: 500;
+    font-weight: var(--select-value-weight, 500);
+}
+
+.placeholder {
+    color: var(--color-text-muted);
+    font-size: 16px;
 }
 
 .chevron {

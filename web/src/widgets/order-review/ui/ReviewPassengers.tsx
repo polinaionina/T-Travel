@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { ReactElement } from 'react';
 
+import { internationalPassport } from '../../../entities/passenger';
 import type { Passenger } from '../../../entities/passenger';
 import { priceLabel } from '../../../shared/lib/price-label';
 import { Button } from '../../../shared/ui/button';
@@ -64,14 +65,16 @@ function PassengerCard({
                     <dt>Номер документа</dt>
                     <dd>{documentLabel(passenger.documentNumber)}</dd>
                 </div>
-                <div>
-                    <dt>Действителен до</dt>
-                    <dd>
-                        {passenger.documentExpiry
-                            ? dateFormat.format(new Date(passenger.documentExpiry))
-                            : '—'}
-                    </dd>
-                </div>
+                {passenger.documentType === internationalPassport && (
+                    <div>
+                        <dt>Действителен до</dt>
+                        <dd>
+                            {passenger.documentExpiry
+                                ? dateFormat.format(new Date(passenger.documentExpiry))
+                                : '—'}
+                        </dd>
+                    </div>
+                )}
             </dl>
         </section>
     );

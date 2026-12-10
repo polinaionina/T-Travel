@@ -1,3 +1,5 @@
+export const internationalPassport = 'Загранпаспорт';
+
 export interface Passenger {
     surname: string;
     givenName: string;

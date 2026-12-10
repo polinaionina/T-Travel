@@ -12,6 +12,15 @@
 .card h2 {
     font-size: 22px;
 }
+.passenger {
+    gap: 20px;
+    padding: 20px 15px 30px 30px;
+}
+.passenger h2 {
+    margin: 0;
+    line-height: 28px;
+    font-weight: var(--font-weight-semibold);
+}
 .card p,
 .notice p {
     color: var(--color-text-muted);
@@ -40,22 +49,23 @@
     font-size: 12px;
 }
 .fields,
-.contact {
+.contact,
+.birthAndGender {
     display: grid;
-    grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1.35fr));
-    gap: 10px;
-}
-.contact {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    align-items: start;
 }
-.wide {
-    grid-column: span 2;
+.birthAndGender .genderError {
+    grid-column: 1 / -1;
+    margin: 0;
+    font-size: 13px;
+    color: #b42318;
 }
 
 .fields > input,
 .contact > input,
-.control,
-.gender {
+.dateField {
     min-width: 0;
     min-height: 58px;
     padding: 10px 14px;
@@ -66,64 +76,96 @@
     font: inherit;
 }
 
-.form input::placeholder,
-.control {
+.form input::placeholder {
     color: var(--color-text-muted);
 }
-.control {
+.fields > input,
+.dateField {
+    min-height: 62px;
+    padding: 10px 20px;
+    border-color: rgb(116 130 151 / 30%);
+    border-radius: 9px;
+    font-size: 16px;
+    line-height: 20px;
+}
+.fields > input:disabled {
+    background: var(--color-background);
+}
+.dateField {
     display: grid;
     align-content: center;
-    gap: 2px;
-    font-size: 12px;
+    padding-inline: 12px;
+    color: var(--color-text-muted);
+    font-size: 14px;
 }
-.control :is(input, select) {
+.dateField[hidden] {
+    display: none;
+}
+.dateField input {
     min-width: 0;
     width: 100%;
     padding: 0;
     border: 0;
-    background-color: white;
+    background-color: transparent;
     color: var(--color-text);
     font: inherit;
-    font-size: 14px;
+    font-size: 16px;
 }
-.control select {
-    appearance: none;
-    padding-inline-end: 24px;
-    background: url('../assets/offers/select-chevron.svg') no-repeat right center / 20px;
+.dateField:has(input:placeholder-shown):not(:focus-within) > :is(span, input) {
+    grid-area: 1 / 1;
 }
-.gender {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    padding: 0;
-    overflow: hidden;
+.dateField:has(input:placeholder-shown):not(:focus-within) > span {
+    font-size: 16px;
 }
-.gender label {
+.dateField:not(:focus-within) input::placeholder {
+    color: transparent;
+}
+.dateField:focus-within {
+    border-color: var(--color-accent);
+    box-shadow: inset 0 0 0 1px var(--color-accent);
+}
+.dateField input:focus {
+    outline: none;
+}
+.fields .selectTrigger {
+    --select-value-weight: 400;
+    --select-label-size: 14px;
+    min-height: 62px;
+    height: auto;
+    padding: 8px 10px;
+    border: 1px solid #dfe5ef;
+    border-radius: 9px;
+    background: white;
+}
+.fields .selectTrigger[aria-invalid='true'] {
+    border-color: #b42318;
+}
+.fields .selectTrigger:is([aria-expanded='true'], :focus-visible) {
+    border-color: var(--color-accent);
+    box-shadow: inset 0 0 0 1px var(--color-accent);
+    outline: none;
+}
+.consent,
+.noPatronymic {
     display: flex;
     align-items: center;
-    justify-content: center;
-    gap: 4px;
+    gap: 10px;
     cursor: pointer;
 }
-.gender label + label {
-    border-inline-start: 1px solid #d5dce7;
+.noPatronymic {
+    align-self: end;
+    padding-block: 6px;
+    font-size: 13px;
 }
-.gender label:has(input:checked) {
-    background: var(--color-selected);
+.consentSubject {
+    color: var(--color-accent);
 }
-.form input:is([type='checkbox'], [type='radio']) {
-    accent-color: var(--color-accent);
-}
-.consent {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    cursor: pointer;
-}
-.consent input {
+.consent input,
+.noPatronymic input {
     appearance: none;
     flex: 0 0 auto;
-    width: 48px;
-    height: 28px;
+    width: 50px;
+    height: 30px;
     margin: 0;
     padding: 2px;
     border: 0;
@@ -131,32 +173,56 @@
     background: #e5eaf0;
     cursor: pointer;
 }
-.consent input::before {
+.noPatronymic input {
+    width: 36px;
+    height: 22px;
+}
+.noPatronymic input:not(:checked) {
+    background: url('../assets/patronymic-toggle.svg') no-repeat center;
+}
+.noPatronymic input:not(:checked)::before {
+    content: none;
+}
+.consent input::before,
+.noPatronymic input::before {
     content: '';
     display: block;
-    width: 24px;
-    height: 24px;
+    width: 26px;
+    height: 26px;
     border-radius: 50%;
     background: white;
 }
-.consent input:checked {
+.noPatronymic input::before {
+    width: 18px;
+    height: 18px;
+}
+.consent input:checked,
+.noPatronymic input:checked {
     background: var(--color-accent);
 }
-.consent input:checked::before {
+.consent input:checked::before,
+.noPatronymic input:checked::before {
     margin-inline-start: auto;
 }
-@media (max-width: 760px) {
-    .fields {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+@media (max-width: 680px) {
+    .passenger {
+        padding-inline: 15px;
     }
-    .wide {
-        grid-column: auto;
+
+    .fields {
+        grid-template-columns: minmax(0, 1fr);
     }
 }
 
 @media (max-width: 420px) {
     .fields,
     .contact {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 350px) {
+    .birthAndGender {
         grid-template-columns: minmax(0, 1fr);
     }
 }

@@ -13,6 +13,7 @@ export const cabins = {
 };
 
 export type City = keyof typeof cities;
+export const russianCities: ReadonlySet<City> = new Set(['MOW', 'SVX', 'AER']);
 export type Cabin = keyof typeof cabins;
 export type Passenger = 'adults' | 'children' | 'infants';
 export type Passengers = Record<Passenger, number>;

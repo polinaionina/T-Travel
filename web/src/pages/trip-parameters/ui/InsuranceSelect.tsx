@@ -11,6 +11,9 @@ interface InsuranceSelectProps {
     value: string;
     options: readonly string[];
     onChange: (value: string) => void;
+    triggerId?: string;
+    triggerClassName?: string;
+    invalid?: boolean;
 }
 
 export function InsuranceSelect({
@@ -18,8 +21,12 @@ export function InsuranceSelect({
     value,
     options,
     onChange,
+    triggerId,
+    triggerClassName,
+    invalid,
 }: InsuranceSelectProps): ReactElement {
     const id = useId();
+    const buttonId = triggerId ?? `${id}-trigger`;
     const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
     const open = anchor !== null;
 
@@ -31,16 +38,19 @@ export function InsuranceSelect({
         <div className={styles.select}>
             <button
                 type="button"
-                id={`${id}-trigger`}
-                className={styles.trigger}
+                id={buttonId}
+                className={
+                    triggerClassName ? `${styles.trigger} ${triggerClassName}` : styles.trigger
+                }
                 aria-haspopup="menu"
                 aria-expanded={open}
                 aria-controls={open ? `${id}-menu` : undefined}
+                aria-invalid={invalid || undefined}
                 onClick={(event) => setAnchor(event.currentTarget)}
             >
                 <span className={styles.caption}>
-                    <span className={styles.label}>{label}</span>
-                    <span className={styles.value}>{value}</span>
+                    <span className={value ? styles.label : styles.placeholder}>{label}</span>
+                    {value && <span className={styles.value}>{value}</span>}
                 </span>
                 <img className={styles.chevron} src={chevron} width={22} height={22} alt="" />
             </button>
@@ -54,7 +64,7 @@ export function InsuranceSelect({
                     paper: { className: styles.popup, style: { width: anchor?.offsetWidth } },
                     list: {
                         id: `${id}-menu`,
-                        'aria-labelledby': `${id}-trigger`,
+                        'aria-labelledby': buttonId,
                         className: styles.list,
                         disablePadding: true,
                     },

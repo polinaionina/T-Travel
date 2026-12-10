@@ -1,16 +1,82 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import type { FormEvent, ReactElement } from 'react';
 import { useLocation } from 'react-router';
 
+import { internationalPassport } from '../../../entities/passenger';
 import type { Passenger, PassengerDraft } from '../../../entities/passenger';
 import alertTriangle from '../assets/alert-triangle.svg';
+import { todayIso } from '../model/trip-parameters';
+import { InsuranceSelect } from './InsuranceSelect';
+import { PassengerDateField } from './PassengerDateField';
 import styles from './PassengerDetails.module.css';
+
+const passport = 'Паспорт РФ';
+const birthCertificate = 'Свидетельство о рождении';
+const documentTypes = [passport, internationalPassport, birthCertificate] as const;
+const documentLabels = {
+    [passport]: 'паспорта',
+    [internationalPassport]: 'загранпаспорта',
+    [birthCertificate]: 'свидетельства',
+};
+const genders = ['Мужской', 'Женский'] as const;
+const citizenships = ['Россия', 'Беларусь', 'Казахстан'] as const;
+type DocumentType = (typeof documentTypes)[number];
+const documentPatterns = {
+    [passport]: '\\d{4} ?\\d{6}|(?=.*[^\\d ])\\S+ +\\S+',
+    [internationalPassport]: '\\d{2} ?\\d{7}|(?=.*[^\\d ])\\S+ +\\S+',
+    [birthCertificate]: '\\D+\\d{6}|\\S+ +\\S+',
+};
+
+function documentNumber(value: string, type: DocumentType): string {
+    const compact = value.replace(/\s/g, '');
+    const parts =
+        type === passport
+            ? /^(\d{4})(\d{1,6})$/.exec(compact)
+            : type === internationalPassport
+              ? /^(\d{2})(\d{1,7})$/.exec(compact)
+              : /^(\D+)(\d{1,6})$/.exec(compact);
+    return parts ? `${parts[1]} ${parts[2]}` : value;
+}
+
+function PassengerSelect({
+    name,
+    label,
+    value,
+    options,
+    onChange,
+    invalid,
+}: {
+    name: string;
+    label: string;
+    value: string;
+    options: readonly string[];
+    onChange: (value: string) => void;
+    invalid?: boolean;
+}): ReactElement {
+    return (
+        <>
+            <input type="hidden" name={name} value={value} />
+            <InsuranceSelect
+                label={label}
+                value={value}
+                options={options}
+                onChange={onChange}
+                triggerId={name}
+                triggerClassName={styles.selectTrigger}
+                invalid={invalid}
+            />
+        </>
+    );
+}
 
 function Consent({ accepted = false }: { accepted?: boolean }): ReactElement {
     return (
         <label className={styles.consent}>
             <input type="checkbox" defaultChecked={accepted} required />
-            <span>Я даю согласие на обработку персональных данных</span>
+            <span>
+                Я даю согласие на{' '}
+                <span className={styles.consentSubject}>обработку персональных данных</span>
+            </span>
         </label>
     );
 }
@@ -18,12 +84,35 @@ function Consent({ accepted = false }: { accepted?: boolean }): ReactElement {
 function PassengerFields({
     number,
     initial,
+    international,
+    genderMissing,
+    onGenderChange,
 }: {
     number: number;
     initial?: Passenger;
+    international: boolean;
+    genderMissing: boolean;
+    onGenderChange: () => void;
 }): ReactElement {
+    const [noPatronymic, setNoPatronymic] = useState(Boolean(initial && !initial.patronymic));
+    const [gender, setGender] = useState(
+        initial ? (initial.gender === 'female' ? genders[1] : genders[0]) : '',
+    );
+    const [citizenship, setCitizenship] = useState(initial?.citizenship ?? citizenships[0]);
+    const savedType = documentTypes.find((type) => type === initial?.documentType);
+    const [selectedType, setSelectedType] = useState<DocumentType | undefined>(savedType);
+    const type = selectedType ?? (international ? internationalPassport : passport);
+    const [numbers, setNumbers] = useState<Partial<Record<DocumentType, string>>>(() =>
+        initial ? { [type]: documentNumber(initial.documentNumber, type) } : {},
+    );
+    const numberLabel = `Серия и № ${documentLabels[type]}`;
+
     return (
-        <section className={styles.card} id={`passenger-${number}`} tabIndex={-1}>
+        <section
+            className={`${styles.card} ${styles.passenger}`}
+            id={`passenger-${number}`}
+            tabIndex={-1}
+        >
             <h2>Пассажир {number}</h2>
             <div className={styles.fields}>
                 <input
@@ -35,7 +124,6 @@ function PassengerFields({
                     required
                 />
                 <input
-                    className={styles.wide}
                     aria-label="Имя"
                     placeholder="Имя"
                     autoComplete="given-name"
@@ -48,74 +136,91 @@ function PassengerFields({
                     placeholder="Отчество"
                     name={`patronymic-${number}`}
                     defaultValue={initial?.patronymic}
+                    disabled={noPatronymic}
                 />
-                <label className={styles.control}>
-                    <span>Дата рождения</span>
+                <label className={styles.noPatronymic}>
                     <input
-                        type="date"
+                        type="checkbox"
+                        checked={noPatronymic}
+                        onChange={(event) => setNoPatronymic(event.target.checked)}
+                    />
+                    В документе нет отчества
+                </label>
+                <div className={styles.birthAndGender}>
+                    <PassengerDateField
+                        label="Дата рождения"
                         name={`birthDate-${number}`}
-                        defaultValue={initial?.birthDate}
+                        initial={initial?.birthDate}
+                        max={todayIso()}
                         required
                     />
-                </label>
-                <div className={styles.gender} role="group" aria-label="Пол">
-                    <label>
-                        <input
-                            type="radio"
-                            name={`gender-${number}`}
-                            required
-                            value="female"
-                            defaultChecked={initial?.gender === 'female'}
-                        />
-                        Ж
-                    </label>
-                    <label>
-                        <input
-                            type="radio"
-                            name={`gender-${number}`}
-                            required
-                            value="male"
-                            defaultChecked={initial?.gender === 'male'}
-                        />
-                        М
-                    </label>
+                    <PassengerSelect
+                        label="Пол"
+                        name={`gender-${number}`}
+                        value={gender}
+                        options={genders}
+                        invalid={genderMissing}
+                        onChange={(value) => {
+                            setGender(value);
+                            onGenderChange();
+                        }}
+                    />
+                    {genderMissing && (
+                        <p className={styles.genderError} role="alert">
+                            Выберите пол
+                        </p>
+                    )}
                 </div>
-                <label className={styles.control}>
-                    <span>Гражданство</span>
-                    <select
-                        name={`citizenship-${number}`}
-                        defaultValue={initial?.citizenship ?? 'Россия'}
-                    >
-                        <option>Россия</option>
-                        <option>Другое</option>
-                    </select>
-                </label>
+                <PassengerSelect
+                    label="Гражданство"
+                    name={`citizenship-${number}`}
+                    value={citizenship}
+                    options={citizenships}
+                    onChange={setCitizenship}
+                />
+                <PassengerSelect
+                    label="Тип документа"
+                    name={`documentType-${number}`}
+                    value={type}
+                    options={documentTypes}
+                    onChange={(value) =>
+                        setSelectedType(documentTypes.find((item) => item === value))
+                    }
+                />
                 <input
-                    aria-label="Серия и номер паспорта"
-                    placeholder="Серия и № паспорта"
+                    aria-label={numberLabel}
+                    placeholder={numberLabel}
                     name={`documentNumber-${number}`}
-                    defaultValue={initial?.documentNumber}
+                    value={numbers[type] ?? ''}
+                    onChange={(event) => {
+                        const input = event.currentTarget;
+                        const value = documentNumber(input.value, type);
+                        if (value !== input.value && input.selectionStart !== null) {
+                            let remaining = input.value
+                                .slice(0, input.selectionStart)
+                                .replace(/\s/g, '').length;
+                            let position = 0;
+                            while (remaining > 0) {
+                                if (value[position] !== ' ') remaining--;
+                                position++;
+                            }
+                            input.value = value;
+                            input.setSelectionRange(position, position);
+                        }
+                        setNumbers((current) => ({ ...current, [type]: value }));
+                    }}
+                    pattern={documentPatterns[type]}
+                    title="Укажите серию и номер через пробел"
                     required
                 />
-                <label className={styles.control}>
-                    <span>Срок действия</span>
-                    <input
-                        type="date"
-                        name={`documentExpiry-${number}`}
-                        defaultValue={initial?.documentExpiry}
-                    />
-                </label>
-                <label className={styles.control}>
-                    <span>Тип документа</span>
-                    <select
-                        name={`documentType-${number}`}
-                        defaultValue={initial?.documentType ?? 'Паспорт РФ'}
-                    >
-                        <option>Паспорт РФ</option>
-                        <option>Загранпаспорт</option>
-                        <option>Другой документ</option>
-                    </select>
-                </label>
+                <PassengerDateField
+                    label="Срок действия"
+                    name={`documentExpiry-${number}`}
+                    initial={
+                        savedType === internationalPassport ? initial?.documentExpiry : undefined
+                    }
+                    disabled={type !== internationalPassport}
+                />
             </div>
             <Consent accepted={Boolean(initial)} />
         </section>
@@ -124,16 +229,19 @@ function PassengerFields({
 
 interface PassengerDetailsProps {
     count: number;
+    international: boolean;
     initial?: PassengerDraft;
     onComplete: (draft: PassengerDraft) => void;
 }
 
 export function PassengerDetails({
     count,
+    international,
     initial,
     onComplete,
 }: PassengerDetailsProps): ReactElement {
     const { hash } = useLocation();
+    const [missingGender, setMissingGender] = useState<number>();
     const passengerCount = Math.min(count, 30);
 
     useEffect(() => {
@@ -144,17 +252,29 @@ export function PassengerDetails({
         event.preventDefault();
         const fields = new FormData(event.currentTarget);
         const read = (name: string): string => String(fields.get(name) ?? '').trim();
+        for (let number = 1; number <= passengerCount; number++) {
+            if (!read(`gender-${number}`)) {
+                setMissingGender(number);
+                document.getElementById(`gender-${number}`)?.focus();
+                return;
+            }
+        }
         const passengers = Array.from({ length: passengerCount }, (_, index): Passenger => {
             const number = index + 1;
+            const type =
+                documentTypes.find((type) => type === read(`documentType-${number}`)) ?? passport;
             return {
                 surname: read(`surname-${number}`),
                 givenName: read(`givenName-${number}`),
                 patronymic: read(`patronymic-${number}`),
                 birthDate: read(`birthDate-${number}`),
-                gender: read(`gender-${number}`) === 'female' ? 'female' : 'male',
+                gender: read(`gender-${number}`) === genders[1] ? 'female' : 'male',
                 citizenship: read(`citizenship-${number}`),
-                documentType: read(`documentType-${number}`),
-                documentNumber: read(`documentNumber-${number}`),
+                documentType: type,
+                documentNumber: documentNumber(read(`documentNumber-${number}`), type).replace(
+                    /\s+/g,
+                    ' ',
+                ),
                 documentExpiry: read(`documentExpiry-${number}`),
             };
         });
@@ -206,6 +326,11 @@ export function PassengerDetails({
                     key={index + 1}
                     number={index + 1}
                     initial={initial?.passengers[index]}
+                    international={international}
+                    genderMissing={missingGender === index + 1}
+                    onGenderChange={() => {
+                        if (missingGender === index + 1) setMissingGender(undefined);
+                    }}
                 />
             ))}
         </form>

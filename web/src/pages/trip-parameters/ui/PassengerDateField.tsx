@@ -1,0 +1,61 @@
+import { useState } from 'react';
+import type { ReactElement } from 'react';
+
+import { isoDate } from '../model/trip-parameters';
+import styles from './PassengerDetails.module.css';
+
+function displayDate(value: string): string {
+    return value.split('-').reverse().join('.');
+}
+
+export function PassengerDateField({
+    label,
+    name,
+    initial = '',
+    required,
+    max,
+    disabled,
+}: {
+    label: string;
+    name: string;
+    initial?: string;
+    required?: boolean;
+    max?: string;
+    disabled?: boolean;
+}): ReactElement {
+    const [value, setValue] = useState(displayDate(initial));
+    const iso = value.split('.').reverse().join('-');
+    const date = new Date(iso);
+    const valid =
+        /^\d{2}\.\d{2}\.\d{4}$/.test(value) &&
+        Number.isFinite(date.getTime()) &&
+        isoDate(date) === iso &&
+        (!max || iso <= max) &&
+        !iso.startsWith('0000');
+
+    return (
+        <label className={styles.dateField} hidden={disabled}>
+            <span>{label}</span>
+            <input
+                placeholder="дд.мм.гггг"
+                title="Введите дату в формате дд.мм.гггг"
+                value={value}
+                maxLength={10}
+                required={required}
+                disabled={disabled}
+                onChange={(event) => {
+                    event.currentTarget.setCustomValidity('');
+                    setValue(event.currentTarget.value);
+                }}
+                onInvalid={(event) => {
+                    if (value)
+                        event.currentTarget.setCustomValidity(
+                            'Введите корректную дату в формате дд.мм.гггг',
+                        );
+                }}
+                pattern={valid ? undefined : '(?!)'}
+            />
+            <input type="hidden" name={name} value={valid ? iso : ''} disabled={disabled} />
+        </label>
+    );
+}
