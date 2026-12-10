@@ -25,6 +25,7 @@ import {
     nightLabel,
     passengerCount,
     passengerLabel,
+    reviewTripLabel,
     transferPrice,
     transfers,
     tripDateLabel,
@@ -236,7 +237,7 @@ export function TripOffers({ trip, query, onChange }: TripOffersProps): ReactEle
     if (requested === 'review' && passengerDraft && chosenFlight && chosenHotel) {
         return (
             <OrderReview
-                description={`${date} · ${passengerLabel(passengers)}`}
+                description={reviewTripLabel(trip)}
                 route={
                     <RouteDirection
                         from={cities[trip.from]}

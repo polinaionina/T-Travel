@@ -8,27 +8,50 @@
     margin: 0;
 }
 
-.intro,
-.trip,
 .passengers {
     display: grid;
     gap: 10px;
 }
 
-.intro p,
 .trip p,
 .muted {
     color: var(--color-text-muted);
 }
 
+.trip {
+    display: grid;
+    gap: 6px;
+}
+
 .trip h2 {
-    font-size: 22px;
-    font-weight: 500;
+    font-size: clamp(22px, 4vw, 28px);
+    font-weight: var(--font-weight-bold);
+    line-height: 1.2;
+}
+
+.trip h2 [role='img'] {
+    margin-inline: 0.3em;
+    font-size: 0.75em;
+}
+
+.trip p {
+    font-size: clamp(14px, 2vw, 18px);
 }
 
 .back {
     justify-self: start;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     text-decoration: none;
+}
+
+.backIcon {
+    flex: none;
+    inline-size: 1em;
+    block-size: 1em;
+    background-color: currentColor;
+    mask: url('../../../shared/assets/arrow-left.svg') center / contain no-repeat;
 }
 
 .back:hover {

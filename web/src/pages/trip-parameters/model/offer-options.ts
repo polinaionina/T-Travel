@@ -48,6 +48,33 @@ export function nightCount({ start, end }: TripParameters['dates']): number {
 
 const plural = new Intl.PluralRules('ru');
 
+const fullWeekday = new Intl.DateTimeFormat('ru-RU', { weekday: 'long', timeZone: 'UTC' });
+const passengerForms = {
+    adults: ['взрослый', 'взрослых', 'взрослых'],
+    children: ['ребёнок', 'ребёнка', 'детей'],
+    infants: ['младенец', 'младенца', 'младенцев'],
+} as const;
+
+export function reviewTripLabel({ dates, passengers }: TripParameters): string {
+    const formatDate = (iso: string): string => {
+        const date = new Date(iso);
+        return `${shortDate.format(date)}, ${fullWeekday.format(date)}`;
+    };
+    const dateLabel = dates.end
+        ? `${formatDate(dates.start)} — ${formatDate(dates.end)}`
+        : formatDate(dates.start);
+    const travelers = (Object.keys(passengerForms) as (keyof typeof passengerForms)[])
+        .filter((type) => passengers[type] > 0)
+        .map((type) => {
+            const count = passengers[type];
+            const form = plural.select(count);
+            const [one, few, many] = passengerForms[type];
+            return `${count}\u00a0${form === 'one' ? one : form === 'few' ? few : many}`;
+        });
+
+    return [dateLabel, ...travelers].join(', ');
+}
+
 export function passengerLabel(passengers: number): string {
     const form = plural.select(passengers);
     const noun = form === 'one' ? 'пассажир' : form === 'few' ? 'пассажира' : 'пассажиров';

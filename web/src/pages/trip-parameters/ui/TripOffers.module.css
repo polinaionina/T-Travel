@@ -89,7 +89,7 @@
 }
 
 .arrow[data-direction='left'] {
-    --arrow-icon: url('../assets/offers/arrow-left.svg');
+    --arrow-icon: url('../../../shared/assets/arrow-left.svg');
 }
 
 .arrow[data-direction='right'] {
@@ -97,7 +97,7 @@
 }
 
 .arrow[data-direction='both'] {
-    --arrow-icon: url('../assets/offers/move-horizontal.svg');
+    --arrow-icon: url('../assets/offers/arrow-right-left.svg');
 }
 .back:hover,
 .actions :is(a, button:not(:first-child)):hover {

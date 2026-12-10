@@ -33,20 +33,17 @@ export function OrderReview({
 
     return (
         <section className={styles.page}>
-            <header className={styles.intro}>
+            <header>
                 <h1 ref={heading} tabIndex={-1}>
                     Проверка заказа
                 </h1>
-                <p>Проверьте детали поездки перед оплатой</p>
             </header>
             <Link className={styles.back} to={passengersPath}>
-                ← К заполнению данных
+                <span className={styles.backIcon} aria-hidden="true" />К заполнению данных
             </Link>
             <div className={styles.trip}>
-                <h2>Состав поездки</h2>
-                <p>
-                    {route} · {description}
-                </p>
+                <h2>{route}</h2>
+                <p>{description}</p>
             </div>
             <div className={styles.columns}>
                 <ReviewServices services={services} />
