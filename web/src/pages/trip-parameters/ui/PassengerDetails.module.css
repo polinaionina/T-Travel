@@ -136,14 +136,19 @@
 }
 
 .form[data-validation-attempted='true']
-    :is(
-        .fields > input:invalid,
-        .contact > input:invalid,
-        .dateField:has(input:invalid),
-        .consent input:invalid
-    ) {
+    :is(.fields > input:invalid, .contact > input:invalid, .dateField:has(input:invalid)) {
     outline: 2px solid #b42318;
     outline-offset: -2px;
+}
+.consentField {
+    display: grid;
+    gap: 4px;
+}
+.consentField .consentError {
+    margin: 0;
+    padding-inline-start: 60px;
+    color: #b42318;
+    font-size: 13px;
 }
 .consent,
 .noPatronymic {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import type { FormEvent, ReactElement } from 'react';
 import { IMaskInput } from 'react-imask';
 import { useLocation } from 'react-router';
@@ -66,15 +66,39 @@ function PassengerSelect({
     );
 }
 
-function Consent({ accepted = false }: { accepted?: boolean }): ReactElement {
+function Consent({
+    accepted = false,
+    validationAttempted,
+}: {
+    accepted?: boolean;
+    validationAttempted: boolean;
+}): ReactElement {
+    const [checked, setChecked] = useState(accepted);
+    const errorId = useId();
+    const missingConsent = validationAttempted && !checked;
+
     return (
-        <label className={styles.consent}>
-            <input type="checkbox" defaultChecked={accepted} required />
-            <span>
-                Я даю согласие на{' '}
-                <span className={styles.consentSubject}>обработку персональных данных</span>
-            </span>
-        </label>
+        <div className={styles.consentField}>
+            <label className={styles.consent}>
+                <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={(event) => setChecked(event.target.checked)}
+                    required
+                    aria-invalid={missingConsent || undefined}
+                    aria-describedby={missingConsent ? errorId : undefined}
+                />
+                <span>
+                    Я даю согласие на{' '}
+                    <span className={styles.consentSubject}>обработку персональных данных</span>
+                </span>
+            </label>
+            {missingConsent && (
+                <p id={errorId} className={styles.consentError}>
+                    Чтобы продолжить, дайте согласие на обработку персональных данных
+                </p>
+            )}
+        </div>
     );
 }
 
@@ -206,7 +230,7 @@ function PassengerFields({
                     disabled={type !== internationalPassport}
                 />
             </div>
-            <Consent accepted={Boolean(initial)} />
+            <Consent accepted={Boolean(initial)} validationAttempted={validationAttempted} />
         </section>
     );
 }
@@ -295,7 +319,7 @@ export function PassengerDetails({
                         required
                     />
                 </div>
-                <Consent accepted={Boolean(initial)} />
+                <Consent accepted={Boolean(initial)} validationAttempted={validationAttempted} />
             </section>
             <div className={styles.notice}>
                 <img src={alertTriangle} alt="" width={18} height={18} />
