@@ -3,7 +3,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import type { Passenger } from '../../../entities/passenger';
-import editIcon from '../assets/edit.svg';
+import editIcon from '../../../shared/assets/edit.svg';
 import type { BookingService, ReviewBooking, ReviewServices as Services } from '../model/review';
 import { useReviewBooking } from '../model/use-review-booking';
 import { ReviewPassengers } from './ReviewPassengers';

@@ -1,7 +1,13 @@
 import type { ReactElement } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router';
 
-import { createTripPath, createTripView, homePath, tripViewParam } from '../../../shared/routes';
+import {
+    createTripPath,
+    createTripView,
+    homePath,
+    profileSettingsPath,
+    tripViewParam,
+} from '../../../shared/routes';
 import { Brand } from '../../../shared/ui/brand';
 import createTripActiveIcon from '../assets/create-trip-active.svg?no-inline';
 import createTripIcon from '../assets/create-trip.svg?no-inline';
@@ -64,7 +70,11 @@ export function Sidebar(): ReactElement {
                             </Link>
                         </li>
                         <li>
-                            <span className={styles.item}>
+                            <Link
+                                className={styles.item}
+                                to={profileSettingsPath}
+                                aria-current={pathname === profileSettingsPath ? 'page' : undefined}
+                            >
                                 <img
                                     className={styles.icon}
                                     src={settingsIcon}
@@ -73,7 +83,7 @@ export function Sidebar(): ReactElement {
                                     height={20}
                                 />
                                 Настройки
-                            </span>
+                            </Link>
                         </li>
                     </ul>
                 </nav>

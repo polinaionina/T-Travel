@@ -1,3 +1,5 @@
+import { isoDate } from '../../../shared/lib/iso-date';
+
 export const cities = {
     MOW: 'Москва',
     IST: 'Стамбул',
@@ -39,14 +41,7 @@ const dateFormatter = new Intl.DateTimeFormat('ru-RU', {
     timeZone: 'UTC',
 });
 
-export function isoDate(date: Date): string {
-    return date.toISOString().slice(0, 10);
-}
-
-export function todayIso(): string {
-    const now = new Date();
-    return isoDate(new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())));
-}
+export { isoDate, todayIso } from '../../../shared/lib/iso-date';
 
 export function dateLabel({ start, end }: TripDates): string {
     if (!start) return 'дд.мм.гггг';

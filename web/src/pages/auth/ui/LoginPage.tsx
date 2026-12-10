@@ -58,9 +58,9 @@ export function LoginPage({ mockEnabled }: { mockEnabled: boolean }): ReactEleme
 
             if (!response.ok) throw new Error(`Login failed with HTTP ${response.status}`);
 
-            const { userId } = loginResponseSchema.parse(await response.json());
+            const { userId, fullName } = loginResponseSchema.parse(await response.json());
 
-            signIn(userId);
+            signIn(userId, result.data.email, fullName);
             void navigate(homePath, { replace: true });
         } catch {
             setSignInError('Не удалось войти. Попробуйте ещё раз');

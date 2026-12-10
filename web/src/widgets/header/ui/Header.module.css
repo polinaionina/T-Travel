@@ -37,9 +37,98 @@
 }
 
 .profile {
+    min-width: 0;
+    max-width: 100%;
     font-size: 14px;
     font-weight: 500;
     text-align: start;
+    cursor: pointer;
+}
+
+.login {
+    padding: 8px 12px;
+    border-radius: var(--radius-md);
+    color: var(--color-accent);
+    font-weight: var(--font-weight-semibold);
+    text-decoration: none;
+}
+
+.login:hover {
+    background: var(--color-selected);
+}
+
+.profile:focus-visible,
+.login:focus-visible {
+    border-radius: var(--radius-md);
+    outline: 2px solid var(--color-accent);
+    outline-offset: 4px;
+}
+
+.profile[aria-expanded='true'] .chevron {
+    transform: rotate(180deg);
+}
+
+.name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.menu:global(.MuiPaper-root) {
+    min-inline-size: 180px;
+    margin-block-start: 4px;
+    border: 1px solid #dfe3e8;
+    border-radius: var(--radius-lg);
+    box-shadow: 0 8px 20px rgb(32 44 69 / 14%);
+}
+
+.menu .menuList {
+    display: grid;
+    gap: 4px;
+    padding: 8px;
+}
+
+.menuList .account {
+    justify-content: space-between;
+    gap: 16px;
+    min-inline-size: min(250px, 70vw);
+    white-space: normal;
+}
+
+.accountDetails {
+    display: grid;
+    gap: 4px;
+    overflow-wrap: anywhere;
+}
+
+.accountDetails strong {
+    font-size: 16px;
+    font-weight: var(--font-weight-semibold);
+}
+
+.accountDetails span {
+    color: var(--color-text-muted);
+}
+
+.accountArrow {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-top: 1.5px solid var(--color-text-muted);
+    border-right: 1.5px solid var(--color-text-muted);
+    transform: rotate(45deg);
+}
+
+.menuList :global(.MuiMenuItem-root) {
+    min-block-size: 40px;
+    padding: 8px 12px;
+    border-radius: 6px;
+    color: var(--color-text);
+    font: 400 14px / 1.4 var(--font-family);
+}
+
+.menuList .signOut {
+    color: #b42318;
 }
 
 .avatar {

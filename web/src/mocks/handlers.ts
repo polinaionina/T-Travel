@@ -5,6 +5,7 @@ import { getDemoHotelOffers } from './hotel-offers';
 
 const demoUser = {
     id: '8',
+    fullName: 'Анна Кузнецова',
     email: 'new-traveler@example.test',
     password: 'demo1234',
 };
@@ -99,7 +100,7 @@ export const handlers = [
             return HttpResponse.json({ code: 'INVALID_CREDENTIALS' }, { status: 401 });
         }
 
-        return HttpResponse.json({ userId: demoUser.id });
+        return HttpResponse.json({ userId: demoUser.id, fullName: demoUser.fullName });
     }),
     http.get('/orders', ({ request }) => {
         const { searchParams } = new URL(request.url);

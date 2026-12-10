@@ -1,13 +1,16 @@
 import { lazy, Suspense } from 'react';
 import type { ReactElement } from 'react';
-import { Link, Route, Routes, useSearchParams } from 'react-router';
+import { Link, Navigate, Route, Routes, useSearchParams } from 'react-router';
 
 import { LoginPage, RegisterPage, useAuthStore } from '../../pages/auth';
 import { MyTripsPage } from '../../pages/my-trips';
+import { ProfilePage } from '../../pages/profile';
 import {
     createTripView,
     homePath,
     loginPath,
+    profilePath,
+    profileSettingsPath,
     registerPath,
     tripViewParam,
 } from '../../shared/routes';
@@ -34,6 +37,13 @@ function TripsRoute(): ReactElement {
     );
 }
 
+function ProfileRoute(): ReactElement {
+    const userId = useAuthStore((state) => state.userId);
+    const email = useAuthStore((state) => state.email);
+    const fullName = useAuthStore((state) => state.fullName);
+    return <ProfilePage key={userId} userId={userId} email={email} fullName={fullName} />;
+}
+
 export function AppRoutes(): ReactElement {
     return (
         <Routes>
@@ -43,6 +53,8 @@ export function AppRoutes(): ReactElement {
             </Route>
             <Route element={<RootLayout />}>
                 <Route index element={<TripsRoute />} />
+                <Route path={profilePath} element={<Navigate to={profileSettingsPath} replace />} />
+                <Route path={profileSettingsPath} element={<ProfileRoute />} />
                 <Route
                     path="*"
                     element={

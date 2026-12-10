@@ -5,10 +5,11 @@ import { useLocation } from 'react-router';
 
 import { internationalPassport } from '../../../entities/passenger';
 import type { Passenger, PassengerDraft } from '../../../entities/passenger';
+import { MaskedDateField } from '../../../shared/ui/text-field/MaskedDateField';
+import { PhoneInput } from '../../../shared/ui/text-field/PhoneInput';
 import alertTriangle from '../assets/alert-triangle.svg';
 import { todayIso } from '../model/trip-parameters';
 import { InsuranceSelect } from './InsuranceSelect';
-import { PassengerDateField } from './PassengerDateField';
 import styles from './PassengerDetails.module.css';
 
 const passport = 'Паспорт РФ';
@@ -33,13 +34,6 @@ const documentPatterns = {
     [birthCertificate]: '[IVX]{1,4}\\x2D[А-ЯЁ]{2} \\d{6}',
 };
 const documentDefinitions = { R: /[IVX]/, L: /[А-ЯЁ]/ };
-
-function preparePhone(value: string): string {
-    const digits = value.replace(/\D/g, '');
-    if (digits.length === 11 && /^[78]/.test(digits)) return `+7${digits.slice(1)}`;
-    if (digits.length === 10 && !value.trimStart().startsWith('+')) return `+7${digits}`;
-    return value;
-}
 
 function PassengerSelect({
     name,
@@ -149,7 +143,8 @@ function PassengerFields({
                     В документе нет отчества
                 </label>
                 <div className={styles.birthAndGender}>
-                    <PassengerDateField
+                    <MaskedDateField
+                        className={styles.dateField}
                         label="Дата рождения"
                         name={`birthDate-${number}`}
                         initial={initial?.birthDate}
@@ -203,7 +198,8 @@ function PassengerFields({
                     title="Укажите серию и номер через пробел"
                     required
                 />
-                <PassengerDateField
+                <MaskedDateField
+                    className={styles.dateField}
                     label="Срок действия"
                     name={`documentExpiry-${number}`}
                     initial={
@@ -232,7 +228,6 @@ export function PassengerDetails({
 }: PassengerDetailsProps): ReactElement {
     const { hash } = useLocation();
     const [missingGender, setMissingGender] = useState<number>();
-    const [phoneFocused, setPhoneFocused] = useState(false);
     const passengerCount = Math.min(count, 30);
 
     useEffect(() => {
@@ -289,21 +284,10 @@ export function PassengerDetails({
                         defaultValue={initial?.email}
                         required
                     />
-                    <IMaskInput
-                        type="text"
-                        inputMode="tel"
+                    <PhoneInput
                         aria-label="Номер телефона"
-                        placeholder="Номер телефона"
-                        autoComplete="tel"
                         name="phone"
                         defaultValue={initial?.phone}
-                        mask="+{7} (000) 000-00-00"
-                        lazy={!phoneFocused}
-                        onFocus={() => setPhoneFocused(true)}
-                        onBlur={() => setPhoneFocused(false)}
-                        prepare={preparePhone}
-                        pattern={String.raw`\+7 \(\d{3}\) \d{3}\x2D\d{2}\x2D\d{2}`}
-                        title="Введите 10 цифр номера телефона после +7"
                         required
                     />
                 </div>

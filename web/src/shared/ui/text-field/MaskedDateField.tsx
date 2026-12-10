@@ -2,14 +2,14 @@ import { useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 import { IMaskInput } from 'react-imask';
 
-import { isoDate } from '../model/trip-parameters';
-import styles from './PassengerDetails.module.css';
+import { isoDate } from '../../lib/iso-date';
 
 function displayDate(value: string): string {
     return value.split('-').reverse().join('.');
 }
 
-export function PassengerDateField({
+export function MaskedDateField({
+    className,
     label,
     name,
     initial = '',
@@ -17,6 +17,7 @@ export function PassengerDateField({
     max,
     disabled,
 }: {
+    className: string;
     label: string;
     name: string;
     initial?: string;
@@ -36,7 +37,7 @@ export function PassengerDateField({
         !iso.startsWith('0000');
 
     return (
-        <label className={styles.dateField} hidden={disabled}>
+        <label className={className} hidden={disabled}>
             <span>{label}</span>
             <IMaskInput
                 inputRef={input}

@@ -25,4 +25,5 @@ export const registerSchema = loginSchema
 
 export const loginResponseSchema = z.object({
     userId: z.string().trim().min(1),
+    fullName: z.string().trim().min(1).optional(),
 });

@@ -1,0 +1,273 @@
+.page {
+    display: grid;
+    gap: 20px;
+    max-inline-size: 760px;
+}
+
+.card {
+    border-radius: 16px;
+    background: white;
+}
+
+.card h2 {
+    margin: 0;
+    padding: 18px 20px 4px;
+    font-size: 22px;
+    font-weight: var(--font-weight-semibold);
+}
+
+.personalForm {
+    display: grid;
+    gap: 18px;
+    padding: 18px 20px 20px;
+}
+
+.personalForm > button {
+    justify-self: start;
+}
+
+.personalField {
+    display: grid;
+    align-content: center;
+    gap: 4px;
+    min-width: 0;
+    min-height: 62px;
+    padding: 6px 12px;
+    border: 1px solid rgb(116 130 151 / 35%);
+    border-radius: 10px;
+    color: var(--color-text-muted);
+    font-size: 13px;
+    line-height: 18px;
+}
+
+.personalField input {
+    width: 100%;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--color-text);
+    font: 400 16px / 22px var(--font-family);
+}
+
+.personalField:not(:focus-within) input::placeholder {
+    color: transparent;
+}
+
+.personalField:focus-within {
+    border-color: var(--color-accent);
+    box-shadow: inset 0 0 0 1px var(--color-accent);
+}
+
+.personalField input:focus {
+    outline: none;
+}
+
+.personalRow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(112px, 30%);
+    gap: 18px;
+}
+
+.gender {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+}
+
+.gender label {
+    position: relative;
+    display: grid;
+    cursor: pointer;
+}
+
+.gender input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: inherit;
+}
+
+.gender span {
+    display: grid;
+    place-items: center;
+    border: 1px solid rgb(116 130 151 / 35%);
+    color: var(--color-text-muted);
+    font-size: 16px;
+}
+
+.gender label:first-child span {
+    border-radius: 10px 0 0 10px;
+}
+
+.gender label:last-child span {
+    margin-inline-start: -1px;
+    border-radius: 0 10px 10px 0;
+}
+
+.gender input:checked + span {
+    position: relative;
+    border-color: #159447;
+    box-shadow: inset 0 0 0 1px #159447;
+    color: #159447;
+}
+
+.gender input:focus-visible + span {
+    outline: 2px solid var(--color-accent);
+    outline-offset: -2px;
+}
+
+.rows {
+    margin-inline: 20px;
+    border-bottom: 1px solid #e8ecf1;
+}
+
+.rows > * + * {
+    border-top: 1px solid #e8ecf1;
+}
+
+.contactRow {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 82px;
+    padding: 16px 0;
+    border: 0;
+    background: transparent;
+    color: var(--color-text);
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+
+.card > .contactRow,
+.card > .form {
+    padding-inline: 20px;
+    border-radius: inherit;
+}
+
+.contactRow:hover {
+    background: #f7f9fc;
+}
+
+.contactRow:focus-visible,
+.cancel:focus-visible,
+.preference input:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: -2px;
+}
+
+.contactIcon {
+    flex: none;
+    width: 26px;
+    height: 26px;
+    color: var(--color-text-muted);
+}
+
+.editIcon {
+    flex: none;
+    margin-inline-start: auto;
+    opacity: 0.75;
+}
+
+.value {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+    font-size: 16px;
+    overflow-wrap: anywhere;
+}
+
+.value span + span {
+    color: var(--color-text-muted);
+}
+
+.value .phoneValue {
+    color: var(--color-text-disabled);
+}
+
+.form {
+    display: grid;
+    gap: 12px;
+    padding: 16px 0;
+}
+
+.phoneField {
+    display: grid;
+    gap: 8px;
+}
+
+.phoneField label {
+    font-weight: 500;
+    line-height: 20px;
+}
+
+.phoneField input {
+    width: 100%;
+    min-block-size: 62px;
+    padding: var(--space-20);
+    border: 1px solid rgb(116 130 151 / 30%);
+    border-radius: 10px;
+    background: white;
+    color: var(--color-text);
+    font: 400 16px / 20px var(--font-family);
+}
+
+.phoneField input:focus {
+    outline: 2px solid var(--color-accent);
+    outline-offset: -2px;
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.cancel {
+    padding: 6px 12px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--color-accent);
+    font: inherit;
+    cursor: pointer;
+}
+
+.preference {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 18px 20px;
+    cursor: pointer;
+}
+
+.preference input {
+    appearance: none;
+    flex: none;
+    width: 44px;
+    height: 26px;
+    margin: 0;
+    padding: 2px;
+    border: 0;
+    border-radius: 20px;
+    background: #d1d6df;
+    cursor: pointer;
+}
+
+.preference input::before {
+    display: block;
+    width: 22px;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: white;
+    content: '';
+}
+
+.preference input:checked {
+    background: var(--color-accent);
+}
+
+.preference input:checked::before {
+    margin-inline-start: auto;
+}
