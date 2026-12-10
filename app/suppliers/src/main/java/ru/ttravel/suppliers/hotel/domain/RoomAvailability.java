@@ -10,7 +10,6 @@ import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
 import java.time.LocalDate;
-import java.time.OffsetDateTime;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 

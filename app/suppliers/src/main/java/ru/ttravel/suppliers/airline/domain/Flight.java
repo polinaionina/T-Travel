@@ -1,7 +1,5 @@
 package ru.ttravel.suppliers.airline.domain;
 
-import java.lang.annotation.Inherited;
-import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 
 import jakarta.persistence.Column;

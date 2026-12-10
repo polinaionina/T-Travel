@@ -11,10 +11,8 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
-import jakarta.persistence.UniqueConstraint;
 import ru.ttravel.suppliers.models.BookingStatus;
 
-import java.lang.annotation.Inherited;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 

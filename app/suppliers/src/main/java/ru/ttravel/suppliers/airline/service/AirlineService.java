@@ -1,12 +1,5 @@
 package ru.ttravel.suppliers.airline.service;
 
-import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,16 +17,12 @@ import ru.ttravel.contracts.supplier.response.ConfirmResponse;
 import ru.ttravel.contracts.supplier.response.ReserveResponse;
 import ru.ttravel.suppliers.airline.domain.Booking;
 import ru.ttravel.suppliers.models.BookingStatus;
-import ru.ttravel.suppliers.airline.domain.Flight;
-import ru.ttravel.suppliers.airline.domain.FlightFare;
 import ru.ttravel.suppliers.airline.repository.AirlineBookingRepository;
 import ru.ttravel.suppliers.airline.repository.FlightFareRepository;
 
 @Service
 public class AirlineService {
-
-    private static final String CURRENCY = "RUB";
-
+    
     private final FlightFareRepository fares;
     private final AirlineBookingRepository bookings;
     private final AirlineReserveTx reserveTx;

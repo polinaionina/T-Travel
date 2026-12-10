@@ -1,8 +1,5 @@
 package ru.ttravel.suppliers.hotel.domain;
 
-import java.lang.annotation.Inherited;
-import java.util.Map;
-
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
