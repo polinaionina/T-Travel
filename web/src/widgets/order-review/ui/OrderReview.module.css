@@ -53,9 +53,7 @@
 
 .serviceHeader,
 .serviceHeader > div,
-.row,
-.highlights,
-.highlights li {
+.row {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -66,8 +64,7 @@
     justify-content: space-between;
 }
 
-.serviceHeader,
-.service > h4 {
+.serviceHeader {
     padding-inline: 10px;
 }
 
@@ -114,57 +111,14 @@
     padding: 16px 20px 20px;
 }
 
-.logo {
-    border-radius: 50%;
-    object-fit: cover;
-}
-
 .price {
     font-size: 20px;
     white-space: nowrap;
 }
 
-.journey span,
 .passengerAttributes dt {
     color: var(--color-text-muted);
     font-size: 12px;
-}
-
-.journey {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    align-items: start;
-    gap: 6px;
-}
-
-.station,
-.rail {
-    display: grid;
-    gap: 2px;
-    text-align: center;
-}
-
-.rail {
-    padding-block-start: 4px;
-}
-
-.rail img {
-    width: 100%;
-    height: 12px;
-    object-fit: fill;
-}
-
-.highlights {
-    flex-wrap: wrap;
-    margin: 0;
-    padding: 0;
-    color: var(--color-text-muted);
-    font-size: 12px;
-    list-style: none;
-}
-
-.highlights li:first-child {
-    color: var(--color-text);
 }
 
 .attributes {

@@ -1,12 +1,20 @@
+interface ReviewFlightEndpoint {
+    code: string;
+    time: string;
+    date: string;
+    city: string;
+    airport: string;
+}
+
 export interface ReviewFlight {
     price: number;
     travelers: number;
     cabin: string;
     carriers: readonly { name: string; logo: string; flightNumber?: string }[];
     legs: readonly {
-        departure: { code: string; time: string };
-        arrival: { code: string; time: string };
-        duration: string;
+        departure: ReviewFlightEndpoint;
+        arrival: ReviewFlightEndpoint;
+        durationMinutes: number;
         baggage: boolean;
     }[];
 }

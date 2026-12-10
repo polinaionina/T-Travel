@@ -4,7 +4,7 @@ import minivan from '../assets/offers/minivan.png';
 import pobeda from '../assets/offers/pobeda.png';
 import shuttle from '../assets/offers/shuttle.png';
 import ural from '../assets/offers/ural.png';
-import { cities } from './trip-parameters';
+import { cities, isoDate } from './trip-parameters';
 import type { City, TripParameters } from './trip-parameters';
 
 export type PlannedTrip = TripParameters & { from: City; to: City };
@@ -59,10 +59,19 @@ export function nightLabel(nights: number): string {
     return `${nights} ${form === 'one' ? 'ночь' : form === 'few' ? 'ночи' : 'ночей'}`;
 }
 
+export interface FlightEndpoint {
+    code: string;
+    time: string;
+    date: string;
+    city: string;
+    airport: string;
+}
+
 export interface FlightLeg {
-    departure: { code: string; time: string };
-    arrival: { code: string; time: string };
+    departure: FlightEndpoint;
+    arrival: FlightEndpoint;
     duration: string;
+    durationMinutes: number;
     dates: string;
     route: string;
     baggage: boolean;
@@ -77,13 +86,6 @@ export interface FlightOffer {
 
 const moscowAirports = { DME: 'Домодедово', VKO: 'Внуково', SVO: 'Шереметьево' };
 
-function legDates(date: string, overnight = false): string {
-    const departure = new Date(date);
-    const arrival = new Date(departure);
-    if (overnight) arrival.setUTCDate(arrival.getUTCDate() + 1);
-    return `${flightDate.format(departure)} – ${flightDate.format(arrival)}`;
-}
-
 function flightLeg(
     from: City,
     to: City,
@@ -91,23 +93,32 @@ function flightLeg(
     details: {
         departureTime: string;
         arrivalTime: string;
-        duration: string;
+        durationMinutes: number;
         date: string;
         overnight?: boolean;
         baggage: boolean;
     },
 ): FlightLeg {
-    const airportLabel = (city: City): string =>
-        city === 'MOW'
-            ? `${moscowAirports[moscowCode]} (${moscowCode})`
-            : `${cities[city]} (${city})`;
+    const endpoint = (city: City, date: string, time: string): FlightEndpoint => ({
+        code: city === 'MOW' ? moscowCode : city,
+        city: cities[city],
+        airport: city === 'MOW' ? moscowAirports[moscowCode] : cities[city],
+        date,
+        time,
+    });
+    const arrivalDate = new Date(details.date);
+    if (details.overnight) arrivalDate.setUTCDate(arrivalDate.getUTCDate() + 1);
+    const { durationMinutes } = details;
+    const departure = endpoint(from, details.date, details.departureTime);
+    const arrival = endpoint(to, isoDate(arrivalDate), details.arrivalTime);
 
     return {
-        departure: { code: from === 'MOW' ? moscowCode : from, time: details.departureTime },
-        arrival: { code: to === 'MOW' ? moscowCode : to, time: details.arrivalTime },
-        route: `${airportLabel(from)} – ${airportLabel(to)}`,
-        dates: legDates(details.date, details.overnight),
-        duration: details.duration,
+        departure,
+        arrival,
+        duration: `${Math.floor(durationMinutes / 60)}\u00a0ч\u00a0${durationMinutes % 60}\u00a0мин`,
+        durationMinutes,
+        dates: `${flightDate.format(new Date(details.date))} – ${flightDate.format(arrivalDate)}`,
+        route: `${departure.airport} (${departure.code}) – ${arrival.airport} (${arrival.code})`,
         baggage: details.baggage,
     };
 }
@@ -117,7 +128,7 @@ export function flightOffers(trip: PlannedTrip): FlightOffer[] {
     const outbound = flightLeg(from, to, 'DME', {
         departureTime: '12:25',
         arrivalTime: '16:10',
-        duration: '3\u00a0ч\u00a045\u00a0мин',
+        durationMinutes: 225,
         date: dates.start,
         baggage: dates.kind === 'round-trip',
     });
@@ -137,7 +148,7 @@ export function flightOffers(trip: PlannedTrip): FlightOffer[] {
                 flightLeg(to, from, 'VKO', {
                     departureTime: '17:00',
                     arrivalTime: '21:45',
-                    duration: '4\u00a0ч\u00a045\u00a0мин',
+                    durationMinutes: 285,
                     date: dates.end,
                     baggage: true,
                 }),
@@ -152,7 +163,7 @@ export function flightOffers(trip: PlannedTrip): FlightOffer[] {
                 flightLeg(to, from, 'SVO', {
                     departureTime: '20:00',
                     arrivalTime: '00:45',
-                    duration: '4\u00a0ч\u00a045\u00a0мин',
+                    durationMinutes: 285,
                     date: dates.end,
                     overnight: true,
                     baggage: true,
