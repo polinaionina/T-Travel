@@ -9,9 +9,12 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import ru.ttravel.orchestrator.api.sse.OrderEventSseService;
 import ru.ttravel.orchestrator.domain.data.OrderEvent;
 import ru.ttravel.orchestrator.domain.models.EventType;
 import ru.ttravel.orchestrator.domain.repositories.OrderEventRepository;
+import ru.ttravel.orchestrator.domain.repositories.OrderRepository;
+import ru.ttravel.orchestrator.notification.NotificationService;
 
 import java.util.List;
 
@@ -24,6 +27,15 @@ class EventServiceTest {
 
     @Mock
     private OrderEventRepository eventRepository;
+
+    @Mock
+    private OrderRepository orderRepository;
+
+    @Mock
+    private NotificationService notificationService;
+
+    @Mock
+    private OrderEventSseService sseService;
 
     @InjectMocks
     private EventService eventService;

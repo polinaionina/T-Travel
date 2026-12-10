@@ -11,7 +11,7 @@
         <relativePath>../pom.xml</relativePath>
     </parent>
 
-    <artifactId>common</artifactId>
-    <name>common</name>
+    <artifactId>contracts</artifactId>
+    <name>contracts</name>
     <packaging>jar</packaging>
 </project>

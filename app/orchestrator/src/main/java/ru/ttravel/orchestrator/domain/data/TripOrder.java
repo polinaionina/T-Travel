@@ -67,7 +67,7 @@ public class TripOrder {
     private long version;
 
     @OneToMany(mappedBy = "tripOrder", cascade = CascadeType.ALL, orphanRemoval = true)
-    @OrderBy("stepNo ASC")
+    @OrderBy("stepNo ASC, id ASC")
     private List<OrderComponent> components = new ArrayList<>();
 
     protected TripOrder() {
@@ -98,7 +98,16 @@ public class TripOrder {
     public List<OrderComponent> activeComponents() {
         Map<ComponentType, OrderComponent> latest = new EnumMap<>(ComponentType.class);
         for (OrderComponent component : components) {
-            latest.put(component.getType(), component);
+            // актуальный — компонент типа с наибольшим id, порядок списка не гарантирует этого
+            latest.merge(component.getType(), component, (current, candidate) -> {
+                if (current.getId() == null) {
+                    return candidate;
+                }
+                if (candidate.getId() == null) {
+                    return current;
+                }
+                return candidate.getId() > current.getId() ? candidate : current;
+            });
         }
         return latest.values().stream()
                 .sorted(Comparator.comparingLong(OrderComponent::getStepNo))

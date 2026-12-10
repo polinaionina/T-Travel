@@ -1,0 +1,209 @@
+package ru.ttravel.suppliers.transfer.service;
+
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import ru.ttravel.contracts.offer.OfferDto;
+import ru.ttravel.contracts.offer.OfferResponse;
+import ru.ttravel.contracts.offer.OfferType;
+import ru.ttravel.contracts.offer.TransferOffer;
+import ru.ttravel.contracts.supplier.models.SupplierBookingStatus;
+import ru.ttravel.contracts.supplier.models.SupplierError;
+import ru.ttravel.contracts.supplier.models.SupplierOperationStatus;
+import ru.ttravel.contracts.supplier.request.BookingStatusRequest;
+import ru.ttravel.contracts.supplier.request.CancelRequest;
+import ru.ttravel.contracts.supplier.request.ConfirmRequest;
+import ru.ttravel.contracts.supplier.request.OffersRequest;
+import ru.ttravel.contracts.supplier.request.ReserveRequest;
+import ru.ttravel.contracts.supplier.response.BookingStatusResponse;
+import ru.ttravel.contracts.supplier.response.CancelResponse;
+import ru.ttravel.contracts.supplier.response.ConfirmResponse;
+import ru.ttravel.contracts.supplier.response.ReserveResponse;
+import ru.ttravel.suppliers.models.BookingStatus;
+import ru.ttravel.suppliers.transfer.domain.Booking;
+import ru.ttravel.suppliers.transfer.domain.TransferAvailability;
+import ru.ttravel.suppliers.transfer.domain.TransferFare;
+import ru.ttravel.suppliers.transfer.domain.TransferRoute;
+import ru.ttravel.suppliers.transfer.repository.TransferAvailabilityRepository;
+import ru.ttravel.suppliers.transfer.repository.TransferBookingRepository;
+import ru.ttravel.suppliers.transfer.repository.TransferFareRepository;
+import ru.ttravel.suppliers.transfer.repository.TransferRouteRepository;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
+
+@Service
+public class TransferService {
+
+    private final TransferBookingRepository bookings;
+    private final TransferAvailabilityRepository availability;
+    private final TransferRouteRepository routes;
+    private final TransferFareRepository fares;
+    private final TransferReserveTx reserveTx;
+
+    public TransferService(TransferBookingRepository bookings,
+                           TransferAvailabilityRepository availability,
+                           TransferRouteRepository routes,
+                           TransferFareRepository fares,
+                           TransferReserveTx reserveTx) {
+        this.bookings = bookings;
+        this.availability = availability;
+        this.routes = routes;
+        this.fares = fares;
+        this.reserveTx = reserveTx;
+    }
+
+    @Transactional(readOnly = true)
+    public OfferResponse offers(OffersRequest request) {
+        if (request.from() == null || request.to() == null
+                || request.dateFrom() == null || request.dateTo() == null
+                || request.dateFrom().isAfter(request.dateTo())) {
+            return new OfferResponse(List.of());
+        }
+
+        List<TransferRoute> matchingRoutes = routes
+                .findByFromPointIgnoreCaseAndToPointIgnoreCase(
+                        request.from(),
+                        request.to()
+                );
+
+        if (matchingRoutes.isEmpty()) {
+            return new OfferResponse(List.of());
+        }
+
+        List<TransferFare> matchingFares = fares.findByRouteIn(matchingRoutes);
+        List<OfferDto<?>> offers = new ArrayList<>();
+
+        for (TransferFare fare : matchingFares) {
+            if (request.passengers() != null && fare.getCapacity() < request.passengers()) {
+                continue;
+            }
+
+            List<TransferAvailability> available = availability.findAvailable(
+                    fare.getId(),
+                    request.dateFrom(),
+                    request.dateTo()
+            );
+
+            TransferRoute route = fare.getRoute();
+
+            for (TransferAvailability a : available) {
+                LocalDateTime pickupDateTime = LocalDateTime.of(
+                        a.getDate(),
+                        LocalTime.NOON
+                );
+
+                TransferOfferId offerId = new TransferOfferId(
+                        fare.getId(),
+                        pickupDateTime.atOffset(ZoneOffset.UTC)
+                );
+
+                TransferOffer details = new TransferOffer(
+                        fare.getVehicleClass(),
+                        route.getFromPoint(),
+                        route.getToPoint(),
+                        pickupDateTime,
+                        fare.getCapacity(),
+                        "До четырёх чемоданов"
+                );
+
+                offers.add(new OfferDto<>(
+                        OfferType.TRANSFER,
+                        offerId.format(),
+                        BigDecimal.valueOf(fare.getPrice()).movePointLeft(2),
+                        "RUB",
+                        details
+                ));
+            }
+        }
+
+        return new OfferResponse(offers);
+    }
+
+    // no transaction here on purpose: the unique request_id conflict surfaces after the commit
+    public ReserveResponse reserve(ReserveRequest request) {
+        try {
+            return reserveTx.reserve(request);
+        } catch (DataIntegrityViolationException e) {
+            return reserveTx.replay(request.requestId()).orElseThrow(() -> e);
+        }
+    }
+
+    @Transactional
+    public ConfirmResponse confirm(ConfirmRequest request) {
+        Booking booking = find(request.externalBookingId());
+        if (booking == null) {
+            return confirmFailed(request.externalBookingId(), "BOOKING_NOT_FOUND",
+                    "Booking not found: " + request.externalBookingId());
+        }
+        if (booking.getStatus() == BookingStatus.CANCELLED) {
+            return confirmFailed(request.externalBookingId(), "INVALID_STATE",
+                    "Booking is cancelled and cannot be confirmed");
+        }
+
+        booking.confirm();
+        return new ConfirmResponse(SupplierOperationStatus.SUCCESS,
+                String.valueOf(booking.getId()), null);
+    }
+
+    @Transactional
+    public CancelResponse cancel(CancelRequest request) {
+        Booking booking = find(request.externalBookingId());
+        if (booking == null) {
+            return new CancelResponse(
+                    SupplierOperationStatus.FAILED,
+                    SupplierBookingStatus.NOT_FOUND,
+                    new SupplierError("BOOKING_NOT_FOUND",
+                            "Booking not found: " + request.externalBookingId()));
+        }
+        if (booking.getStatus() == BookingStatus.CANCELLED) {
+            // repeated cancellation: success, the vehicle is not released twice
+            return new CancelResponse(SupplierOperationStatus.SUCCESS,
+                    SupplierBookingStatus.CANCELLED, null);
+        }
+
+        Long fareId = booking.getFare().getId();
+        var date = booking.getPickupAt().toLocalDate();
+
+        booking.cancel();
+        bookings.saveAndFlush(booking);
+        availability.releaseVehicle(fareId, date);
+
+        return new CancelResponse(SupplierOperationStatus.SUCCESS,
+                SupplierBookingStatus.CANCELLED, null);
+    }
+
+    @Transactional(readOnly = true)
+    public BookingStatusResponse status(BookingStatusRequest request) {
+        Booking booking = find(request.externalBookingId());
+        if (booking == null) {
+            return new BookingStatusResponse(SupplierBookingStatus.NOT_FOUND,
+                    request.externalBookingId(), null);
+        }
+        return new BookingStatusResponse(
+                SupplierBookingStatus.valueOf(booking.getStatus().name()),
+                String.valueOf(booking.getId()),
+                null);
+    }
+
+    private Booking find(String externalBookingId) {
+        if (externalBookingId == null) {
+            return null;
+        }
+        try {
+            return bookings.findById(Long.valueOf(externalBookingId)).orElse(null);
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private ConfirmResponse confirmFailed(String externalBookingId, String code, String message) {
+        return new ConfirmResponse(SupplierOperationStatus.FAILED, externalBookingId,
+                new SupplierError(code, message));
+    }
+}

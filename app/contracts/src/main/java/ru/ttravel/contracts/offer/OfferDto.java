@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 
 public record OfferDto<T>(
         OfferType type,
-        Long offerId,
+        String offerId,
         BigDecimal price,
         String currency,
         T offer
