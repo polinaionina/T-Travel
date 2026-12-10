@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent, ReactElement } from 'react';
+import { IMaskInput } from 'react-imask';
 import { useLocation } from 'react-router';
 
 import { internationalPassport } from '../../../entities/passenger';
@@ -19,24 +20,19 @@ const documentLabels = {
     [birthCertificate]: 'свидетельства',
 };
 const genders = ['Мужской', 'Женский'] as const;
-const citizenships = ['Россия', 'Беларусь', 'Казахстан'] as const;
+const citizenships = ['Россия'] as const;
 type DocumentType = (typeof documentTypes)[number];
-const documentPatterns = {
-    [passport]: '\\d{4} ?\\d{6}|(?=.*[^\\d ])\\S+ +\\S+',
-    [internationalPassport]: '\\d{2} ?\\d{7}|(?=.*[^\\d ])\\S+ +\\S+',
-    [birthCertificate]: '\\D+\\d{6}|\\S+ +\\S+',
+const documentMasks = {
+    [passport]: '0000 000000',
+    [internationalPassport]: '00 0000000',
+    [birthCertificate]: 'R[R][R][R]-LL 000000',
 };
-
-function documentNumber(value: string, type: DocumentType): string {
-    const compact = value.replace(/\s/g, '');
-    const parts =
-        type === passport
-            ? /^(\d{4})(\d{1,6})$/.exec(compact)
-            : type === internationalPassport
-              ? /^(\d{2})(\d{1,7})$/.exec(compact)
-              : /^(\D+)(\d{1,6})$/.exec(compact);
-    return parts ? `${parts[1]} ${parts[2]}` : value;
-}
+const documentPatterns = {
+    [passport]: '\\d{4} \\d{6}',
+    [internationalPassport]: '\\d{2} \\d{7}',
+    [birthCertificate]: '[IVX]{1,4}\\x2D[А-ЯЁ]{2} \\d{6}',
+};
+const documentDefinitions = { R: /[IVX]/, L: /[А-ЯЁ]/ };
 
 function PassengerSelect({
     name,
@@ -98,12 +94,11 @@ function PassengerFields({
     const [gender, setGender] = useState(
         initial ? (initial.gender === 'female' ? genders[1] : genders[0]) : '',
     );
-    const [citizenship, setCitizenship] = useState(initial?.citizenship ?? citizenships[0]);
     const savedType = documentTypes.find((type) => type === initial?.documentType);
     const [selectedType, setSelectedType] = useState<DocumentType | undefined>(savedType);
     const type = selectedType ?? (international ? internationalPassport : passport);
     const [numbers, setNumbers] = useState<Partial<Record<DocumentType, string>>>(() =>
-        initial ? { [type]: documentNumber(initial.documentNumber, type) } : {},
+        initial ? { [type]: initial.documentNumber } : {},
     );
     const numberLabel = `Серия и № ${documentLabels[type]}`;
 
@@ -174,9 +169,9 @@ function PassengerFields({
                 <PassengerSelect
                     label="Гражданство"
                     name={`citizenship-${number}`}
-                    value={citizenship}
+                    value={citizenships[0]}
                     options={citizenships}
-                    onChange={setCitizenship}
+                    onChange={() => {}}
                 />
                 <PassengerSelect
                     label="Тип документа"
@@ -187,28 +182,16 @@ function PassengerFields({
                         setSelectedType(documentTypes.find((item) => item === value))
                     }
                 />
-                <input
+                <IMaskInput
+                    key={type}
                     aria-label={numberLabel}
                     placeholder={numberLabel}
                     name={`documentNumber-${number}`}
                     value={numbers[type] ?? ''}
-                    onChange={(event) => {
-                        const input = event.currentTarget;
-                        const value = documentNumber(input.value, type);
-                        if (value !== input.value && input.selectionStart !== null) {
-                            let remaining = input.value
-                                .slice(0, input.selectionStart)
-                                .replace(/\s/g, '').length;
-                            let position = 0;
-                            while (remaining > 0) {
-                                if (value[position] !== ' ') remaining--;
-                                position++;
-                            }
-                            input.value = value;
-                            input.setSelectionRange(position, position);
-                        }
-                        setNumbers((current) => ({ ...current, [type]: value }));
-                    }}
+                    mask={documentMasks[type]}
+                    definitions={documentDefinitions}
+                    prepare={(value) => value.toUpperCase()}
+                    onAccept={(value) => setNumbers((current) => ({ ...current, [type]: value }))}
                     pattern={documentPatterns[type]}
                     title="Укажите серию и номер через пробел"
                     required
@@ -271,10 +254,7 @@ export function PassengerDetails({
                 gender: read(`gender-${number}`) === genders[1] ? 'female' : 'male',
                 citizenship: read(`citizenship-${number}`),
                 documentType: type,
-                documentNumber: documentNumber(read(`documentNumber-${number}`), type).replace(
-                    /\s+/g,
-                    ' ',
-                ),
+                documentNumber: read(`documentNumber-${number}`),
                 documentExpiry: read(`documentExpiry-${number}`),
             };
         });
