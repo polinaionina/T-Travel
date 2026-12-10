@@ -4,6 +4,7 @@ import type { FormEvent, ReactElement, ReactNode } from 'react';
 import editIcon from '../../../shared/assets/edit.svg';
 import { todayIso } from '../../../shared/lib/iso-date';
 import { Button } from '../../../shared/ui/button';
+import { OptionSelect } from '../../../shared/ui/option-select/OptionSelect';
 import { TextField } from '../../../shared/ui/text-field';
 import { MaskedDateField } from '../../../shared/ui/text-field/MaskedDateField';
 import { PhoneInput } from '../../../shared/ui/text-field/PhoneInput';
@@ -14,6 +15,7 @@ const labels = {
     email: 'Электронная почта',
     phone: 'Номер телефона',
 };
+const genders = ['Мужской', 'Женский'] as const;
 type Field = keyof typeof labels;
 
 function ContactRow({
@@ -52,6 +54,9 @@ export function ProfilePage({
 }): ReactElement {
     const profile = useProfile(userId, email, fullName);
     const [editing, setEditing] = useState<Field>();
+    const [gender, setGender] = useState(profile.personal.gender);
+    const [genderMissing, setGenderMissing] = useState(false);
+    const genderId = useId();
     const phoneId = useId();
 
     function saveContact(event: FormEvent<HTMLFormElement>): void {
@@ -73,9 +78,12 @@ export function ProfilePage({
         const givenName = String(fields.get('givenName') ?? '').trim();
         const surname = String(fields.get('surname') ?? '').trim();
         const birthDate = String(fields.get('birthDate') ?? '');
-        const gender = fields.get('gender');
-        if (!givenName || !surname || !birthDate || (gender !== 'female' && gender !== 'male'))
+        if (!gender) {
+            setGenderMissing(true);
+            document.getElementById(genderId)?.focus();
             return;
+        }
+        if (!givenName || !surname || !birthDate) return;
 
         profile.updatePersonal({ givenName, surname, birthDate, gender });
     }
@@ -164,34 +172,27 @@ export function ProfilePage({
                             max={todayIso()}
                             required
                         />
-                        <div className={styles.gender} role="group" aria-label="Пол">
-                            <label>
-                                <input
-                                    aria-label="Женский"
-                                    name="gender"
-                                    type="radio"
-                                    value="female"
-                                    defaultChecked={profile.personal.gender === 'female'}
-                                    required
-                                />
-                                <span aria-hidden="true">Ж</span>
-                            </label>
-                            <label>
-                                <input
-                                    aria-label="Мужской"
-                                    name="gender"
-                                    type="radio"
-                                    value="male"
-                                    defaultChecked={profile.personal.gender === 'male'}
-                                    required
-                                />
-                                <span aria-hidden="true">М</span>
-                            </label>
+                        <div>
+                            <OptionSelect
+                                label="Пол"
+                                value={gender ? genders[gender === 'female' ? 1 : 0] : ''}
+                                options={genders}
+                                triggerId={genderId}
+                                appearance="field"
+                                invalid={genderMissing}
+                                onChange={(option) => {
+                                    setGender(option === genders[1] ? 'female' : 'male');
+                                    setGenderMissing(false);
+                                }}
+                            />
+                            {genderMissing && (
+                                <p className={styles.fieldError} role="alert">
+                                    Выберите пол
+                                </p>
+                            )}
                         </div>
                     </div>
-                    <Button type="submit" size="compact">
-                        Сохранить
-                    </Button>
+                    <Button type="submit">Сохранить</Button>
                 </form>
             </section>
             <section className={styles.card} aria-labelledby="profile-contacts">

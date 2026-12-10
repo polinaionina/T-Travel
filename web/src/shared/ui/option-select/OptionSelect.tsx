@@ -3,28 +3,28 @@ import MenuItem from '@mui/material/MenuItem';
 import { useId, useState } from 'react';
 import type { ReactElement } from 'react';
 
-import chevron from '../assets/offers/insurance-chevron.svg?no-inline';
-import styles from './InsuranceSelect.module.css';
+import chevron from './chevron.svg?no-inline';
+import styles from './OptionSelect.module.css';
 
-interface InsuranceSelectProps {
+interface OptionSelectProps {
     label: string;
     value: string;
     options: readonly string[];
     onChange: (value: string) => void;
     triggerId?: string;
-    triggerClassName?: string;
+    appearance?: 'field';
     invalid?: boolean;
 }
 
-export function InsuranceSelect({
+export function OptionSelect({
     label,
     value,
     options,
     onChange,
     triggerId,
-    triggerClassName,
+    appearance,
     invalid,
-}: InsuranceSelectProps): ReactElement {
+}: OptionSelectProps): ReactElement {
     const id = useId();
     const buttonId = triggerId ?? `${id}-trigger`;
     const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
@@ -39,9 +39,8 @@ export function InsuranceSelect({
             <button
                 type="button"
                 id={buttonId}
-                className={
-                    triggerClassName ? `${styles.trigger} ${triggerClassName}` : styles.trigger
-                }
+                className={styles.trigger}
+                data-appearance={appearance}
                 aria-haspopup="menu"
                 aria-expanded={open}
                 aria-controls={open ? `${id}-menu` : undefined}

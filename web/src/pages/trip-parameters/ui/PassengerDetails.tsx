@@ -9,7 +9,7 @@ import { MaskedDateField } from '../../../shared/ui/text-field/MaskedDateField';
 import { PhoneInput } from '../../../shared/ui/text-field/PhoneInput';
 import alertTriangle from '../assets/alert-triangle.svg';
 import { todayIso } from '../model/trip-parameters';
-import { InsuranceSelect } from './InsuranceSelect';
+import { OptionSelect } from '../../../shared/ui/option-select/OptionSelect';
 import styles from './PassengerDetails.module.css';
 
 const passport = 'Паспорт РФ';
@@ -53,13 +53,13 @@ function PassengerSelect({
     return (
         <>
             <input type="hidden" name={name} value={value} />
-            <InsuranceSelect
+            <OptionSelect
                 label={label}
                 value={value}
                 options={options}
                 onChange={onChange}
                 triggerId={name}
-                triggerClassName={styles.selectTrigger}
+                appearance="field"
                 invalid={invalid}
             />
         </>

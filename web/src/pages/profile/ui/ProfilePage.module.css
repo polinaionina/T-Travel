@@ -22,10 +22,6 @@
     padding: 18px 20px 20px;
 }
 
-.personalForm > button {
-    justify-self: start;
-}
-
 .personalField {
     display: grid;
     align-content: center;
@@ -65,55 +61,15 @@
 
 .personalRow {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(112px, 30%);
+    grid-template-columns: minmax(0, 1fr) minmax(145px, 30%);
+    align-items: start;
     gap: 18px;
 }
 
-.gender {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-}
-
-.gender label {
-    position: relative;
-    display: grid;
-    cursor: pointer;
-}
-
-.gender input {
-    position: absolute;
-    inset: 0;
-    opacity: 0;
-    cursor: inherit;
-}
-
-.gender span {
-    display: grid;
-    place-items: center;
-    border: 1px solid rgb(116 130 151 / 35%);
-    color: var(--color-text-muted);
-    font-size: 16px;
-}
-
-.gender label:first-child span {
-    border-radius: 10px 0 0 10px;
-}
-
-.gender label:last-child span {
-    margin-inline-start: -1px;
-    border-radius: 0 10px 10px 0;
-}
-
-.gender input:checked + span {
-    position: relative;
-    border-color: #159447;
-    box-shadow: inset 0 0 0 1px #159447;
-    color: #159447;
-}
-
-.gender input:focus-visible + span {
-    outline: 2px solid var(--color-accent);
-    outline-offset: -2px;
+.fieldError {
+    margin: 4px 0 0;
+    color: #b42318;
+    font-size: 13px;
 }
 
 .rows {
@@ -270,4 +226,10 @@
 
 .preference input:checked::before {
     margin-inline-start: auto;
+}
+
+@media (max-width: 380px) {
+    .personalRow {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }

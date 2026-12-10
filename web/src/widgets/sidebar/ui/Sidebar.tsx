@@ -11,7 +11,6 @@ import {
 import { Brand } from '../../../shared/ui/brand';
 import createTripActiveIcon from '../assets/create-trip-active.svg?no-inline';
 import createTripIcon from '../assets/create-trip.svg?no-inline';
-import settingsIcon from '../assets/settings.svg?no-inline';
 import supportIcon from '../assets/support.svg?no-inline';
 import tripsActiveIcon from '../assets/trips-active.svg?no-inline';
 import tripsIcon from '../assets/trips.svg?no-inline';
@@ -75,13 +74,7 @@ export function Sidebar(): ReactElement {
                                 to={profileSettingsPath}
                                 aria-current={pathname === profileSettingsPath ? 'page' : undefined}
                             >
-                                <img
-                                    className={styles.icon}
-                                    src={settingsIcon}
-                                    alt=""
-                                    width={20}
-                                    height={20}
-                                />
+                                <span className={styles.settingsIcon} aria-hidden="true" />
                                 Настройки
                             </Link>
                         </li>

@@ -8,6 +8,7 @@ import chevronDownIcon from '../assets/chevron-down.svg?no-inline';
 import styles from './Header.module.css';
 
 const ProfileMenu = lazy(() => import('./ProfileMenu'));
+const NotificationsPopover = lazy(() => import('./NotificationsPopover'));
 
 interface HeaderProps {
     profile?: { name: string; initials: string; email: string; onSignOut: () => void };
@@ -15,13 +16,27 @@ interface HeaderProps {
 
 export function Header({ profile }: HeaderProps): ReactElement {
     const id = useId();
-    const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
-    const open = anchor !== null;
-    const close = (): void => setAnchor(null);
+    const [popup, setPopup] = useState<{
+        type: 'notifications' | 'profile';
+        anchor: HTMLButtonElement;
+    }>();
+    const notificationsOpen = popup?.type === 'notifications';
+    const profileOpen = popup?.type === 'profile';
+    const close = (): void => setPopup(undefined);
 
     return (
         <header className={styles.header}>
-            <button type="button" className={styles.control} aria-label="Уведомления" disabled>
+            <button
+                type="button"
+                className={`${styles.control} ${styles.notifications}`}
+                aria-label="Уведомления"
+                aria-haspopup="dialog"
+                aria-expanded={notificationsOpen}
+                aria-controls={notificationsOpen ? `${id}-notifications` : undefined}
+                onClick={(event) =>
+                    setPopup({ type: 'notifications', anchor: event.currentTarget })
+                }
+            >
                 <img className={styles.icon} src={bellIcon} alt="" width={20} height={20} />
             </button>
             <span className={styles.divider} aria-hidden="true" />
@@ -32,9 +47,9 @@ export function Header({ profile }: HeaderProps): ReactElement {
                     className={`${styles.control} ${styles.profile}`}
                     aria-label={`Профиль пользователя ${profile.name}`}
                     aria-haspopup="menu"
-                    aria-expanded={open}
-                    aria-controls={open ? id : undefined}
-                    onClick={(event) => setAnchor(event.currentTarget)}
+                    aria-expanded={profileOpen}
+                    aria-controls={profileOpen ? id : undefined}
+                    onClick={(event) => setPopup({ type: 'profile', anchor: event.currentTarget })}
                 >
                     <span className={styles.avatar} aria-hidden="true">
                         {profile.initials}
@@ -53,9 +68,18 @@ export function Header({ profile }: HeaderProps): ReactElement {
                     Войти
                 </Link>
             )}
-            {anchor && profile && (
+            {profileOpen && profile && (
                 <Suspense fallback={null}>
-                    <ProfileMenu id={id} anchor={anchor} onClose={close} profile={profile} />
+                    <ProfileMenu id={id} anchor={popup.anchor} onClose={close} profile={profile} />
+                </Suspense>
+            )}
+            {notificationsOpen && (
+                <Suspense fallback={null}>
+                    <NotificationsPopover
+                        id={`${id}-notifications`}
+                        anchor={popup.anchor}
+                        onClose={close}
+                    />
                 </Suspense>
             )}
         </header>

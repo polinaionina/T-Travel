@@ -3,7 +3,7 @@ import type { ReactElement } from 'react';
 import { priceLabel } from '../../../shared/lib/price-label';
 import check from '../assets/offers/insurance-check.svg?no-inline';
 import { insuranceActivities, insuranceAmounts, insuranceOptions } from '../model/offer-options';
-import { InsuranceSelect } from './InsuranceSelect';
+import { OptionSelect } from '../../../shared/ui/option-select/OptionSelect';
 import styles from './TripOffers.module.css';
 
 interface InsuranceProps {
@@ -26,13 +26,13 @@ export function InsuranceOptions({
             <section className={styles.insuranceCard}>
                 <h2>Параметры страховки</h2>
                 <div className={styles.insuranceSelects}>
-                    <InsuranceSelect
+                    <OptionSelect
                         label="Страховая сумма"
                         value={amount}
                         options={insuranceAmounts}
                         onChange={(value) => onChange('coverage', value)}
                     />
-                    <InsuranceSelect
+                    <OptionSelect
                         label="Тип отдыха"
                         value={activity}
                         options={insuranceActivities}

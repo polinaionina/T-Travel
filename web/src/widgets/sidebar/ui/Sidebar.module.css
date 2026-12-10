@@ -56,6 +56,18 @@
     flex: none;
 }
 
+.settingsIcon {
+    flex: none;
+    inline-size: 20px;
+    block-size: 20px;
+    background-color: var(--color-text-muted);
+    mask: url('../assets/settings.svg') center / contain no-repeat;
+}
+
+.item[aria-current='page'] .settingsIcon {
+    background-color: currentColor;
+}
+
 .createTripIcon {
     display: flex;
     flex: none;

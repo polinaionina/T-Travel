@@ -58,10 +58,31 @@
 }
 
 .profile:focus-visible,
-.login:focus-visible {
+.login:focus-visible,
+.notifications:focus-visible {
     border-radius: var(--radius-md);
     outline: 2px solid var(--color-accent);
     outline-offset: 4px;
+}
+
+.notifications {
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: var(--radius-md);
+    cursor: pointer;
+}
+
+.notifications:hover,
+.notifications[aria-expanded='true'] {
+    background: var(--color-selected);
+}
+
+.notificationsEmpty {
+    margin: 0;
+    padding: 16px;
+    color: var(--color-text-muted);
+    text-align: center;
 }
 
 .profile[aria-expanded='true'] .chevron {
