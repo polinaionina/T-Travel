@@ -62,7 +62,9 @@
     margin: auto;
 }
 
-.calendar :global(.rdp-range_middle .rdp-day_button) {
+.calendar :global(.rdp-range_middle .rdp-day_button),
+.calendar .preview:not(:global(.rdp-selected)) :global(.rdp-day_button),
+.calendar :global(.rdp-day:not(.rdp-selected, .rdp-disabled) .rdp-day_button:hover) {
     background-color: #f0f2f5;
 }
 

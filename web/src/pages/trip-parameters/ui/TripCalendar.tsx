@@ -2,6 +2,7 @@ import { DayPicker } from '@daypicker/react';
 import { ru } from '@daypicker/react/locale';
 import '@daypicker/react/style.css';
 import useMediaQuery from '@mui/material/useMediaQuery';
+import { useState } from 'react';
 import type { ReactElement } from 'react';
 
 import { isoDate, todayIso } from '../model/trip-parameters';
@@ -19,9 +20,17 @@ export function TripCalendar({
     onClose: () => void;
 }): ReactElement {
     const narrow = useMediaQuery('(max-width: 680px)');
+    const [hoveredDay, setHoveredDay] = useState<Date>();
     const today = new Date(todayIso());
     const start = dates.start ? new Date(dates.start) : undefined;
     const end = dates.end ? new Date(dates.end) : undefined;
+    const previewRange =
+        start && start >= today && !end && hoveredDay
+            ? {
+                  from: hoveredDay < start ? hoveredDay : start,
+                  to: hoveredDay < start ? start : hoveredDay,
+              }
+            : undefined;
     const calendarProps = {
         className: calendarStyles.calendar,
         locale: ru,
@@ -78,7 +87,14 @@ export function TripCalendar({
                     resetOnSelect
                     excludeDisabled
                     selected={start ? { from: start, to: end } : undefined}
+                    modifiers={previewRange ? { preview: previewRange } : undefined}
+                    modifiersClassNames={{ preview: calendarStyles.preview }}
+                    onDayMouseEnter={(day, modifiers) => {
+                        if (start && !end && !modifiers.disabled) setHoveredDay(day);
+                    }}
+                    onDayMouseLeave={() => setHoveredDay(undefined)}
                     onSelect={(range) => {
+                        setHoveredDay(undefined);
                         onChange({
                             ...dates,
                             start: range?.from ? isoDate(range.from) : '',
