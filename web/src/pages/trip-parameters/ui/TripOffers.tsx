@@ -244,7 +244,10 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
     }
 
     function reviewTrip(draft: PassengerDraft): void {
-        const id = draftId ?? crypto.getRandomValues(new Uint32Array(4)).join('-');
+        const id =
+            draftId && JSON.stringify(passengerDraft) === JSON.stringify(draft)
+                ? draftId
+                : crypto.getRandomValues(new Uint32Array(4)).join('-');
         saveReviewDraft(id, tripKey, userId, draft);
         setSavedDraft({ id, draft });
         const next = stepQuery('review');
@@ -276,8 +279,16 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
     }
 
     if (requested === 'review' && passengerDraft && chosenFlight && chosenHotel) {
+        const bookingKey = JSON.stringify([
+            draftId,
+            chosenFlight.id,
+            chosenHotel.id,
+            chosenTransfer?.id,
+            selected.insurance ? [amount, activity, insuranceAddOns.map(({ id }) => id)] : null,
+        ]);
         return (
             <OrderReview
+                bookingKey={bookingKey}
                 description={reviewTripLabel(trip)}
                 route={
                     <RouteDirection

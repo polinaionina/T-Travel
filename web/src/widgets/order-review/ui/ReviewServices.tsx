@@ -53,9 +53,15 @@ function TransferTicket({
     );
 }
 
-export function ReviewServices({ services }: { services: Services }): ReactElement {
+export function ReviewServices({
+    services,
+    bookingKey,
+}: {
+    services: Services;
+    bookingKey: string;
+}): ReactElement {
     const { flight, hotel, transfer, insurance } = services;
-    const status = useReviewBooking(services);
+    const status = useReviewBooking(services, bookingKey);
     const ticketPrice = flight.price / (flight.travelers * flight.legs.length);
 
     return (

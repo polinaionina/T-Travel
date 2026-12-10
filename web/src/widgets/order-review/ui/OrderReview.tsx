@@ -13,6 +13,7 @@ interface OrderReviewProps {
     description: string;
     route: ReactNode;
     services: Services;
+    bookingKey: string;
     passengers: readonly Passenger[];
     passengersPath: string;
     editOrderPath: string;
@@ -23,6 +24,7 @@ export function OrderReview({
     description,
     route,
     services,
+    bookingKey,
     passengers,
     passengersPath,
     editOrderPath,
@@ -53,7 +55,7 @@ export function OrderReview({
                 <p>{description}</p>
             </div>
             <div className={styles.columns}>
-                <ReviewServices services={services} />
+                <ReviewServices key={bookingKey} services={services} bookingKey={bookingKey} />
                 <ReviewPassengers passengers={passengers} total={total} />
             </div>
         </section>
