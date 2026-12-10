@@ -53,4 +53,9 @@ export interface ReviewServices {
     hotel: ReviewHotel;
     transfer?: ReviewTransfer;
     insurance?: ReviewInsurance;
+    bookingStatuses?: BookingStatuses;
 }
+
+export type BookingService = 'flight' | 'hotel' | 'transfer' | 'insurance';
+export type BookingStatus = 'confirmed' | 'booking' | 'unconfirmed';
+export type BookingStatuses = Partial<Record<BookingService, BookingStatus>>;

@@ -1,3 +1,4 @@
+import { delay } from 'msw';
 import { http, HttpResponse } from 'msw/http';
 
 import { getDemoHotelOffers } from './hotel-offers';
@@ -44,7 +45,22 @@ const demoOrders = [
     },
 ];
 
+const bookingDelay = new Map([
+    ['flight', 1100],
+    ['hotel', 1600],
+    ['transfer', 900],
+    ['insurance', 700],
+]);
+
 export const handlers = [
+    http.post('/demo/bookings/:service', async ({ params }) => {
+        const duration =
+            typeof params.service === 'string' ? bookingDelay.get(params.service) : undefined;
+        if (duration === undefined) return new HttpResponse(null, { status: 404 });
+
+        await delay(duration);
+        return new HttpResponse(null, { status: 204 });
+    }),
     http.get('/offers', ({ request }) => {
         const { searchParams } = new URL(request.url);
         if (searchParams.get('type') !== 'HOTEL') return;

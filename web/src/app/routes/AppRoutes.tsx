@@ -27,7 +27,7 @@ function TripsRoute(): ReactElement {
     const [searchParams] = useSearchParams();
     return searchParams.get(tripViewParam) === createTripView ? (
         <Suspense fallback={<p role="status">Загружаем форму поездки…</p>}>
-            <TripParametersPage />
+            <TripParametersPage key={userId} userId={userId} />
         </Suspense>
     ) : (
         <MyTripsPage key={userId} userId={userId} />

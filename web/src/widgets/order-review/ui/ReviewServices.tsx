@@ -2,6 +2,7 @@ import type { ReactElement } from 'react';
 
 import { priceLabel } from '../../../shared/lib/price-label';
 import type { ReviewServices as Services, ReviewTransfer } from '../model/review';
+import { useReviewBooking } from '../model/use-review-booking';
 import { ReviewFlightTicket } from './ReviewFlightTicket';
 import { ReviewSection } from './ReviewSection';
 import routeStyles from './ReviewRouteCard.module.css';
@@ -54,11 +55,12 @@ function TransferTicket({
 
 export function ReviewServices({ services }: { services: Services }): ReactElement {
     const { flight, hotel, transfer, insurance } = services;
+    const status = useReviewBooking(services);
     const ticketPrice = flight.price / (flight.travelers * flight.legs.length);
 
     return (
         <div className={styles.services}>
-            <ReviewSection title="Перелёт">
+            <ReviewSection title="Перелёт" status={status('flight')}>
                 {flight.legs.map((leg, index) => (
                     <ReviewFlightTicket
                         key={leg.departure.time}
@@ -70,7 +72,7 @@ export function ReviewServices({ services }: { services: Services }): ReactEleme
                     />
                 ))}
             </ReviewSection>
-            <ReviewSection title="Проживание">
+            <ReviewSection title="Проживание" status={status('hotel')}>
                 <div className={styles.card}>
                     <div className={styles.row}>
                         <h4>{hotel.title}</h4>
@@ -98,7 +100,7 @@ export function ReviewServices({ services }: { services: Services }): ReactEleme
                 </div>
             </ReviewSection>
             {transfer && (
-                <ReviewSection title="Трансфер">
+                <ReviewSection title="Трансфер" status={status('transfer')}>
                     {transfer.legs.map((leg, index) => (
                         <TransferTicket
                             key={leg.departure}
@@ -110,7 +112,7 @@ export function ReviewServices({ services }: { services: Services }): ReactEleme
                 </ReviewSection>
             )}
             {insurance && (
-                <ReviewSection title="Страхование">
+                <ReviewSection title="Страхование" status={status('insurance')}>
                     <div className={styles.card}>
                         <div className={styles.row}>
                             <h4>{insurance.activity}</h4>

@@ -32,7 +32,12 @@ import {
     tripDateLabel,
 } from '../model/offer-options';
 import type { PlannedTrip } from '../model/offer-options';
-import { cabins, cities, russianCities } from '../model/trip-parameters';
+import {
+    readReviewDraft,
+    reviewDraftParam,
+    saveReviewDraft,
+} from '../model/passenger-review-draft';
+import { cabins, cities, russianCities, tripParametersQuery } from '../model/trip-parameters';
 import { InsuranceOptions } from './InsuranceOptions';
 import { FlightCard, TransferCard } from './OfferCards';
 import { PassengerDetails } from './PassengerDetails';
@@ -63,6 +68,7 @@ interface SelectedService {
 
 interface TripOffersProps {
     trip: PlannedTrip;
+    userId?: string;
     query: URLSearchParams;
     onChange: (query: URLSearchParams) => void;
 }
@@ -90,11 +96,17 @@ function RouteDirection({
     );
 }
 
-export function TripOffers({ trip, query, onChange }: TripOffersProps): ReactElement {
-    const [passengerDraft, setPassengerDraft] = useState<PassengerDraft>();
+export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): ReactElement {
+    const passengers = passengerCount(trip);
+    const tripKey = tripParametersQuery(trip).toString();
+    const draftId = query.get(reviewDraftParam);
+    const [savedDraft, setSavedDraft] = useState(() => ({
+        id: draftId,
+        draft: readReviewDraft(draftId, tripKey, userId, Math.min(passengers, 30)),
+    }));
+    const passengerDraft = savedDraft.id === draftId ? savedDraft.draft : undefined;
     const roundTrip = trip.dates.kind === 'round-trip';
     const flights = flightOffers(trip);
-    const passengers = passengerCount(trip);
     const chosenFlight = flights.find(({ id }) => id === query.get('flight'));
     const { state: hotelOffers, retry: retryHotels } = useHotelOffers(
         chosenFlight || query.has('hotel')
@@ -153,6 +165,7 @@ export function TripOffers({ trip, query, onChange }: TripOffersProps): ReactEle
                 'activity',
                 'extra',
                 'insurance',
+                reviewDraftParam,
             ]) {
                 next.delete(key);
             }
@@ -231,8 +244,35 @@ export function TripOffers({ trip, query, onChange }: TripOffersProps): ReactEle
     }
 
     function reviewTrip(draft: PassengerDraft): void {
-        setPassengerDraft(draft);
-        onChange(stepQuery('review'));
+        const id = draftId ?? crypto.getRandomValues(new Uint32Array(4)).join('-');
+        saveReviewDraft(id, tripKey, userId, draft);
+        setSavedDraft({ id, draft });
+        const next = stepQuery('review');
+        next.set(reviewDraftParam, id);
+        onChange(next);
+    }
+
+    if (requested === 'review' && passengerDraft && chosenFlight && !chosenHotel) {
+        return (
+            <section className={styles.page}>
+                <h1>Проверка заказа</h1>
+                {hotelOffers.status === 'loading' ? (
+                    <p role="status">Загружаем детали заказа…</p>
+                ) : hotelOffers.status === 'error' ? (
+                    <div className={styles.offerList}>
+                        <p role="alert">Не удалось загрузить данные отеля.</p>
+                        <Button onClick={retryHotels}>Повторить</Button>
+                    </div>
+                ) : (
+                    <div className={styles.offerList}>
+                        <p role="status">Выбранный отель больше недоступен.</p>
+                        <Link className={styles.back} to={`?${stepQuery('hotel')}`}>
+                            К выбору отеля
+                        </Link>
+                    </div>
+                )}
+            </section>
+        );
     }
 
     if (requested === 'review' && passengerDraft && chosenFlight && chosenHotel) {
@@ -265,6 +305,7 @@ export function TripOffers({ trip, query, onChange }: TripOffersProps): ReactEle
                 }}
                 passengers={passengerDraft.passengers}
                 passengersPath={`?${stepQuery('passengers')}`}
+                editOrderPath={`?${stepQuery('flight')}`}
                 total={total}
             />
         );

@@ -11,7 +11,7 @@ import { TripForm } from './TripForm';
 import { TripOffers } from './TripOffers';
 import styles from './TripParametersPage.module.css';
 
-export function TripParametersPage(): ReactElement {
+export function TripParametersPage({ userId }: { userId?: string }): ReactElement {
     const [query, setQuery] = useSearchParams();
     const trip = readTripParameters(query);
 
@@ -27,6 +27,7 @@ export function TripParametersPage(): ReactElement {
             <TripOffers
                 key={tripParametersQuery(trip).toString()}
                 trip={trip}
+                userId={userId}
                 query={query}
                 onChange={setQuery}
             />

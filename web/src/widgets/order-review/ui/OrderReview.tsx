@@ -3,6 +3,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import type { Passenger } from '../../../entities/passenger';
+import editIcon from '../assets/edit.svg';
 import type { ReviewServices as Services } from '../model/review';
 import { ReviewPassengers } from './ReviewPassengers';
 import { ReviewServices } from './ReviewServices';
@@ -14,6 +15,7 @@ interface OrderReviewProps {
     services: Services;
     passengers: readonly Passenger[];
     passengersPath: string;
+    editOrderPath: string;
     total: number;
 }
 
@@ -23,6 +25,7 @@ export function OrderReview({
     services,
     passengers,
     passengersPath,
+    editOrderPath,
     total,
 }: OrderReviewProps): ReactElement {
     const heading = useRef<HTMLHeadingElement>(null);
@@ -33,10 +36,14 @@ export function OrderReview({
 
     return (
         <section className={styles.page}>
-            <header>
+            <header className={styles.reviewHeader}>
                 <h1 ref={heading} tabIndex={-1}>
                     Проверка заказа
                 </h1>
+                <Link className={styles.editOrder} to={editOrderPath}>
+                    <img src={editIcon} alt="" width={18} height={18} />
+                    Изменить заказ
+                </Link>
             </header>
             <Link className={styles.back} to={passengersPath}>
                 <span className={styles.backIcon} aria-hidden="true" />К заполнению данных
