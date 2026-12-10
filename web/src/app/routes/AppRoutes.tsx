@@ -10,7 +10,6 @@ import {
     homePath,
     loginPath,
     profilePath,
-    profileSettingsPath,
     registerPath,
     tripViewParam,
 } from '../../shared/routes';
@@ -58,8 +57,11 @@ export function AppRoutes(): ReactElement {
             </Route>
             <Route element={<RootLayout />}>
                 <Route index element={<TripsRoute />} />
-                <Route path={profilePath} element={<Navigate to={profileSettingsPath} replace />} />
-                <Route path={profileSettingsPath} element={<ProfileRoute />} />
+                <Route path={profilePath} element={<ProfileRoute />} />
+                <Route
+                    path={`${profilePath}/settings`}
+                    element={<Navigate to={profilePath} replace />}
+                />
                 <Route
                     path="*"
                     element={

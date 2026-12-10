@@ -3,7 +3,7 @@ import MenuItem from '@mui/material/MenuItem';
 import type { ReactElement } from 'react';
 import { Link } from 'react-router';
 
-import { profileSettingsPath } from '../../../shared/routes';
+import { profilePath } from '../../../shared/routes';
 import styles from './Header.module.css';
 
 export default function ProfileMenu({
@@ -32,7 +32,7 @@ export default function ProfileMenu({
             <MenuItem
                 className={styles.account}
                 component={Link}
-                to={profileSettingsPath}
+                to={profilePath}
                 onClick={onClose}
             >
                 <span className={styles.accountDetails}>

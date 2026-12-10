@@ -6,7 +6,7 @@ import {
     createTripView,
     homePath,
     loginPath,
-    profileSettingsPath,
+    profilePath,
     tripViewParam,
 } from '../../../shared/routes';
 import { Brand } from '../../../shared/ui/brand';
@@ -72,8 +72,8 @@ export function Sidebar({ signedIn }: { signedIn: boolean }): ReactElement {
                         <li>
                             <Link
                                 className={styles.item}
-                                to={signedIn ? profileSettingsPath : loginPath}
-                                aria-current={pathname === profileSettingsPath ? 'page' : undefined}
+                                to={signedIn ? profilePath : loginPath}
+                                aria-current={pathname === profilePath ? 'page' : undefined}
                             >
                                 <span className={styles.settingsIcon} aria-hidden="true" />
                                 Настройки
