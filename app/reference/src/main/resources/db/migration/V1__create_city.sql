@@ -1,5 +1,5 @@
 CREATE TABLE city (
-    id INTEGER PRIMARY KEY,
+    id BIGINT PRIMARY KEY,
     code VARCHAR(8) NOT NULL UNIQUE,
     name VARCHAR(255) NOT NULL,
     country_code VARCHAR(2) NOT NULL,

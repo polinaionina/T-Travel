@@ -31,7 +31,7 @@ import jakarta.persistence.UniqueConstraint;
 public class Flight {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Integer id;
+    private Long id;
 
     /** Passenger-facing flight number, e.g. {@code SU123}. Not unique on its own: it repeats every day. */
     @Column(name = "flight_no", length = 6, nullable = false)
@@ -89,11 +89,11 @@ public class Flight {
         this.status = status;
     }
 
-    public Integer getId() {
+    public Long getId() {
         return id;
     }
 
-    public void setId(Integer id) {
+    public void setId(Long id) {
         this.id = id;
     }
 

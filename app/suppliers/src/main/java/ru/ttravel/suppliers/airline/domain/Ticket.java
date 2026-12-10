@@ -28,7 +28,7 @@ import jakarta.persistence.UniqueConstraint;
 public class Ticket {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Integer id;
+    private Long id;
 
     /** Booking this ticket was issued under. */
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
@@ -59,11 +59,11 @@ public class Ticket {
         this.seatNo = seatNo;
     }
 
-    public Integer getId() {
+    public Long getId() {
         return id;
     }
 
-    public void setId(Integer id) {
+    public void setId(Long id) {
         this.id = id;
     }
 

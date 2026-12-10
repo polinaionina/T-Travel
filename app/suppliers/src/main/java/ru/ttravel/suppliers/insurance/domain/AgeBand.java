@@ -20,7 +20,7 @@ import java.math.BigDecimal;
 public class AgeBand {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Integer id;
+    private Long id;
 
     @Column(name = "age_from", nullable = false)
     private Integer ageFrom;
@@ -41,8 +41,8 @@ public class AgeBand {
         this.coefficient = coefficient;
     }
 
-    public Integer getId() { return id; }
-    public void setId(Integer id) { this.id = id; }
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
 
     public Integer getAgeFrom() { return ageFrom; }
     public void setAgeFrom(Integer ageFrom) { this.ageFrom = ageFrom; }

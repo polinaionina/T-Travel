@@ -28,7 +28,7 @@ import java.time.ZoneOffset;
 public class Policy {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Integer id;
+    private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "program_id", referencedColumnName = "id", nullable = false)
@@ -89,8 +89,8 @@ public class Policy {
         this.createdAt = OffsetDateTime.now(ZoneOffset.UTC);
     }
 
-    public Integer getId() { return id; }
-    public void setId(Integer id) { this.id = id; }
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
 
     public InsuranceProgram getProgram() { return program; }
     public void setProgram(InsuranceProgram program) { this.program = program; }

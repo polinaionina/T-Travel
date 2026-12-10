@@ -1,6 +1,6 @@
 CREATE TABLE airport (
     code     VARCHAR(3)   PRIMARY KEY,
-    city_id  INTEGER      NOT NULL,   -- id in the reference service, no foreign key
+    city_id  BIGINT      NOT NULL,   -- id in the reference service, no foreign key
     name     VARCHAR(255) NOT NULL,
     timezone VARCHAR(255) NOT NULL
 );
@@ -57,6 +57,6 @@ CREATE TABLE ticket (
 
 CREATE INDEX idx_airport_city        ON airport(city_id);
 CREATE INDEX idx_flight_route_date   ON flight(departure_airport, arrival_airport, scheduled_departure);
-CREATE INDEX idx_booking_fare        ON booking(fare_id);
-CREATE INDEX idx_booking_status      ON booking(status);
+CREATE INDEX idx_booking_fare        ON airline_booking(fare_id);
+CREATE INDEX idx_booking_status      ON airline_booking(status);
 CREATE INDEX idx_ticket_booking      ON ticket(booking_id);

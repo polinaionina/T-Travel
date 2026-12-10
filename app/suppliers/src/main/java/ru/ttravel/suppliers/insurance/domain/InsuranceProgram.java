@@ -19,7 +19,7 @@ import jakarta.persistence.Table;
 public class InsuranceProgram {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Integer id;
+    private Long id;
 
     @Column(name = "code", nullable = false, unique = true)
     private String code;
@@ -89,8 +89,8 @@ public class InsuranceProgram {
         this.active = active;
     }
 
-    public Integer getId() { return id; }
-    public void setId(Integer id) { this.id = id; }
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
 
     public String getCode() { return code; }
     public void setCode(String code) { this.code = code; }

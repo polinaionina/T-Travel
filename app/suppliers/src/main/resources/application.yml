@@ -1,0 +1,40 @@
+server:
+  port: 8081
+
+reference:
+  url: http://localhost:8085
+
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5433/reference
+    username: postgres
+    password: ${DB_PASSWORD:postgres}
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        default_schema: suppliers
+        jdbc:
+          time_zone: UTC
+    show-sql: false
+
+  flyway:
+    enabled: true
+    schemas: suppliers
+    default-schema: suppliers
+    create-schemas: true
+
+
+simulator:
+  airline:
+    seed: 67
+    days-ahead: 30
+  hotel:
+    seed: 67
+    days-ahead: 30
+  transfer:
+    seed: 67
+    days-ahead: 30

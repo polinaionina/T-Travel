@@ -22,7 +22,7 @@ import java.time.LocalDate;
 public class InsuredPerson {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Integer id;
+    private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "policy_id", referencedColumnName = "id", nullable = false)
@@ -44,8 +44,8 @@ public class InsuredPerson {
         this.birthDate = birthDate;
     }
 
-    public Integer getId() { return id; }
-    public void setId(Integer id) { this.id = id; }
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
 
     public Policy getPolicy() { return policy; }
     public void setPolicy(Policy policy) { this.policy = policy; }

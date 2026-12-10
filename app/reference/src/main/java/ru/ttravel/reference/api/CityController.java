@@ -27,7 +27,7 @@ public class CityController {
     }
 
     @GetMapping("/{id}")
-    public CityDto byId(@PathVariable Integer id) {
+    public CityDto byId(@PathVariable Long id) {
         return cities.findById(id).map(this::toDto)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     }

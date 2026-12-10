@@ -17,5 +17,53 @@ services:
       timeout: 5s
       retries: 10
 
+  reference:
+    build:
+      context: ./app
+      args:
+        MODULE: reference
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/reference
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
+    ports:
+      - "8085:8085"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  suppliers:
+    build:
+      context: ./app
+      args:
+        MODULE: suppliers
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/reference
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
+      REFERENCE_URL: http://reference:8085
+    ports:
+      - "8081:8081"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      reference:
+        condition: service_started
+
+  orchestrator:
+    build:
+      context: ./app
+      args:
+        MODULE: orchestrator
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/reference
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
+      SUPPLIERS_URL: http://suppliers:8081
+    ports:
+      - "8082:8082"
+    depends_on:
+      - suppliers
+
 volumes:
   postgres_data:
