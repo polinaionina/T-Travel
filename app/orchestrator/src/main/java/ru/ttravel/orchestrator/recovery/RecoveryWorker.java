@@ -11,7 +11,6 @@ import ru.ttravel.orchestrator.booking.BookingService;
 import ru.ttravel.orchestrator.booking.CompensationService;
 import ru.ttravel.orchestrator.domain.data.TripOrder;
 import ru.ttravel.orchestrator.domain.exceptions.OrchestratorException;
-import ru.ttravel.orchestrator.domain.models.OrderStatus;
 import ru.ttravel.orchestrator.payment.PaymentService;
 
 import java.util.List;
