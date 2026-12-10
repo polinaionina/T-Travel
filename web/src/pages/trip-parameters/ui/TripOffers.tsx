@@ -45,6 +45,9 @@ import styles from './TripOffers.module.css';
 
 export type TripStep = 'flight' | 'hotel' | 'transfer' | 'insurance' | 'passengers';
 
+const serviceEditParam = 'editService';
+const transferFlightParam = 'transferFlight';
+
 const steps = [
     { id: 'flight', label: 'Перелёт', icon: flight, active: flightActive },
     { id: 'hotel', label: 'Отель', icon: hotel, active: hotelActive },
@@ -144,15 +147,21 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
         passengers: Boolean(chosenFlight && chosenHotel),
     };
     const requested = query.get('step');
+    const editedStep = passengerDraft
+        ? steps.find(({ id }) => id === requested && id === query.get(serviceEditParam))
+        : undefined;
+    const editingService = Boolean(editedStep);
     const step: TripStep =
-        (requested === 'passengers' || requested === 'review') && canOpen.passengers
+        editedStep?.id ??
+        ((requested === 'passengers' || requested === 'review') && canOpen.passengers
             ? 'passengers'
             : (steps.find(({ id }) => id === requested && canOpen[id])?.id ??
-              (chosenFlight ? 'hotel' : 'flight'));
+              (chosenFlight ? 'hotel' : 'flight')));
     const position = steps.findIndex(({ id }) => id === step);
 
     function stepQuery(destination?: TripStep | 'review'): URLSearchParams {
         const next = new URLSearchParams(query);
+        next.delete(serviceEditParam);
         if (destination) {
             next.set('step', destination);
         } else {
@@ -165,6 +174,7 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                 'activity',
                 'extra',
                 'insurance',
+                transferFlightParam,
                 reviewDraftParam,
             ]) {
                 next.delete(key);
@@ -175,8 +185,11 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
 
     function toggleOffer(field: 'flight' | 'hotel' | 'transfer', id: string): void {
         const next = new URLSearchParams(query);
-        if (next.get(field) === id) next.delete(field);
-        else next.set(field, id);
+        if (next.get(field) === id) {
+            if (editingService) return;
+            next.delete(field);
+        } else next.set(field, id);
+        if (field === 'transfer') next.delete(transferFlightParam);
         onChange(next);
     }
 
@@ -234,11 +247,14 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
     const nextStep = steps[position + 1]?.id ?? 'passengers';
     const previousStep = step === 'passengers' ? 'insurance' : steps[position - 1]?.id;
     const backLink = `?${stepQuery(previousStep)}`;
-    const canContinue =
-        step === 'flight' ? Boolean(chosenFlight) : step !== 'hotel' || Boolean(chosenHotel);
+    const canContinue = editingService
+        ? Boolean(chosenFlight && chosenHotel && (step !== 'transfer' || chosenTransfer))
+        : step === 'flight'
+          ? Boolean(chosenFlight)
+          : step !== 'hotel' || Boolean(chosenHotel);
 
     function continueTrip(): void {
-        const next = stepQuery(nextStep);
+        const next = stepQuery(editingService ? 'review' : nextStep);
         if (step === 'insurance') next.set('insurance', 'yes');
         onChange(next);
     }
@@ -278,17 +294,47 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
         );
     }
 
-    if (requested === 'review' && passengerDraft && chosenFlight && chosenHotel) {
-        const bookingKey = JSON.stringify([
+    if (requested === 'review' && draftId && passengerDraft && chosenFlight && chosenHotel) {
+        const insuranceOffer = selected.insurance
+            ? [amount, activity, insuranceAddOns.map(({ id }) => id)]
+            : null;
+        const previousKey = JSON.stringify([
             draftId,
             chosenFlight.id,
             chosenHotel.id,
             chosenTransfer?.id,
-            selected.insurance ? [amount, activity, insuranceAddOns.map(({ id }) => id)] : null,
+            insuranceOffer,
         ]);
+        const transferFlight =
+            flights.find(({ id }) => id === query.get(transferFlightParam)) ?? chosenFlight;
+
+        function editServicePath(service: (typeof steps)[number]['id']): string {
+            const next = stepQuery(service);
+            next.set(serviceEditParam, service);
+            // Changing the flight should not change an existing transfer reservation's times.
+            if (service === 'flight' && chosenTransfer)
+                next.set(transferFlightParam, transferFlight.id);
+            return `?${next}`;
+        }
+
         return (
             <OrderReview
-                bookingKey={bookingKey}
+                booking={{
+                    id: draftId,
+                    previousKey,
+                    offers: {
+                        flight: chosenFlight.id,
+                        hotel: chosenHotel.id,
+                        ...(chosenTransfer && { transfer: chosenTransfer.id }),
+                        ...(insuranceOffer && { insurance: JSON.stringify(insuranceOffer) }),
+                    },
+                    editPaths: {
+                        flight: editServicePath('flight'),
+                        hotel: editServicePath('hotel'),
+                        transfer: editServicePath('transfer'),
+                        insurance: editServicePath('insurance'),
+                    },
+                }}
                 description={reviewTripLabel(trip)}
                 route={
                     <RouteDirection
@@ -302,7 +348,7 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                     hotel: { ...chosenHotel, nights },
                     transfer: chosenTransfer && {
                         title: chosenTransfer.title,
-                        legs: transferSchedule(chosenTransfer, passengers, chosenFlight),
+                        legs: transferSchedule(chosenTransfer, passengers, transferFlight),
                         seats: chosenTransfer.shuttle ? passengers : chosenTransfer.seats,
                         shuttle: chosenTransfer.shuttle,
                     },
@@ -332,7 +378,7 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                     </p>
                 )}
             </header>
-            {step !== 'passengers' && (
+            {step !== 'passengers' && !editingService && (
                 <nav aria-label="Услуги поездки" className={styles.tabs}>
                     {steps.map(({ id, label, icon, active }, index) => {
                         const isFuture = index > position;
@@ -357,7 +403,7 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
             )}
             <div className={styles.columns}>
                 <div className={styles.offerList}>
-                    {!(step === 'hotel' && hasNoHotels) && (
+                    {!editingService && !(step === 'hotel' && hasNoHotels) && (
                         <Link className={styles.back} to={backLink}>
                             <span
                                 className={styles.arrow}
@@ -457,15 +503,15 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                             </Button>
                         ) : (
                             <Button onClick={continueTrip} disabled={!canContinue}>
-                                Продолжить
+                                {editingService ? 'К проверке заказа' : 'Продолжить'}
                             </Button>
                         )}
-                        {step === 'transfer' && (
+                        {step === 'transfer' && !editingService && (
                             <button type="button" onClick={() => continueWithout('transfer')}>
                                 Продолжить без трансфера
                             </button>
                         )}
-                        {step === 'insurance' && (
+                        {step === 'insurance' && !editingService && (
                             <button type="button" onClick={() => continueWithout('insurance')}>
                                 Продолжить без страховки
                             </button>

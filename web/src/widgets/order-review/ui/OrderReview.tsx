@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 
 import type { Passenger } from '../../../entities/passenger';
 import editIcon from '../assets/edit.svg';
-import type { ReviewServices as Services } from '../model/review';
+import type { ReviewBooking, ReviewServices as Services } from '../model/review';
 import { ReviewPassengers } from './ReviewPassengers';
 import { ReviewServices } from './ReviewServices';
 import styles from './OrderReview.module.css';
@@ -13,7 +13,7 @@ interface OrderReviewProps {
     description: string;
     route: ReactNode;
     services: Services;
-    bookingKey: string;
+    booking: ReviewBooking;
     passengers: readonly Passenger[];
     passengersPath: string;
     editOrderPath: string;
@@ -24,7 +24,7 @@ export function OrderReview({
     description,
     route,
     services,
-    bookingKey,
+    booking,
     passengers,
     passengersPath,
     editOrderPath,
@@ -55,7 +55,11 @@ export function OrderReview({
                 <p>{description}</p>
             </div>
             <div className={styles.columns}>
-                <ReviewServices key={bookingKey} services={services} bookingKey={bookingKey} />
+                <ReviewServices
+                    key={JSON.stringify([booking.id, booking.offers])}
+                    services={services}
+                    booking={booking}
+                />
                 <ReviewPassengers passengers={passengers} total={total} />
             </div>
         </section>

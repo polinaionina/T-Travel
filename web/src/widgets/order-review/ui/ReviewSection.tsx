@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import type { ReactElement, ReactNode } from 'react';
+import { Link } from 'react-router';
 
 import bookingProgress from '../assets/booking-progress.svg';
 import bookingUnconfirmed from '../assets/booking-unconfirmed.svg';
@@ -16,10 +17,12 @@ const bookingBadges = {
 export function ReviewSection({
     title,
     status,
+    editPath,
     children,
 }: {
     title: string;
     status?: BookingStatus;
+    editPath?: string;
     children: ReactNode;
 }): ReactElement {
     const id = useId();
@@ -55,6 +58,15 @@ export function ReviewSection({
                     </span>
                 </button>
             </h2>
+            {status === 'unconfirmed' && editPath && (
+                <Link
+                    className={styles.editService}
+                    to={editPath}
+                    aria-label={`Изменить выбор: ${title}`}
+                >
+                    Изменить выбор
+                </Link>
+            )}
             <div className={styles.sectionBody} id={id} hidden={!expanded}>
                 {children}
             </div>

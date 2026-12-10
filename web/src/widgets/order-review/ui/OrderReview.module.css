@@ -208,6 +208,17 @@
     transform: translateY(2px) rotate(225deg);
 }
 
+.editService {
+    display: inline-block;
+    margin: 0 20px 16px;
+    font-weight: 500;
+    text-decoration: none;
+}
+
+.editService:hover {
+    text-decoration: underline;
+}
+
 .sectionBody:not([hidden]) {
     display: grid;
     gap: 16px;
@@ -314,5 +325,9 @@
     .sectionToggle,
     .sectionBody:not([hidden]) {
         padding-inline: 14px;
+    }
+
+    .editService {
+        margin-inline: 14px;
     }
 }

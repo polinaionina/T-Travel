@@ -53,12 +53,26 @@ const bookingDelay = new Map([
 ]);
 
 export const handlers = [
-    http.post('/demo/bookings/:service', async ({ params }) => {
+    http.post('/demo/bookings/:service', async ({ params, request }) => {
         const duration =
             typeof params.service === 'string' ? bookingDelay.get(params.service) : undefined;
         if (duration === undefined) return new HttpResponse(null, { status: 404 });
 
         await delay(duration);
+        if (params.service === 'hotel') {
+            const booking: unknown = await request.json().catch(() => null);
+            if (
+                !booking ||
+                typeof booking !== 'object' ||
+                !('offerId' in booking) ||
+                typeof booking.offerId !== 'string'
+            ) {
+                return HttpResponse.json({ code: 'OFFER_REQUIRED' }, { status: 400 });
+            }
+            if (booking.offerId === 'central') {
+                return HttpResponse.json({ code: 'HOTEL_UNAVAILABLE' }, { status: 409 });
+            }
+        }
         return new HttpResponse(null, { status: 204 });
     }),
     http.get('/offers', ({ request }) => {

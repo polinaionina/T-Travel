@@ -59,3 +59,10 @@ export interface ReviewServices {
 export type BookingService = 'flight' | 'hotel' | 'transfer' | 'insurance';
 export type BookingStatus = 'confirmed' | 'booking' | 'unconfirmed';
 export type BookingStatuses = Partial<Record<BookingService, BookingStatus>>;
+
+export interface ReviewBooking {
+    id: string;
+    offers: Partial<Record<BookingService, string>>;
+    editPaths: Record<BookingService, string>;
+    previousKey: string;
+}

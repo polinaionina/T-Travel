@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react';
 
 import { priceLabel } from '../../../shared/lib/price-label';
-import type { ReviewServices as Services, ReviewTransfer } from '../model/review';
+import type { ReviewBooking, ReviewServices as Services, ReviewTransfer } from '../model/review';
 import { useReviewBooking } from '../model/use-review-booking';
 import { ReviewFlightTicket } from './ReviewFlightTicket';
 import { ReviewSection } from './ReviewSection';
@@ -55,18 +55,22 @@ function TransferTicket({
 
 export function ReviewServices({
     services,
-    bookingKey,
+    booking,
 }: {
     services: Services;
-    bookingKey: string;
+    booking: ReviewBooking;
 }): ReactElement {
     const { flight, hotel, transfer, insurance } = services;
-    const status = useReviewBooking(services, bookingKey);
+    const status = useReviewBooking(services, booking);
     const ticketPrice = flight.price / (flight.travelers * flight.legs.length);
 
     return (
         <div className={styles.services}>
-            <ReviewSection title="Перелёт" status={status('flight')}>
+            <ReviewSection
+                title="Перелёт"
+                status={status('flight')}
+                editPath={booking.editPaths.flight}
+            >
                 {flight.legs.map((leg, index) => (
                     <ReviewFlightTicket
                         key={leg.departure.time}
@@ -78,7 +82,11 @@ export function ReviewServices({
                     />
                 ))}
             </ReviewSection>
-            <ReviewSection title="Проживание" status={status('hotel')}>
+            <ReviewSection
+                title="Проживание"
+                status={status('hotel')}
+                editPath={booking.editPaths.hotel}
+            >
                 <div className={styles.card}>
                     <div className={styles.row}>
                         <h4>{hotel.title}</h4>
@@ -106,7 +114,11 @@ export function ReviewServices({
                 </div>
             </ReviewSection>
             {transfer && (
-                <ReviewSection title="Трансфер" status={status('transfer')}>
+                <ReviewSection
+                    title="Трансфер"
+                    status={status('transfer')}
+                    editPath={booking.editPaths.transfer}
+                >
                     {transfer.legs.map((leg, index) => (
                         <TransferTicket
                             key={leg.departure}
@@ -118,7 +130,11 @@ export function ReviewServices({
                 </ReviewSection>
             )}
             {insurance && (
-                <ReviewSection title="Страхование" status={status('insurance')}>
+                <ReviewSection
+                    title="Страхование"
+                    status={status('insurance')}
+                    editPath={booking.editPaths.insurance}
+                >
                     <div className={styles.card}>
                         <div className={styles.row}>
                             <h4>{insurance.activity}</h4>
