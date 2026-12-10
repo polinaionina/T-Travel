@@ -2,8 +2,7 @@
     display: grid;
     gap: 20px;
 }
-.card,
-.notice {
+.card {
     display: grid;
     gap: 16px;
     padding: 20px;
@@ -18,8 +17,27 @@
     color: var(--color-text-muted);
 }
 .notice {
-    gap: 4px;
-    background: var(--color-selected);
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: 5px;
+    padding: 20px 10px 20px 15px;
+    border-radius: 16px;
+    background: #edf4ff;
+}
+.noticeText {
+    display: grid;
+    gap: 5px;
+    line-height: 20px;
+    overflow-wrap: anywhere;
+}
+.noticeText strong {
+    font-size: 16px;
+    font-weight: var(--font-weight-semibold);
+}
+.noticeText p {
+    margin: 0;
+    font-size: 12px;
 }
 .fields,
 .contact {

@@ -3,6 +3,7 @@ import type { FormEvent, ReactElement } from 'react';
 import { useLocation } from 'react-router';
 
 import type { Passenger, PassengerDraft } from '../../../entities/passenger';
+import alertTriangle from '../assets/alert-triangle.svg';
 import styles from './PassengerDetails.module.css';
 
 function Consent({ accepted = false }: { accepted?: boolean }): ReactElement {
@@ -191,11 +192,14 @@ export function PassengerDetails({
                 <Consent accepted={Boolean(initial)} />
             </section>
             <div className={styles.notice}>
-                <strong>Заполняйте данные как в документе</strong>
-                <p>
-                    Чтобы не было сложностей при посадке на рейс или при заселении в отель, данные
-                    должны совпадать
-                </p>
+                <img src={alertTriangle} alt="" width={18} height={18} />
+                <div className={styles.noticeText}>
+                    <strong>Заполняйте данные как в документе</strong>
+                    <p>
+                        Чтобы не было сложностей при посадке на рейс или при заселении в отель,
+                        данные должны совпадать
+                    </p>
+                </div>
             </div>
             {Array.from({ length: passengerCount }, (_, index) => (
                 <PassengerFields
