@@ -8,6 +8,19 @@ import { MyTripsList } from './MyTripsList';
 import styles from './MyTripsPage.module.css';
 
 export function MyTripsPage({ userId }: { userId?: string }): ReactElement {
+    if (userId) return <SignedInTrips key={userId} userId={userId} />;
+
+    return (
+        <div className={styles.page}>
+            <div className={styles.pageHeader}>
+                <h1>Мои поездки</h1>
+            </div>
+            <MyTripsEmptyState guest />
+        </div>
+    );
+}
+
+function SignedInTrips({ userId }: { userId: string }): ReactElement {
     const { state, retry } = useTrips(userId);
     const orders = state.status === 'ready' ? state.orders : null;
     const hasTrips = orders !== null && orders.length > 0;

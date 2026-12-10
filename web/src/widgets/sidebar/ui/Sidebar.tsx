@@ -5,6 +5,7 @@ import {
     createTripPath,
     createTripView,
     homePath,
+    loginPath,
     profileSettingsPath,
     tripViewParam,
 } from '../../../shared/routes';
@@ -16,7 +17,7 @@ import tripsActiveIcon from '../assets/trips-active.svg?no-inline';
 import tripsIcon from '../assets/trips.svg?no-inline';
 import styles from './Sidebar.module.css';
 
-export function Sidebar(): ReactElement {
+export function Sidebar({ signedIn }: { signedIn: boolean }): ReactElement {
     const { pathname } = useLocation();
     const [searchParams] = useSearchParams();
     const isCreatingTrip = searchParams.get(tripViewParam) === createTripView;
@@ -51,7 +52,7 @@ export function Sidebar(): ReactElement {
                         <li>
                             <Link
                                 className={styles.item}
-                                to={createTripPath}
+                                to={signedIn ? createTripPath : loginPath}
                                 aria-current={createTripActive ? 'page' : undefined}
                             >
                                 <span className={styles.createTripIcon}>
@@ -71,7 +72,7 @@ export function Sidebar(): ReactElement {
                         <li>
                             <Link
                                 className={styles.item}
-                                to={profileSettingsPath}
+                                to={signedIn ? profileSettingsPath : loginPath}
                                 aria-current={pathname === profileSettingsPath ? 'page' : undefined}
                             >
                                 <span className={styles.settingsIcon} aria-hidden="true" />

@@ -38,7 +38,7 @@ export function LoginPage({ mockEnabled }: { mockEnabled: boolean }): ReactEleme
         setErrors({});
 
         if (!mockEnabled) {
-            void navigate(homePath, { replace: true });
+            setSignInError('Вход пока недоступен');
             return;
         }
 

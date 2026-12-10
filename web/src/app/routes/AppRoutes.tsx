@@ -26,14 +26,17 @@ const TripParametersPage = lazy(() =>
 const mockEnabled = import.meta.env.DEV && import.meta.env.VITE_ENABLE_MSW === 'true';
 
 function TripsRoute(): ReactElement {
-    const userId = useAuthStore((state) => (mockEnabled ? state.userId : undefined));
+    const userId = useAuthStore((state) => state.userId);
     const [searchParams] = useSearchParams();
-    return searchParams.get(tripViewParam) === createTripView ? (
+    if (searchParams.get(tripViewParam) !== createTripView) {
+        return <MyTripsPage userId={userId} />;
+    }
+    if (!userId) return <Navigate to={loginPath} replace />;
+
+    return (
         <Suspense fallback={<p role="status">Загружаем форму поездки…</p>}>
             <TripParametersPage key={userId} userId={userId} />
         </Suspense>
-    ) : (
-        <MyTripsPage key={userId} userId={userId} />
     );
 }
 
@@ -41,6 +44,8 @@ function ProfileRoute(): ReactElement {
     const userId = useAuthStore((state) => state.userId);
     const email = useAuthStore((state) => state.email);
     const fullName = useAuthStore((state) => state.fullName);
+    if (!userId) return <Navigate to={loginPath} replace />;
+
     return <ProfilePage key={userId} userId={userId} email={email} fullName={fullName} />;
 }
 

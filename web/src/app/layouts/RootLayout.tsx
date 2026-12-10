@@ -23,7 +23,7 @@ export function RootLayout(): ReactElement {
 
     return (
         <div className={styles.layout}>
-            <Sidebar />
+            <Sidebar signedIn={Boolean(userId)} />
             <div>
                 <Header profile={userId ? { name, initials, email, onSignOut: exit } : undefined} />
                 <main className={styles.content}>

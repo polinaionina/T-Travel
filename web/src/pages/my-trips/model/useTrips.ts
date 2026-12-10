@@ -6,9 +6,7 @@ import type { OrderSummary } from '../../../entities/order';
 type TripsState =
     { status: 'loading' } | { status: 'ready'; orders: OrderSummary[] } | { status: 'error' };
 
-const defaultUserId = import.meta.env.VITE_USER_ID?.trim() || '7';
-
-export function useTrips(userId = defaultUserId): { state: TripsState; retry: () => void } {
+export function useTrips(userId: string): { state: TripsState; retry: () => void } {
     const [state, setState] = useState<TripsState>({ status: 'loading' });
     const [attempt, setAttempt] = useState(0);
 
