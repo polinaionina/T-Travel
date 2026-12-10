@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { ReactElement } from 'react';
+import { IMaskInput } from 'react-imask';
 
 import { isoDate } from '../model/trip-parameters';
 import styles from './PassengerDetails.module.css';
@@ -23,6 +24,7 @@ export function PassengerDateField({
     max?: string;
     disabled?: boolean;
 }): ReactElement {
+    const input = useRef<HTMLInputElement>(null);
     const [value, setValue] = useState(displayDate(initial));
     const iso = value.split('.').reverse().join('-');
     const date = new Date(iso);
@@ -36,16 +38,18 @@ export function PassengerDateField({
     return (
         <label className={styles.dateField} hidden={disabled}>
             <span>{label}</span>
-            <input
+            <IMaskInput
+                inputRef={input}
+                inputMode="numeric"
+                mask="00.00.0000"
                 placeholder="дд.мм.гггг"
                 title="Введите дату в формате дд.мм.гггг"
                 value={value}
-                maxLength={10}
                 required={required}
                 disabled={disabled}
-                onChange={(event) => {
-                    event.currentTarget.setCustomValidity('');
-                    setValue(event.currentTarget.value);
+                onAccept={(maskedValue) => {
+                    input.current?.setCustomValidity('');
+                    setValue(maskedValue);
                 }}
                 onInvalid={(event) => {
                     if (value)
