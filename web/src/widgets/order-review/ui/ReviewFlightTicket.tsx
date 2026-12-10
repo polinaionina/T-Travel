@@ -23,7 +23,7 @@ function FlightEndpointDetails({ endpoint }: { endpoint: Leg['departure'] }): Re
                 {flightDate.format(date)}, {flightWeekday.format(date)}
             </time>
             <p>{endpoint.city}</p>
-            <p className={styles.airport}>
+            <p>
                 {endpoint.airport} ({endpoint.code})
             </p>
         </div>
