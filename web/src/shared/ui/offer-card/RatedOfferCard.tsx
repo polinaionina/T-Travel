@@ -17,6 +17,17 @@ interface RatedOfferCardProps {
     children: ReactNode;
 }
 
+export function OfferRating({
+    rating,
+    reviews,
+}: Pick<RatedOfferCardProps, 'rating' | 'reviews'>): ReactElement {
+    return (
+        <p className={styles.rating}>
+            <strong>{rating}</strong> {reviews}
+        </p>
+    );
+}
+
 export function RatedOfferCard({
     title,
     image,
@@ -40,9 +51,7 @@ export function RatedOfferCard({
                     <h2>{title}</h2>
                     {badge}
                 </header>
-                <p className={styles.rating}>
-                    <strong>{rating}</strong> {reviews}
-                </p>
+                <OfferRating rating={rating} reviews={reviews} />
                 {children}
                 <footer className={styles.footer}>
                     <div className={styles.price}>

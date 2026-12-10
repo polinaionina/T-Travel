@@ -1,10 +1,10 @@
 import type { ReactElement } from 'react';
 
 import { priceLabel } from '../../../shared/lib/price-label';
-import { OfferSelectButton, RatedOfferCard } from '../../../shared/ui/offer-card';
+import { OfferRating, OfferSelectButton } from '../../../shared/ui/offer-card';
 import luggage from '../assets/offers/luggage.svg?no-inline';
 import seats from '../assets/offers/seats.svg?no-inline';
-import { transferPrice } from '../model/offer-options';
+import { transferPrice, transferSchedule, tripDateLabel } from '../model/offer-options';
 import type { FlightOffer, TransferOffer } from '../model/offer-options';
 import styles from './TripOffers.module.css';
 
@@ -19,7 +19,7 @@ export function FlightCard({
     onSelect,
 }: OfferChoice & { offer: FlightOffer }): ReactElement {
     return (
-        <article className={styles.flightCard} data-selected={selected}>
+        <article className={styles.itineraryCard} data-selected={selected}>
             <header className={styles.row}>
                 <div className={styles.carriers}>
                     {offer.carriers.map(({ name, logo }) => (
@@ -64,42 +64,95 @@ export function FlightCard({
 export function TransferCard({
     offer,
     passengers,
-    roundTrip,
+    flight,
     ...choice
-}: OfferChoice & { offer: TransferOffer; passengers: number; roundTrip: boolean }): ReactElement {
+}: OfferChoice & { offer: TransferOffer; passengers: number; flight: FlightOffer }): ReactElement {
     const capacity = offer.shuttle ? passengers : offer.seats;
     const fits = passengers <= capacity;
+    const legs = transferSchedule(offer, passengers, flight);
+    const roundTrip = legs.length > 1;
 
     return (
-        <RatedOfferCard
-            title={offer.title}
-            image={offer.image}
-            largeImage
-            rating={offer.rating}
-            reviews={offer.reviews}
-            price={transferPrice(offer, passengers, roundTrip)}
-            selected={choice.selected}
-            action={<OfferSelectButton {...choice} disabled={!fits} />}
+        <article
+            className={`${styles.itineraryCard} ${styles.transferCard}`}
+            data-selected={choice.selected}
         >
-            <div className={styles.details}>
-                <p>{offer.description}</p>
-                <p>
-                    {offer.shuttle
-                        ? `${priceLabel(transferPrice(offer, 1, roundTrip))} / место × ${passengers}`
-                        : 'Стоимость за автомобиль'}
-                </p>
-            </div>
-            <div className={styles.features}>
-                <span>
-                    <img src={seats} width={17} height={17} alt="" />
-                    {offer.shuttle ? `${capacity} мест` : `1–${capacity} чел`}
-                </span>
-                <span>
-                    <img src={luggage} width={17} height={17} alt="" />
-                    {capacity} мест багажа
-                </span>
-            </div>
-            {!fits && <p className={styles.muted}>Недостаточно мест для вашей группы</p>}
-        </RatedOfferCard>
+            <header className={`${styles.row} ${styles.transferHeader}`}>
+                <div className={styles.transferHeading}>
+                    <div className={styles.transferTitle}>
+                        <h2>{offer.title}</h2>
+                        <OfferRating rating={offer.rating} reviews={offer.reviews} />
+                    </div>
+                    <p className={styles.transferDetail}>
+                        {offer.shuttle ? 'Групповой трансфер' : 'Индивидуальный трансфер'}
+                    </p>
+                </div>
+                <div className={styles.transferCost}>
+                    <strong className={styles.price}>
+                        {priceLabel(transferPrice(offer, passengers, roundTrip))}
+                    </strong>
+                    <p className={styles.transferDetail}>
+                        {offer.shuttle
+                            ? `${priceLabel(transferPrice(offer, 1, roundTrip))} / место × ${passengers}`
+                            : 'За автомобиль'}
+                    </p>
+                </div>
+            </header>
+            {legs.map((leg, index) => {
+                const start = leg.departure.slice(0, 10);
+                const arrivalDate = leg.arrival.slice(0, 10);
+                const [from, to] = index === 0 ? ['Аэропорт', 'Отель'] : ['Отель', 'Аэропорт'];
+
+                return (
+                    <div className={styles.transferLeg} key={leg.departure}>
+                        <div className={styles.transferLegInfo}>
+                            <p className={styles.transferTime}>
+                                <time dateTime={leg.departure}>{leg.departure.slice(11)}</time>–
+                                <time dateTime={leg.arrival}>{leg.arrival.slice(11)}</time>
+                            </p>
+                            <div className={styles.transferLegDetails}>
+                                <p>
+                                    {tripDateLabel({
+                                        kind: 'round-trip',
+                                        start,
+                                        end: arrivalDate === start ? '' : arrivalDate,
+                                    })}
+                                </p>
+                                <p>
+                                    {from}{' '}
+                                    <span
+                                        className={styles.arrow}
+                                        data-direction="right"
+                                        role="img"
+                                        aria-label="до"
+                                    />{' '}
+                                    {to}
+                                </p>
+                            </div>
+                        </div>
+                        <div className={styles.transferLegCost}>
+                            <p>{priceLabel(leg.price)}</p>
+                            <p className={styles.transferDetail}>
+                                {leg.durationMinutes} мин в пути
+                            </p>
+                        </div>
+                    </div>
+                );
+            })}
+            <footer className={`${styles.cardBottom} ${styles.transferFooter}`}>
+                <div className={styles.features}>
+                    <span>
+                        <img src={seats} width={17} height={17} alt="" />
+                        {offer.shuttle ? `Мест: ${capacity}` : `1–${capacity} чел.`}
+                    </span>
+                    <span>
+                        <img src={luggage} width={17} height={17} alt="" />
+                        Мест багажа: {capacity}
+                    </span>
+                    {!fits && <p className={styles.muted}>Недостаточно мест для вашей группы</p>}
+                </div>
+                <OfferSelectButton {...choice} disabled={!fits} />
+            </footer>
+        </article>
     );
 }

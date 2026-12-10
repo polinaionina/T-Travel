@@ -1,2 +1,2 @@
 export { OfferSelectButton } from './OfferSelectButton';
-export { RatedOfferCard } from './RatedOfferCard';
+export { OfferRating, RatedOfferCard } from './RatedOfferCard';

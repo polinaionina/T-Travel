@@ -171,6 +171,8 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
             ? []
             : allFlights.filter(({ id }) => !rejected.flight?.includes(id));
     const chosenFlight = allFlights.find(({ id }) => id === query.get('flight'));
+    const transferFlight =
+        allFlights.find(({ id }) => id === query.get(transferFlightParam)) ?? chosenFlight;
     const selectedFlight = flights.find(({ id }) => id === query.get('flight'));
     const stay = roundTrip ? trip.dates : readHotelStay(query, trip.dates.start);
     const { state: hotelOffers, retry: retryHotels } = useHotelOffers(
@@ -396,15 +398,14 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
             chosenTransfer?.id,
             insuranceIncluded ? insuranceOffer : null,
         ]);
-        const transferFlight =
-            allFlights.find(({ id }) => id === query.get(transferFlightParam)) ?? chosenFlight;
+        const bookedTransferFlight = transferFlight ?? chosenFlight;
 
         function editServicePath(service: (typeof steps)[number]['id']): string {
             const next = stepQuery(service);
             next.set(serviceEditParam, service);
             // Changing the flight should not change an existing transfer reservation's times.
             if (service === 'flight' && chosenTransfer)
-                next.set(transferFlightParam, transferFlight.id);
+                next.set(transferFlightParam, bookedTransferFlight.id);
             return `?${next}`;
         }
 
@@ -452,7 +453,7 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                     },
                     transfer: chosenTransfer && {
                         title: chosenTransfer.title,
-                        legs: transferSchedule(chosenTransfer, passengers, transferFlight),
+                        legs: transferSchedule(chosenTransfer, passengers, bookedTransferFlight),
                         seats: chosenTransfer.shuttle ? passengers : chosenTransfer.seats,
                         shuttle: chosenTransfer.shuttle,
                     },
@@ -579,6 +580,7 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                         />
                     )}
                     {step === 'transfer' &&
+                        chosenFlight &&
                         transfers
                             .filter(({ id }) => !rejected.transfer?.includes(id))
                             .map((offer) => (
@@ -586,7 +588,11 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                                     key={offer.id}
                                     offer={offer}
                                     passengers={passengers}
-                                    roundTrip={roundTrip}
+                                    flight={
+                                        offer.id === chosenTransfer?.id
+                                            ? (transferFlight ?? chosenFlight)
+                                            : chosenFlight
+                                    }
                                     selected={chosenTransfer?.id === offer.id}
                                     onSelect={() => toggleOffer('transfer', offer.id)}
                                 />

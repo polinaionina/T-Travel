@@ -121,7 +121,7 @@
     text-decoration: underline;
 }
 
-.flightCard,
+.itineraryCard,
 .insuranceCard,
 .summary {
     border: 1px solid transparent;
@@ -129,13 +129,13 @@
     background: white;
 }
 
-.flightCard {
+.itineraryCard {
     display: grid;
     gap: 12px;
     padding: 20px;
 }
 
-.flightCard[data-selected='true'] {
+.itineraryCard[data-selected='true'] {
     outline: 2px solid var(--color-accent);
     outline-offset: -2px;
 }
@@ -207,6 +207,109 @@
     align-items: end;
     color: var(--color-text);
 }
+
+.transferCard {
+    gap: 17px;
+    font-size: 14px;
+    line-height: normal;
+}
+
+.transferFooter {
+    flex-wrap: wrap;
+}
+
+.transferHeader {
+    align-items: flex-start;
+}
+
+.transferHeading {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+}
+
+.transferTitle {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 16px;
+}
+
+.transferHeading h2 {
+    font-size: 20px;
+    font-weight: var(--font-weight-semibold);
+}
+
+.transferCost {
+    display: grid;
+    flex: none;
+    gap: 4px;
+    text-align: end;
+}
+
+.transferCost .price {
+    font-size: 28px;
+}
+
+.transferDetail,
+.transferLegDetails {
+    color: #637289;
+}
+
+.transferLeg {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 12px;
+}
+
+.transferLeg + .transferLeg {
+    padding-block-start: 17px;
+    border-block-start: 1px solid #e5eaf0;
+}
+
+.transferLegInfo,
+.transferLegDetails,
+.transferLegCost {
+    display: grid;
+}
+
+.transferLegInfo {
+    gap: 10px;
+}
+
+.transferLegDetails {
+    gap: 5px;
+}
+
+.transferTime {
+    font-size: 22px;
+    font-weight: var(--font-weight-semibold);
+    white-space: nowrap;
+}
+
+.transferLegCost {
+    gap: 4px;
+    text-align: end;
+}
+
+.transferLegCost > :first-child {
+    font-size: 18px;
+    font-weight: var(--font-weight-semibold);
+    white-space: nowrap;
+}
+
+.transferCard .transferFooter > button[data-size='compact'] {
+    inline-size: 144px;
+    min-block-size: 40px;
+    margin-inline-start: auto;
+    font-weight: var(--font-weight-bold);
+}
+
+.features > p {
+    flex-basis: 100%;
+}
+
 .insuranceCard h2 {
     font-size: 22px;
     font-weight: 500;
@@ -215,7 +318,7 @@
 
 .features {
     flex-wrap: wrap;
-    gap: 8px 24px;
+    gap: 8px 10px;
 }
 
 .summary {
@@ -378,8 +481,21 @@
         padding-inline-end: 0;
     }
     .legTimes > p,
-    .price {
+    .price,
+    .transferTime {
         font-size: 18px;
+    }
+    .transferCost .price {
+        font-size: 22px;
+    }
+    .transferHeader {
+        flex-wrap: wrap;
+    }
+    .transferHeading {
+        flex: 1 1 170px;
+    }
+    .transferCost {
+        margin-inline-start: auto;
     }
     .insuranceSelects {
         grid-template-columns: minmax(0, 1fr);

@@ -1,8 +1,5 @@
 import aeroflot from '../assets/offers/aeroflot.png';
-import comfort from '../assets/offers/comfort.png';
-import minivan from '../assets/offers/minivan.png';
 import pobeda from '../assets/offers/pobeda.png';
-import shuttle from '../assets/offers/shuttle.png';
 import ural from '../assets/offers/ural.png';
 import { cities, isoDate } from './trip-parameters';
 import type { City, TripParameters } from './trip-parameters';
@@ -200,16 +197,12 @@ export function flightOffers(trip: PlannedTrip): FlightOffer[] {
     ];
 }
 
-interface RatedOffer {
+export interface TransferOffer {
     id: string;
     title: string;
-    image: string;
     rating: string;
     reviews: string;
     price: number;
-}
-
-export interface TransferOffer extends RatedOffer {
     description: string;
     seats: number;
     returnPrice: number;
@@ -221,7 +214,6 @@ export const transfers: TransferOffer[] = [
     {
         id: 'comfort',
         title: 'Комфортное авто',
-        image: comfort,
         rating: '9,1',
         reviews: '13 оценок',
         price: 3_500,
@@ -233,7 +225,6 @@ export const transfers: TransferOffer[] = [
     {
         id: 'minivan',
         title: 'Минивэн',
-        image: minivan,
         rating: '8,1',
         reviews: '17 оценок',
         price: 4_300,
@@ -245,7 +236,6 @@ export const transfers: TransferOffer[] = [
     {
         id: 'shuttle',
         title: 'Шаттл',
-        image: shuttle,
         rating: '9,7',
         reviews: '28 оценок',
         price: 750,
