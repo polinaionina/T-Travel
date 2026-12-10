@@ -49,10 +49,28 @@ const serviceEditParam = 'editService';
 const transferFlightParam = 'transferFlight';
 
 const steps = [
-    { id: 'flight', label: 'Перелёт', icon: flight, active: flightActive },
-    { id: 'hotel', label: 'Отель', icon: hotel, active: hotelActive },
-    { id: 'transfer', label: 'Трансфер', icon: transfer, active: transferActive },
-    { id: 'insurance', label: 'Страховка', icon: insurance, active: insuranceActive },
+    {
+        id: 'flight',
+        label: 'Перелёт',
+        editTitle: 'Выберите перелёт',
+        icon: flight,
+        active: flightActive,
+    },
+    { id: 'hotel', label: 'Отель', editTitle: 'Выберите отель', icon: hotel, active: hotelActive },
+    {
+        id: 'transfer',
+        label: 'Трансфер',
+        editTitle: 'Выберите трансфер',
+        icon: transfer,
+        active: transferActive,
+    },
+    {
+        id: 'insurance',
+        label: 'Страховка',
+        editTitle: 'Выберите страховку',
+        icon: insurance,
+        active: insuranceActive,
+    },
 ] as const;
 
 const back: Record<TripStep, string> = {
@@ -371,10 +389,15 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
     return (
         <section className={styles.page}>
             <header>
-                <h1>{step === 'passengers' ? 'Введите данные пассажиров' : 'Выбор предложений'}</h1>
+                <h1>
+                    {editedStep?.editTitle ??
+                        (step === 'passengers' ? 'Введите данные пассажиров' : 'Выбор предложений')}
+                </h1>
                 {step !== 'passengers' && (
                     <p className={styles.intro}>
-                        Соберите перелёт, отель и всё необходимое в одном заказе
+                        {editingService
+                            ? 'Выберите другой вариант и вернитесь к проверке заказа'
+                            : 'Соберите перелёт, отель и всё необходимое в одном заказе'}
                     </p>
                 )}
             </header>
