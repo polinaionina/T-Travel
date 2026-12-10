@@ -6,6 +6,7 @@ import styles from './TripParametersPage.module.css';
 
 interface TripPickerProps {
     label: string;
+    hideLabel?: boolean;
     value: ReactNode;
     icon: string;
     indicator?: string;
@@ -16,6 +17,7 @@ interface TripPickerProps {
 
 export function TripPicker({
     label,
+    hideLabel,
     value,
     icon,
     indicator,
@@ -30,7 +32,7 @@ export function TripPicker({
 
     return (
         <div className={styles.field}>
-            <label id={`${id}-label`} htmlFor={`${id}-trigger`}>
+            <label id={`${id}-label`} htmlFor={`${id}-trigger`} hidden={hideLabel}>
                 {label}
             </label>
             <button

@@ -49,7 +49,7 @@ export function dateLabel({ start, end }: TripDates): string {
     return end ? `${departure} – ${dateFormatter.format(new Date(end))}` : departure;
 }
 
-function readDate(value: string | null): string {
+export function readDate(value: string | null): string {
     if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return '';
     const date = new Date(value);
     return Number.isFinite(date.getTime()) && isoDate(date) === value ? value : '';

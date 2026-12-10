@@ -9,6 +9,7 @@ import { Button } from '../../../shared/ui/button';
 import { EmptyOffers } from '../../../shared/ui/offer-card/EmptyOffers';
 import { HotelOffers } from '../../../widgets/hotel-offers';
 import { OrderReview, readRejectedOffers } from '../../../widgets/order-review';
+import calendarIcon from '../assets/calendar.svg?no-inline';
 import flight from '../assets/offers/flight.svg?no-inline';
 import flightActive from '../assets/offers/flight-active.svg?no-inline';
 import hotel from '../assets/offers/hotel.svg?no-inline';
@@ -42,20 +43,28 @@ import {
 import {
     cabins,
     cities,
+    dateLabel,
+    isoDate,
+    readDate,
     russianCities,
     todayIso,
     tripParametersQuery,
 } from '../model/trip-parameters';
+import type { TripDates } from '../model/trip-parameters';
 import { InsuranceOptions } from './InsuranceOptions';
 import { FlightCard, TransferCard } from './OfferCards';
 import { PassengerDetails } from './PassengerDetails';
+import { TripCalendar } from './TripCalendar';
 import styles from './TripOffers.module.css';
+import { TripPicker } from './TripPicker';
 
 export type TripStep = 'flight' | 'hotel' | 'transfer' | 'insurance' | 'passengers';
 
 const serviceEditParam = 'editService';
 const transferFlightParam = 'transferFlight';
 const hotelNightsParam = 'hotelNights';
+const hotelDateFromParam = 'hotelDateFrom';
+const hotelDateToParam = 'hotelDateTo';
 
 const steps = [
     {
@@ -126,6 +135,25 @@ function RouteDirection({
     );
 }
 
+function readHotelStay(query: URLSearchParams, flightDate: string): TripDates {
+    const start = readDate(query.get(hotelDateFromParam));
+    const end = readDate(query.get(hotelDateToParam));
+    if (start && end > start) return { kind: 'round-trip', start, end };
+
+    // Older links stored the number of nights for an already selected hotel.
+    if (query.has('hotel') && !query.has(hotelDateFromParam) && !query.has(hotelDateToParam)) {
+        const nights = Number(query.get(hotelNightsParam));
+        const checkout = new Date(flightDate);
+        checkout.setUTCDate(
+            checkout.getUTCDate() + (Number.isSafeInteger(nights) && nights > 0 ? nights : 1),
+        );
+        if (checkout.getUTCFullYear() <= 9999)
+            return { kind: 'round-trip', start: flightDate, end: isoDate(checkout) };
+    }
+
+    return { kind: 'round-trip', start: '', end: '' };
+}
+
 export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): ReactElement {
     const passengers = passengerCount(trip);
     const tripKey = tripParametersQuery(trip).toString();
@@ -144,9 +172,10 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
             : allFlights.filter(({ id }) => !rejected.flight?.includes(id));
     const chosenFlight = allFlights.find(({ id }) => id === query.get('flight'));
     const selectedFlight = flights.find(({ id }) => id === query.get('flight'));
+    const stay = roundTrip ? trip.dates : readHotelStay(query, trip.dates.start);
     const { state: hotelOffers, retry: retryHotels } = useHotelOffers(
-        chosenFlight || query.has('hotel')
-            ? { city: trip.to, dateFrom: trip.dates.start, dateTo: trip.dates.end }
+        stay.end && (chosenFlight || query.has('hotel'))
+            ? { city: trip.to, dateFrom: stay.start, dateTo: stay.end }
             : null,
     );
     const offeredHotels = hotelOffers.status === 'ready' ? hotelOffers.offers : [];
@@ -165,14 +194,11 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
             ? chosenTransfer
             : undefined;
     const date = tripDateLabel(trip.dates);
-    const requestedNights = Number(query.get(hotelNightsParam));
-    const stayNights = roundTrip
-        ? nightCount(trip.dates)
-        : Number.isSafeInteger(requestedNights) && requestedNights > 0
-          ? requestedNights
-          : 1;
+    const stayNights = nightCount(stay);
     const nights = nightLabel(stayNights);
-    const hotelPrice = (chosenHotel?.price ?? 0) * (roundTrip ? 1 : stayNights);
+    const hotelPriceMultiplier = roundTrip ? 1 : stayNights;
+    const hotelPrice = (chosenHotel?.price ?? 0) * hotelPriceMultiplier;
+    const stayDetails = stay.end ? `${tripDateLabel(stay)} · ${nights}` : nights;
     const amount =
         insuranceAmounts.find((value) => value === query.get('coverage')) ?? insuranceAmounts[0];
     const activity =
@@ -227,6 +253,8 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                 'insurance',
                 transferFlightParam,
                 hotelNightsParam,
+                hotelDateFromParam,
+                hotelDateToParam,
                 reviewDraftParam,
             ]) {
                 next.delete(key);
@@ -235,9 +263,13 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
         return next;
     }
 
-    function changeHotelNights(count: number): void {
+    function changeHotelStay({ start, end }: TripDates): void {
+        if (start === stay.start && end === stay.end) return;
         const next = new URLSearchParams(query);
-        next.set(hotelNightsParam, String(count));
+        next.delete('hotel');
+        next.delete(hotelNightsParam);
+        next.set(hotelDateFromParam, start);
+        next.set(hotelDateToParam, end);
         onChange(next);
     }
 
@@ -285,7 +317,7 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
         hotel: selectedHotel && {
             price: hotelPrice,
             title: selectedHotel.title,
-            details: roundTrip ? `${date} · ${nights}` : nights,
+            details: stayDetails,
         },
         transfer: selectedTransfer && {
             price: transferPrice(selectedTransfer, passengers, roundTrip),
@@ -333,7 +365,7 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
         onChange(next);
     }
 
-    if (requested === 'review' && passengerDraft && chosenFlight && !chosenHotel) {
+    if (requested === 'review' && passengerDraft && chosenFlight && stay.end && !chosenHotel) {
         return (
             <section className={styles.page}>
                 <h1>Проверка заказа</h1>
@@ -379,9 +411,11 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
         const offers = {
             flight: chosenFlight.id,
             hotel:
-                !roundTrip && stayNights !== 1
-                    ? JSON.stringify([chosenHotel.id, stayNights])
-                    : chosenHotel.id,
+                query.has(hotelDateFromParam) && !roundTrip
+                    ? JSON.stringify([chosenHotel.id, stay.start, stay.end])
+                    : !roundTrip && stayNights !== 1
+                      ? JSON.stringify([chosenHotel.id, stayNights])
+                      : chosenHotel.id,
             ...(chosenTransfer && { transfer: chosenTransfer.id }),
             ...(insuranceIncluded && { insurance: insuranceOfferId }),
         };
@@ -411,7 +445,11 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                 }
                 services={{
                     flight: { ...chosenFlight, cabin: cabins[trip.cabin], travelers: passengers },
-                    hotel: { ...chosenHotel, price: hotelPrice, nights },
+                    hotel: {
+                        ...chosenHotel,
+                        price: hotelPrice,
+                        nights: roundTrip ? nights : stayDetails,
+                    },
                     transfer: chosenTransfer && {
                         title: chosenTransfer.title,
                         legs: transferSchedule(chosenTransfer, passengers, transferFlight),
@@ -476,7 +514,7 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
             <div className={styles.columns}>
                 <div className={styles.offerList}>
                     {!editingService &&
-                        !(step === 'hotel' && hasNoHotels) &&
+                        !(step === 'hotel' && roundTrip && hasNoHotels) &&
                         !(step === 'flight' && flights.length === 0) && (
                             <Link className={styles.back} to={backLink}>
                                 <span
@@ -505,16 +543,35 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                             to={`?${stepQuery()}`}
                         />
                     )}
-                    {step === 'hotel' && (
+                    {step === 'hotel' && !roundTrip && (
+                        <section className={styles.stayDates}>
+                            <h2>Даты проживания</h2>
+                            <div className={styles.stayPicker}>
+                                <TripPicker
+                                    label="Даты проживания"
+                                    hideLabel
+                                    icon={calendarIcon}
+                                    value={dateLabel(stay)}
+                                    calendar
+                                >
+                                    {(close) => (
+                                        <TripCalendar
+                                            dates={stay}
+                                            onChange={changeHotelStay}
+                                            onClose={close}
+                                            stay
+                                        />
+                                    )}
+                                </TripPicker>
+                            </div>
+                        </section>
+                    )}
+                    {step === 'hotel' && stay.end && (
                         <HotelOffers
                             state={hotelOffers}
                             onRetry={retryHotels}
                             nights={nights}
-                            nightSelection={
-                                roundTrip
-                                    ? undefined
-                                    : { count: stayNights, onChange: changeHotelNights }
-                            }
+                            priceMultiplier={hotelPriceMultiplier}
                             rejectedIds={rejected.hotel}
                             selectedId={selectedHotel?.id}
                             onSelect={(id) => toggleOffer('hotel', id)}

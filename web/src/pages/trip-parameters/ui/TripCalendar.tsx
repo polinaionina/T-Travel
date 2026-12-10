@@ -11,16 +11,20 @@ import calendarStyles from './TripCalendar.module.css';
 import styles from './TripPickers.module.css';
 
 export function TripCalendar({
-    dates,
+    dates: value,
     onChange,
     onClose,
+    stay = false,
 }: {
     dates: TripDates;
     onChange: (dates: TripDates) => void;
     onClose: () => void;
+    stay?: boolean;
 }): ReactElement {
     const narrow = useMediaQuery('(max-width: 680px)');
     const [hoveredDay, setHoveredDay] = useState<Date>();
+    const [stayDraft, setStayDraft] = useState<TripDates>();
+    const dates = stayDraft ?? value;
     const today = new Date(todayIso());
     const start = dates.start ? new Date(dates.start) : undefined;
     const end = dates.end ? new Date(dates.end) : undefined;
@@ -50,26 +54,28 @@ export function TripCalendar({
 
     return (
         <>
-            <div
-                className={`${styles.choices} ${calendarStyles.tripTypes}`}
-                role="group"
-                aria-label="Тип поездки"
-            >
-                <button
-                    type="button"
-                    aria-pressed={dates.kind === 'round-trip'}
-                    onClick={() => onChange({ ...dates, kind: 'round-trip' })}
+            {!stay && (
+                <div
+                    className={`${styles.choices} ${calendarStyles.tripTypes}`}
+                    role="group"
+                    aria-label="Тип поездки"
                 >
-                    Туда-обратно
-                </button>
-                <button
-                    type="button"
-                    aria-pressed={dates.kind === 'one-way'}
-                    onClick={() => onChange({ ...dates, kind: 'one-way', end: '' })}
-                >
-                    В одну сторону
-                </button>
-            </div>
+                    <button
+                        type="button"
+                        aria-pressed={dates.kind === 'round-trip'}
+                        onClick={() => onChange({ ...dates, kind: 'round-trip' })}
+                    >
+                        Туда-обратно
+                    </button>
+                    <button
+                        type="button"
+                        aria-pressed={dates.kind === 'one-way'}
+                        onClick={() => onChange({ ...dates, kind: 'one-way', end: '' })}
+                    >
+                        В одну сторону
+                    </button>
+                </div>
+            )}
             {dates.kind === 'one-way' ? (
                 <DayPicker
                     {...calendarProps}
@@ -84,6 +90,7 @@ export function TripCalendar({
                 <DayPicker
                     {...calendarProps}
                     mode="range"
+                    min={stay ? 1 : undefined}
                     resetOnSelect
                     excludeDisabled
                     selected={start ? { from: start, to: end } : undefined}
@@ -95,11 +102,13 @@ export function TripCalendar({
                     onDayMouseLeave={() => setHoveredDay(undefined)}
                     onSelect={(range) => {
                         setHoveredDay(undefined);
-                        onChange({
+                        const nextDates = {
                             ...dates,
                             start: range?.from ? isoDate(range.from) : '',
                             end: range?.to ? isoDate(range.to) : '',
-                        });
+                        };
+                        if (stay && !range?.to) setStayDraft(nextDates);
+                        else onChange(nextDates);
                         if (range?.to) onClose();
                     }}
                 />
