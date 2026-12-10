@@ -1,40 +1,13 @@
-import type { ReactElement, ReactNode } from 'react';
+import type { ReactElement } from 'react';
 
 import { priceLabel } from '../../../shared/lib/price-label';
-import check from '../assets/check.svg?no-inline';
 import transferLogo from '../assets/transfer-logo.png';
-import type { EditPaths, ReviewServices as Services, ReviewTransfer } from '../model/review';
-import { ReviewEditLink } from './ReviewEditLink';
+import type { ReviewServices as Services, ReviewTransfer } from '../model/review';
 import { ReviewFlightTicket } from './ReviewFlightTicket';
 import { ReviewRouteCard } from './ReviewRouteCard';
+import { ReviewSection } from './ReviewSection';
 import routeStyles from './ReviewRouteCard.module.css';
 import styles from './OrderReview.module.css';
-
-function Service({
-    title,
-    editPath,
-    children,
-}: {
-    title: string;
-    editPath: string;
-    children: ReactNode;
-}): ReactElement {
-    return (
-        <section className={styles.service}>
-            <header className={styles.serviceHeader}>
-                <div>
-                    <h3>{title}</h3>
-                    <ReviewEditLink to={editPath} label={`Изменить: ${title}`} />
-                </div>
-                <span className={styles.badge}>
-                    <img src={check} alt="" width={14} height={12} />
-                    Выбрано
-                </span>
-            </header>
-            {children}
-        </section>
-    );
-}
 
 function TransferTicket({
     transfer,
@@ -67,23 +40,13 @@ function TransferTicket({
     );
 }
 
-interface ReviewServicesProps {
-    services: Services;
-    tripDescription: string;
-    editPaths: EditPaths;
-}
-
-export function ReviewServices({
-    services,
-    tripDescription,
-    editPaths,
-}: ReviewServicesProps): ReactElement {
+export function ReviewServices({ services }: { services: Services }): ReactElement {
     const { flight, hotel, transfer, insurance } = services;
     const ticketPrice = flight.price / (flight.travelers * flight.legs.length);
 
     return (
         <div className={styles.services}>
-            <Service title="Перелёт" editPath={editPaths.flight}>
+            <ReviewSection title="Перелёт">
                 {flight.legs.map((leg, index) => (
                     <ReviewFlightTicket
                         key={leg.departure.time}
@@ -94,8 +57,8 @@ export function ReviewServices({
                         returnLeg={index > 0}
                     />
                 ))}
-            </Service>
-            <Service title="Проживание" editPath={editPaths.hotel}>
+            </ReviewSection>
+            <ReviewSection title="Проживание">
                 <div className={styles.card}>
                     <div className={styles.row}>
                         <h4>{hotel.title}</h4>
@@ -121,23 +84,20 @@ export function ReviewServices({
                         </div>
                     </dl>
                 </div>
-            </Service>
+            </ReviewSection>
             {transfer && (
-                <Service title="Трансфер" editPath={editPaths.transfer}>
+                <ReviewSection title="Трансфер">
                     <TransferTicket transfer={transfer} />
                     {transfer.roundTrip && <TransferTicket transfer={transfer} returnLeg />}
-                </Service>
+                </ReviewSection>
             )}
             {insurance && (
-                <Service title="Страхование" editPath={editPaths.insurance}>
+                <ReviewSection title="Страхование">
                     <div className={styles.card}>
                         <div className={styles.row}>
-                            <h4>Полис для путешествия</h4>
+                            <h4>{insurance.activity}</h4>
                             <strong className={styles.price}>{priceLabel(insurance.price)}</strong>
                         </div>
-                        <p className={styles.muted}>
-                            {insurance.destination} · {tripDescription}
-                        </p>
                         <dl className={styles.attributes}>
                             <div>
                                 <dt>Страховое покрытие</dt>
@@ -155,7 +115,7 @@ export function ReviewServices({
                             ))}
                         </dl>
                     </div>
-                </Service>
+                </ReviewSection>
             )}
         </div>
     );

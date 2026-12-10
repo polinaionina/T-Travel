@@ -3,7 +3,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import type { Passenger } from '../../../entities/passenger';
-import type { EditPaths, ReviewServices as Services } from '../model/review';
+import type { ReviewServices as Services } from '../model/review';
 import { ReviewPassengers } from './ReviewPassengers';
 import { ReviewServices } from './ReviewServices';
 import styles from './OrderReview.module.css';
@@ -13,7 +13,7 @@ interface OrderReviewProps {
     route: ReactNode;
     services: Services;
     passengers: readonly Passenger[];
-    editPaths: EditPaths;
+    passengersPath: string;
     total: number;
 }
 
@@ -22,7 +22,7 @@ export function OrderReview({
     route,
     services,
     passengers,
-    editPaths,
+    passengersPath,
     total,
 }: OrderReviewProps): ReactElement {
     const heading = useRef<HTMLHeadingElement>(null);
@@ -39,7 +39,7 @@ export function OrderReview({
                 </h1>
                 <p>Проверьте детали поездки перед оплатой</p>
             </header>
-            <Link className={styles.back} to={editPaths.passengers}>
+            <Link className={styles.back} to={passengersPath}>
                 ← К заполнению данных
             </Link>
             <div className={styles.trip}>
@@ -49,16 +49,8 @@ export function OrderReview({
                 </p>
             </div>
             <div className={styles.columns}>
-                <ReviewServices
-                    services={services}
-                    tripDescription={description}
-                    editPaths={editPaths}
-                />
-                <ReviewPassengers
-                    passengers={passengers}
-                    editPath={editPaths.passengers}
-                    total={total}
-                />
+                <ReviewServices services={services} />
+                <ReviewPassengers passengers={passengers} total={total} />
             </div>
         </section>
     );

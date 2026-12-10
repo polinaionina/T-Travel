@@ -256,20 +256,14 @@ export function TripOffers({ trip, query, onChange }: TripOffersProps): ReactEle
                     },
                     insurance: selected.insurance && {
                         basePrice: insuranceBasePrice,
-                        destination: cities[trip.to],
                         price: insurancePrice,
-                        coverage: selected.insurance.title,
+                        activity,
+                        coverage: amount,
                         options: insuranceAddOns,
                     },
                 }}
                 passengers={passengerDraft.passengers}
-                editPaths={{
-                    flight: `?${stepQuery('flight')}`,
-                    hotel: `?${stepQuery('hotel')}`,
-                    transfer: `?${stepQuery('transfer')}`,
-                    insurance: `?${stepQuery('insurance')}`,
-                    passengers: `?${stepQuery('passengers')}`,
-                }}
+                passengersPath={`?${stepQuery('passengers')}`}
                 total={total}
             />
         );

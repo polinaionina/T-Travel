@@ -38,7 +38,7 @@ export interface ReviewTransfer {
 
 export interface ReviewInsurance {
     price: number;
-    destination: string;
+    activity: string;
     coverage: string;
     basePrice: number;
     options: readonly { id: string; title: string; price: number }[];
@@ -50,5 +50,3 @@ export interface ReviewServices {
     transfer?: ReviewTransfer;
     insurance?: ReviewInsurance;
 }
-
-export type EditPaths = Record<keyof ReviewServices | 'passengers', string>;
