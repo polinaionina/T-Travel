@@ -34,6 +34,13 @@ const documentPatterns = {
 };
 const documentDefinitions = { R: /[IVX]/, L: /[А-ЯЁ]/ };
 
+function preparePhone(value: string): string {
+    const digits = value.replace(/\D/g, '');
+    if (digits.length === 11 && /^[78]/.test(digits)) return `+7${digits.slice(1)}`;
+    if (digits.length === 10 && !value.trimStart().startsWith('+')) return `+7${digits}`;
+    return value;
+}
+
 function PassengerSelect({
     name,
     label,
@@ -225,6 +232,7 @@ export function PassengerDetails({
 }: PassengerDetailsProps): ReactElement {
     const { hash } = useLocation();
     const [missingGender, setMissingGender] = useState<number>();
+    const [phoneFocused, setPhoneFocused] = useState(false);
     const passengerCount = Math.min(count, 30);
 
     useEffect(() => {
@@ -275,17 +283,27 @@ export function PassengerDetails({
                         aria-label="Электронная почта"
                         placeholder="Электронная почта"
                         autoComplete="email"
+                        autoCapitalize="none"
+                        spellCheck={false}
                         name="email"
                         defaultValue={initial?.email}
                         required
                     />
-                    <input
-                        type="tel"
+                    <IMaskInput
+                        type="text"
+                        inputMode="tel"
                         aria-label="Номер телефона"
                         placeholder="Номер телефона"
                         autoComplete="tel"
                         name="phone"
                         defaultValue={initial?.phone}
+                        mask="+{7} (000) 000-00-00"
+                        lazy={!phoneFocused}
+                        onFocus={() => setPhoneFocused(true)}
+                        onBlur={() => setPhoneFocused(false)}
+                        prepare={preparePhone}
+                        pattern={String.raw`\+7 \(\d{3}\) \d{3}\x2D\d{2}\x2D\d{2}`}
+                        title="Введите 10 цифр номера телефона после +7"
                         required
                     />
                 </div>
