@@ -154,8 +154,15 @@
     font: 400 14px / 1.5 var(--font-family);
 }
 
+.citySuggestions :global(.MuiAutocomplete-listbox) {
+    display: grid;
+    gap: 4px;
+    padding: 8px;
+}
+
 .citySuggestions :global(.MuiAutocomplete-option) {
     gap: var(--space-10);
+    border-radius: 6px;
 }
 
 .code {

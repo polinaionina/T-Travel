@@ -31,6 +31,7 @@ export function CityField({ label, icon, value, onChange }: CityFieldProps): Rea
                 value={value || null}
                 open={open}
                 options={options}
+                autoHighlight
                 getOptionLabel={(city) => cities[city]}
                 filterOptions={filterCities}
                 onChange={(_, city) => onChange(city ?? '')}
