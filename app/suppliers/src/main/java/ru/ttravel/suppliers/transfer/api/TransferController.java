@@ -2,54 +2,104 @@ package ru.ttravel.suppliers.transfer.api;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import ru.ttravel.contracts.offer.OfferResponse;
 import ru.ttravel.contracts.supplier.models.SupplierError;
 import ru.ttravel.contracts.supplier.models.SupplierOperationStatus;
 import ru.ttravel.contracts.supplier.request.BookingStatusRequest;
 import ru.ttravel.contracts.supplier.request.CancelRequest;
 import ru.ttravel.contracts.supplier.request.ConfirmRequest;
+import ru.ttravel.contracts.supplier.request.OffersRequest;
 import ru.ttravel.contracts.supplier.request.ReserveRequest;
 import ru.ttravel.contracts.supplier.response.BookingStatusResponse;
 import ru.ttravel.contracts.supplier.response.CancelResponse;
 import ru.ttravel.contracts.supplier.response.ConfirmResponse;
 import ru.ttravel.contracts.supplier.response.ReserveResponse;
+import ru.ttravel.suppliers.sim.FaultSimulator;
+import ru.ttravel.suppliers.sim.SupplierFaultException;
 import ru.ttravel.suppliers.transfer.service.TransferService;
+
+import java.time.LocalDate;
 
 @RestController
 @RequestMapping("/transfer")
 public class TransferController {
 
-    private final TransferService service;
+    private static final String SUPPLIER = "transfer";
 
-    public TransferController(TransferService service) {
+    private final TransferService service;
+    private final FaultSimulator faultSimulator;
+
+    public TransferController(TransferService service, FaultSimulator faultSimulator) {
         this.service = service;
+        this.faultSimulator = faultSimulator;
+    }
+
+    @GetMapping("/offers")
+    public OfferResponse offers(
+            @RequestParam String from,
+            @RequestParam String to,
+            @RequestParam LocalDate dateFrom,
+            @RequestParam LocalDate dateTo,
+            @RequestParam(required = false, defaultValue = "1") Integer passengers
+    ) {
+        faultSimulator.check(SUPPLIER);
+        return service.offers(new OffersRequest(
+                "TRANSFER",
+                from,
+                to,
+                null,
+                dateFrom,
+                dateTo,
+                passengers
+        ));
     }
 
     @PostMapping("/reserve")
     public ResponseEntity<ReserveResponse> reserve(@RequestBody ReserveRequest request) {
+        faultSimulator.check(SUPPLIER);
         ReserveResponse r = service.reserve(request);
         return ResponseEntity.status(httpStatus(r.operationStatus(), r.error())).body(r);
     }
 
-    @PostMapping("/confirm")
-    public ResponseEntity<ConfirmResponse> confirm(@RequestBody ConfirmRequest request) {
+    @PostMapping("/confirm/{id}")
+    public ResponseEntity<ConfirmResponse> confirm(
+            @PathVariable String id,
+            @RequestBody ConfirmRequest request
+    ) {
+        faultSimulator.check(SUPPLIER);
         ConfirmResponse r = service.confirm(request);
         return ResponseEntity.status(httpStatus(r.status(), r.error())).body(r);
     }
 
-    @PostMapping("/cancel")
-    public ResponseEntity<CancelResponse> cancel(@RequestBody CancelRequest request) {
+    @PostMapping("/cancel/{id}")
+    public ResponseEntity<CancelResponse> cancel(
+            @PathVariable String id,
+            @RequestBody CancelRequest request
+    ) {
+        faultSimulator.check(SUPPLIER);
         CancelResponse r = service.cancel(request);
         return ResponseEntity.status(httpStatus(r.status(), r.error())).body(r);
     }
 
-    @PostMapping("/status")
-    public BookingStatusResponse status(@RequestBody BookingStatusRequest request) {
-        return service.status(request);
+    @GetMapping("/status/{id}")
+    public BookingStatusResponse status(@PathVariable String id) {
+        faultSimulator.check(SUPPLIER);
+        return service.status(new BookingStatusRequest(null, null, id, null));
+    }
+
+    @ExceptionHandler(SupplierFaultException.class)
+    public ResponseEntity<SupplierError> handleFault(SupplierFaultException e) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(new SupplierError("SUPPLIER_UNAVAILABLE", e.getMessage()));
     }
 
     private HttpStatus httpStatus(SupplierOperationStatus status, SupplierError error) {

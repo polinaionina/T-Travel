@@ -74,7 +74,9 @@ public class BookingService {
 
         OrderStatus status = order.getStatus();
 
-        if (status != OrderStatus.DRAFT && status != OrderStatus.ACTION_REQUIRED) {
+        if (status != OrderStatus.DRAFT
+                && status != OrderStatus.ACTION_REQUIRED
+                && status != OrderStatus.CONFIRMING) {
             log.warn("Cannot start booking: orderId={}, status={}",
                 orderId,
                 status
@@ -84,12 +86,14 @@ public class BookingService {
             );
         }
 
-        transitionService.transition(
-                order,
-                OrderStatus.CONFIRMING,
-                EventType.STATUS_CHANGED,
-                "Начато подтверждение компонентов заказа"
-        );
+        if (status != OrderStatus.CONFIRMING) {
+            transitionService.transition(
+                    order,
+                    OrderStatus.CONFIRMING,
+                    EventType.STATUS_CHANGED,
+                    "Начато подтверждение компонентов заказа"
+            );
+        }
 
         return startNextConfirmation(order);
     }

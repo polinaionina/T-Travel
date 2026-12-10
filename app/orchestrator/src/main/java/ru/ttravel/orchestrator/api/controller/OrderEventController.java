@@ -2,81 +2,89 @@ package ru.ttravel.orchestrator.api.controller;
 
 import jakarta.validation.constraints.Positive;
 
-import org.springframework.http.HttpStatus;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.server.ResponseStatusException;
 
-import ru.ttravel.orchestrator.domain.data.OrderEvent;
-import ru.ttravel.orchestrator.domain.data.ComponentAttempt;
-import ru.ttravel.orchestrator.domain.repositories.OrderRepository;
-import ru.ttravel.orchestrator.domain.repositories.OrderComponentRepository;
+import ru.ttravel.contracts.order.ComponentAttemptDto;
+import ru.ttravel.contracts.order.OrderEventDto;
+import ru.ttravel.orchestrator.api.mapper.OrderEventMapper;
+import ru.ttravel.orchestrator.config.security.CurrentUser;
+import ru.ttravel.orchestrator.domain.exceptions.ComponentNotFoundException;
+import ru.ttravel.orchestrator.domain.exceptions.OrchestratorException;
 import ru.ttravel.orchestrator.domain.repositories.ComponentAttemptRepository;
+import ru.ttravel.orchestrator.domain.repositories.OrderComponentRepository;
 import ru.ttravel.orchestrator.events.EventService;
+import ru.ttravel.orchestrator.order.OrderService;
 
 import java.util.List;
 
 @RestController
 @RequestMapping("/orders/{orderId}")
+@Validated
 public class OrderEventController {
 
-    private final OrderRepository orderRepository;
+    private final OrderService orderService;
     private final OrderComponentRepository componentRepository;
     private final ComponentAttemptRepository attemptRepository;
     private final EventService eventService;
+    private final OrderEventMapper orderEventMapper;
 
     public OrderEventController(
-            OrderRepository orderRepository,
+            OrderService orderService,
             OrderComponentRepository componentRepository,
             ComponentAttemptRepository attemptRepository,
-            EventService eventService
+            EventService eventService,
+            OrderEventMapper orderEventMapper
     ) {
-        this.orderRepository = orderRepository;
+        this.orderService = orderService;
         this.componentRepository = componentRepository;
         this.attemptRepository = attemptRepository;
         this.eventService = eventService;
+        this.orderEventMapper = orderEventMapper;
     }
 
     /**
-     * Получить события заказа.
+     * Получить события заказа. Доступно только владельцу заказа.
      * Можно ограничить события конкретным компонентом.
      */
     @GetMapping("/events")
-    public List<OrderEvent> getEvents(
+    public List<OrderEventDto> getEvents(
             @PathVariable @Positive Long orderId,
             @RequestParam(required = false) Long componentId
-    ) {
-        ensureOrderExists(orderId);
+    ) throws OrchestratorException {
+        ensureOrderOwner(orderId);
 
         if (componentId == null) {
-            return eventService.getOrderEvents(orderId);
+            return eventService.getOrderEvents(orderId).stream()
+                    .map(orderEventMapper::toDto)
+                    .toList();
         }
 
-        boolean componentBelongsToOrder = componentRepository
-                .findById(componentId)
-                .filter(component ->
-                        component.getTripOrder().getId().equals(orderId))
-                .isPresent();
+        ensureComponentBelongsToOrder(orderId, componentId);
 
-        if (!componentBelongsToOrder) {
-            throw new ResponseStatusException(
-                    HttpStatus.NOT_FOUND,
-                    "Компонент не найден"
-            );
-        }
-
-        return eventService.getComponentEvents(orderId, componentId);
+        return eventService.getComponentEvents(orderId, componentId).stream()
+                .map(orderEventMapper::toDto)
+                .toList();
     }
 
     /**
-     * Получить попытки операций по компоненту.
+     * Получить попытки операций по компоненту. Доступно только владельцу заказа.
      */
     @GetMapping("/components/{componentId}/attempts")
-    public List<ComponentAttempt> getAttempts(
+    public List<ComponentAttemptDto> getAttempts(
             @PathVariable @Positive Long orderId,
             @PathVariable @Positive Long componentId
-    ) {
-        ensureOrderExists(orderId);
+    ) throws OrchestratorException {
+        ensureOrderOwner(orderId);
+        ensureComponentBelongsToOrder(orderId, componentId);
 
+        return orderEventMapper.toAttemptDtos(
+                attemptRepository.findByComponentIdOrderByStartedAtAsc(componentId)
+        );
+    }
+
+    private void ensureComponentBelongsToOrder(Long orderId, Long componentId)
+            throws ComponentNotFoundException {
         boolean componentBelongsToOrder = componentRepository
                 .findById(componentId)
                 .filter(component ->
@@ -84,21 +92,12 @@ public class OrderEventController {
                 .isPresent();
 
         if (!componentBelongsToOrder) {
-            throw new ResponseStatusException(
-                    HttpStatus.NOT_FOUND,
-                    "Компонент не найден"
-            );
+            throw new ComponentNotFoundException(componentId);
         }
-
-        return attemptRepository.findByComponentIdOrderByStartedAtAsc(componentId);
     }
 
-    private void ensureOrderExists(Long orderId) {
-        if (!orderRepository.existsById(orderId)) {
-            throw new ResponseStatusException(
-                    HttpStatus.NOT_FOUND,
-                    "Заказ не найден"
-            );
-        }
+    private void ensureOrderOwner(Long orderId) throws OrchestratorException {
+        // выбрасывает OrderNotFoundException, если заказ не найден или принадлежит другому пользователю
+        orderService.getOrder(orderId, CurrentUser.id());
     }
 }

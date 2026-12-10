@@ -1,8 +1,10 @@
 package ru.ttravel.orchestrator.providers;
 
+import ru.ttravel.contracts.offer.OfferResponse;
 import ru.ttravel.contracts.supplier.request.BookingStatusRequest;
 import ru.ttravel.contracts.supplier.request.CancelRequest;
 import ru.ttravel.contracts.supplier.request.ConfirmRequest;
+import ru.ttravel.contracts.supplier.request.OffersRequest;
 import ru.ttravel.contracts.supplier.request.ReserveRequest;
 import ru.ttravel.contracts.supplier.response.BookingStatusResponse;
 import ru.ttravel.contracts.supplier.response.CancelResponse;
@@ -11,11 +13,13 @@ import ru.ttravel.contracts.supplier.response.ReserveResponse;
 
 public interface SupplierClient {
 
-    ReserveResponse reserve(ReserveRequest request);
+    OfferResponse offers(OffersRequest request);
 
-    ConfirmResponse confirm(ConfirmRequest request);
+    ReserveResponse reserve(String componentType, ReserveRequest request);
 
-    CancelResponse cancel(CancelRequest request);
+    ConfirmResponse confirm(String componentType, ConfirmRequest request);
 
-    BookingStatusResponse status(BookingStatusRequest request);
+    CancelResponse cancel(String componentType, CancelRequest request);
+
+    BookingStatusResponse status(String componentType, BookingStatusRequest request);
 }

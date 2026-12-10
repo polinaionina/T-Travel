@@ -4,21 +4,34 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import ru.ttravel.contracts.offer.FlightOffer;
+import ru.ttravel.contracts.offer.OfferDto;
+import ru.ttravel.contracts.offer.OfferResponse;
+import ru.ttravel.contracts.offer.OfferType;
 import ru.ttravel.contracts.supplier.models.SupplierBookingStatus;
 import ru.ttravel.contracts.supplier.models.SupplierError;
 import ru.ttravel.contracts.supplier.models.SupplierOperationStatus;
 import ru.ttravel.contracts.supplier.request.BookingStatusRequest;
 import ru.ttravel.contracts.supplier.request.CancelRequest;
 import ru.ttravel.contracts.supplier.request.ConfirmRequest;
+import ru.ttravel.contracts.supplier.request.OffersRequest;
 import ru.ttravel.contracts.supplier.request.ReserveRequest;
 import ru.ttravel.contracts.supplier.response.BookingStatusResponse;
 import ru.ttravel.contracts.supplier.response.CancelResponse;
 import ru.ttravel.contracts.supplier.response.ConfirmResponse;
 import ru.ttravel.contracts.supplier.response.ReserveResponse;
 import ru.ttravel.suppliers.airline.domain.Booking;
+import ru.ttravel.suppliers.airline.domain.Flight;
+import ru.ttravel.suppliers.airline.domain.FlightFare;
 import ru.ttravel.suppliers.models.BookingStatus;
 import ru.ttravel.suppliers.airline.repository.AirlineBookingRepository;
 import ru.ttravel.suppliers.airline.repository.FlightFareRepository;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.List;
 
 @Service
 public class AirlineService {
@@ -37,21 +50,57 @@ public class AirlineService {
 
     // ---------- offers (OffersRequest / OfferResponse are provisional) ----------
 
-    // @Transactional(readOnly = true)
-    // public List<OfferResponse> offers(OffersRequest request) {
-    //     OffsetDateTime from = request.dateFrom().atStartOfDay().atOffset(ZoneOffset.UTC);
-    //     OffsetDateTime to = request.dateTo().plusDays(1).atStartOfDay().atOffset(ZoneOffset.UTC);
-    //     OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
-    //     if (from.isBefore(now)) {
-    //         from = now;
-    //     }
+    @Transactional(readOnly = true)
+    public OfferResponse offers(OffersRequest request) {
+        LocalDate dateFrom = request.dateFrom();
+        LocalDate dateTo = request.dateTo();
+        if (dateFrom == null || dateTo == null || dateFrom.isAfter(dateTo)) {
+            return new OfferResponse(List.of());
+        }
 
-    //     List<OfferResponse> result = new ArrayList<>();
-    //     for (FlightFare fare : fares.search(request.fromCityId(), request.toCityId(), from, to)) {
-    //         result.add(toOffer(fare));
-    //     }
-    //     return result;
-    // }
+        OffsetDateTime from = dateFrom.atStartOfDay().atOffset(ZoneOffset.UTC);
+        OffsetDateTime to = dateTo.plusDays(1).atStartOfDay().atOffset(ZoneOffset.UTC);
+        OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        if (from.isBefore(now)) {
+            from = now;
+        }
+        if (!to.isAfter(from)) {
+            return new OfferResponse(List.of());
+        }
+
+        List<FlightFare> found = fares.searchAvailable(
+                request.from(),
+                request.to(),
+                from,
+                to
+        );
+
+        List<OfferDto<?>> offers = new java.util.ArrayList<>();
+        for (FlightFare fare : found) {
+            offers.add(toOffer(fare));
+        }
+        return new OfferResponse(offers);
+    }
+
+    private OfferDto<?> toOffer(FlightFare fare) {
+        Flight f = fare.getFlight();
+        BigDecimal price = BigDecimal.valueOf(fare.getPrice()).movePointLeft(2);
+
+        FlightOffer details = new FlightOffer(
+                f.getDepartureAirport().getCode(),
+                f.getArrivalAirport().getCode(),
+                f.getScheduledDeparture().toLocalDateTime(),
+                f.getScheduledArrival().toLocalDateTime(),
+                "Aeroflot",
+                f.getFlightNo(),
+                fare.getFareClass(),
+                "23 kg",
+                "10 kg",
+                "Возврат со сбором"
+        );
+
+        return new OfferDto<>(OfferType.FLIGHT, String.valueOf(fare.getId()), price, "RUB", details);
+    }
 
     // ---------- reserve (no transaction here on purpose) ----------
 

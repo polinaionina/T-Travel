@@ -1,5 +1,6 @@
 package ru.ttravel.auth.service;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -49,9 +50,18 @@ public class AuthService {
             );
         }
 
-        User user = userRepository.save(
-                new User(email, request.phone(), request.name())
-        );
+        User user;
+        try {
+            user = userRepository.save(
+                    new User(email, request.phone(), request.name())
+            );
+        } catch (DataIntegrityViolationException e) {
+            // гонка: параллельный запрос успел создать пользователя с этим email
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Пользователь с таким email уже зарегистрирован"
+            );
+        }
 
         String passwordHash = passwordEncoder.encode(request.password());
 

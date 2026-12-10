@@ -8,7 +8,4 @@ public record CreateOrderRequest(
         @Positive
         Long userId
 ) {
-    public record ComponentRequest(
-            @NotNull @Positive Long offerId
-    ) {}
 }

@@ -11,6 +11,7 @@ import ru.ttravel.orchestrator.domain.models.ComponentStatus;
 import ru.ttravel.orchestrator.domain.models.OrderStatus;
 import ru.ttravel.orchestrator.domain.models.EventType;
 import ru.ttravel.orchestrator.domain.repositories.OrderRepository;
+import ru.ttravel.orchestrator.events.EventService;
 import org.springframework.transaction.annotation.Transactional;
 
 import org.springframework.data.domain.Page;
@@ -27,6 +28,8 @@ public class OrderService {
     private final OrderRepository orderRepository;
     private final IdempotencyService idempotencyService;
     private final OrderTransitionService orderTransitionService;
+    private final EventService eventService;
+    private final UserService userService;
 
     private static final Logger log = LoggerFactory.getLogger(OrderService.class);
 
@@ -43,11 +46,15 @@ public class OrderService {
     public OrderService(
         OrderRepository orderRepository,
         IdempotencyService idempotencyService,
-        OrderTransitionService orderTransitionService
+        OrderTransitionService orderTransitionService,
+        EventService eventService,
+        UserService userService
     ) {
         this.orderRepository = orderRepository;
         this.idempotencyService = idempotencyService;
         this.orderTransitionService = orderTransitionService;
+        this.eventService = eventService;
+        this.userService = userService;
     }
 
     @Transactional
@@ -60,6 +67,8 @@ public class OrderService {
             return new CreateOrderResult(existing.get(), false);
         }
 
+        userService.ensureUserExists(userId);
+
         String requestHash = idempotencyService.calculateHash(
                 userId.toString()
         );
@@ -70,7 +79,20 @@ public class OrderService {
                 idempotencyKey,
                 requestHash
         );
-        return new CreateOrderResult(orderRepository.save(order), true);
+
+        TripOrder savedOrder = orderRepository.save(order);
+
+        eventService.record(
+                savedOrder.getId(),
+                null,
+                EventType.ORDER_CREATED,
+                null,
+                OrderStatus.DRAFT.name(),
+                "Заказ создан",
+                null
+        );
+
+        return new CreateOrderResult(savedOrder, true);
     }
 
     @Transactional(readOnly = true)

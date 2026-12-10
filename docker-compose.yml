@@ -6,7 +6,7 @@ services:
     environment:
       POSTGRES_DB: reference
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
     ports:
       - "5433:5432"
     volumes:
@@ -15,17 +15,20 @@ services:
       test: ["CMD-SHELL", "pg_isready -U postgres -d reference"]
       interval: 5s
       timeout: 5s
-      retries: 10
+      retries: 20
+      start_period: 10s
 
   reference:
     build:
       context: ./app
       args:
         MODULE: reference
+    container_name: ttravel-reference
+    restart: unless-stopped
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/reference
       SPRING_DATASOURCE_USERNAME: postgres
-      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
     ports:
       - "8085:8085"
     depends_on:
@@ -37,10 +40,12 @@ services:
       context: ./app
       args:
         MODULE: suppliers
+    container_name: ttravel-suppliers
+    restart: unless-stopped
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/reference
       SPRING_DATASOURCE_USERNAME: postgres
-      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
       REFERENCE_URL: http://reference:8085
     ports:
       - "8081:8081"
@@ -50,20 +55,47 @@ services:
       reference:
         condition: service_started
 
+  auth:
+    build:
+      context: ./app
+      args:
+        MODULE: auth
+    container_name: ttravel-auth
+    restart: unless-stopped
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/reference
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+    ports:
+      - "8083:8083"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   orchestrator:
     build:
       context: ./app
       args:
         MODULE: orchestrator
+    container_name: ttravel-orchestrator
+    restart: unless-stopped
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/reference
       SPRING_DATASOURCE_USERNAME: postgres
-      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
       SUPPLIERS_URL: http://suppliers:8081
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-*}
     ports:
       - "8082:8082"
     depends_on:
-      - suppliers
+      postgres:
+        condition: service_healthy
+      suppliers:
+        condition: service_started
+      auth:
+        condition: service_started
 
 volumes:
   postgres_data:

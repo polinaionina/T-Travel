@@ -9,7 +9,9 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
+import ru.ttravel.contracts.supplier.models.SupplierError;
 import ru.ttravel.orchestrator.domain.exceptions.*;
+import ru.ttravel.orchestrator.providers.exceptions.SupplierRejectedException;
 
 import java.time.Instant;
 
@@ -39,6 +41,38 @@ public class ApiExceptionHandler {
     @ExceptionHandler(ConcurrentOrderModificationException.class)
     public ResponseEntity<ApiError> handleConcurrentModification(Exception ex) {
         return error(HttpStatus.CONFLICT, "CONCURRENT_MODIFICATION", ex.getMessage());
+    }
+
+    @ExceptionHandler(OfferUnavailableException.class)
+    public ResponseEntity<ApiError> handleOfferUnavailable(Exception ex) {
+        return error(HttpStatus.CONFLICT, "OFFER_UNAVAILABLE", ex.getMessage());
+    }
+
+    @ExceptionHandler(SupplierUnavailableException.class)
+    public ResponseEntity<ApiError> handleSupplierUnavailable(Exception ex) {
+        return error(HttpStatus.SERVICE_UNAVAILABLE, "SUPPLIER_UNAVAILABLE", ex.getMessage());
+    }
+
+    @ExceptionHandler(SupplierRejectedException.class)
+    public ResponseEntity<ApiError> handleSupplierRejected(SupplierRejectedException ex) {
+        SupplierError supplierError = ex.getSupplierError();
+        String code = supplierError != null ? supplierError.code() : "SUPPLIER_ERROR";
+
+        HttpStatus status = switch (code) {
+            case "INVALID_REQUEST" -> HttpStatus.BAD_REQUEST;
+            case "BOOKING_NOT_FOUND" -> HttpStatus.NOT_FOUND;
+            case "OFFER_UNAVAILABLE", "INVALID_STATE" -> HttpStatus.CONFLICT;
+            default -> HttpStatus.CONFLICT;
+        };
+
+        String apiCode = switch (code) {
+            case "OFFER_UNAVAILABLE" -> "OFFER_UNAVAILABLE";
+            case "INVALID_STATE" -> "INVALID_STATUS_TRANSITION";
+            case "BOOKING_NOT_FOUND" -> "COMPONENT_NOT_FOUND";
+            default -> "CONFLICT";
+        };
+
+        return error(status, apiCode, ex.getMessage());
     }
 
     @ExceptionHandler(InvalidRequestException.class)

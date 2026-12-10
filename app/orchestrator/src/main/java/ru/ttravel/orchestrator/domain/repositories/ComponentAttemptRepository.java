@@ -21,6 +21,28 @@ public interface ComponentAttemptRepository extends JpaRepository<ComponentAttem
     List<ComponentAttempt> findByComponentIdOrderByStartedAtAsc(Long componentId);
 
     /**
+     * Возвращает все незавершённые попытки указанной операции.
+     * Используется worker'ами подтверждения/отмены.
+     *
+     * @param operation тип операции
+     * @return список незавершённых попыток
+     */
+    List<ComponentAttempt> findByOperationAndResultIsNull(AttemptOperation operation);
+
+    /**
+     * Возвращает последнюю попытку компонента с операцией, отличной от указанной.
+     * Используется для определения исходной операции при разрешении UNKNOWN.
+     *
+     * @param componentId идентификатор компонента
+     * @param operation операция, которую нужно исключить
+     * @return последняя попытка или пустой результат
+     */
+    Optional<ComponentAttempt> findFirstByComponentIdAndOperationNotOrderByStartedAtDesc(
+            Long componentId,
+            AttemptOperation operation
+    );
+
+    /**
      * Возвращает самую последнюю попытку по компоненту.
      * 
      * По ней определяется {@code lastError} в ответе для web.

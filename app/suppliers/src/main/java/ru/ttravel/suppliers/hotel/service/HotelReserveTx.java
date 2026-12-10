@@ -8,7 +8,6 @@ import java.util.Optional;
 
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.interceptor.TransactionAspectSupport;
 
 import ru.ttravel.contracts.supplier.models.SupplierBookingStatus;
 import ru.ttravel.contracts.supplier.models.SupplierError;
@@ -75,9 +74,8 @@ public class HotelReserveTx {
 
         int taken = availability.takeRooms(type.getId(), offer.checkIn(), offer.checkOut());
         if (taken != nightsCount) {
-            // some night was sold out: undo the nights already decreased
-            TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
-            return failed("OFFER_UNAVAILABLE", "No free rooms for some night");
+            // какая-то ночь распродана: откатываем всю транзакцию через исключение
+            throw new HotelReserveRollbackException();
         }
 
         // takeRooms clears the persistence context, so take a fresh reference

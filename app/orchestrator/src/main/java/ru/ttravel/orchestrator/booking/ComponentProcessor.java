@@ -236,7 +236,7 @@ public class ComponentProcessor {
 
         ComponentStatus newStatus = switch (result) {
             case SUCCESS -> ComponentStatus.CONFIRMED;
-            case FAILED -> ComponentStatus.RESERVED;
+            case FAILED -> ComponentStatus.COMPENSATING;
             case TIMEOUT -> ComponentStatus.UNKNOWN;
         };
 
@@ -251,6 +251,14 @@ public class ComponentProcessor {
 
         componentRepository.save(component);
         attemptRepository.save(attempt);
+
+        if (result == AttemptResult.FAILED) {
+            ComponentAttempt cancelAttempt = createAttempt(
+                    component,
+                    AttemptOperation.CANCEL
+            );
+            attemptRepository.save(cancelAttempt);
+        }
 
         EventType eventType = switch (result) {
             case SUCCESS -> EventType.COMPONENT_CONFIRMED;

@@ -1,6 +1,7 @@
 # Контракты поставщиков и оркестратора
 
 ## Схема DTO
+
 ```
 supplier/
 ├── models/ — общие типы данных
@@ -38,10 +39,9 @@ React взаимодействует только с API оркестратор�
 | Отмена | `cancel()` | `CancelRequest` | `CancelResponse` | Отменить ранее созданную бронь |
 | Проверка статуса | `status()` | `BookingStatusRequest` | `BookingStatusResponse` | Получить текущее состояние брони |
 
-
 ## API имитаторов поставщиков
 
-Базовый путь — `/{supplier}`, где `supplier` принимает значения `airline`, `hotel`, `insurance`, `transfer`. Маршруты вызывает оркестратор. Форматы сообщений приведены в разделах [запросов](#запросы-request) и [ответов](#ответы-response) и в [исходниках Java DTO](../contracts/supplier).
+Базовый путь — `/{supplier}`, где `supplier` принимает значения `airline`, `hotel`, `insurance`, `transfer`. Маршруты вызывает оркестратор.
 
 | Метод и путь | Назначение | Успешный ответ | Ошибки |
 |---|---|---|---|
@@ -52,6 +52,8 @@ React взаимодействует только с API оркестратор�
 | `GET /{supplier}/status/{id}` | Проверить состояние брони по известному внешнему идентификатору | `200`, `BookingStatusResponse` | `404` |
 
 `{id}` в маршрутах поставщика — `externalBookingId`. Оркестратор передаёт идентификатор операции `{orderId}:{componentId}:{operation}` в `requestId` и записывает его в `ComponentAttempt`. Для `reserve` это же значение используется в заголовке `Idempotency-Key`. Повтор `reserve` с тем же ключом возвращает ту же бронь. Повторный `cancel` безопасен.
+
+> `GET /{supplier}/status/{id}` не принимает тело запроса. `BookingStatusRequest` формируется на стороне оркестратора, а `externalBookingId` передаётся в path.
 
 Если `reserve` завершился таймаутом до получения `externalBookingId`, проверка по пути `/status/{id}` невозможна. Для этого случая нужно согласовать поиск брони по исходному `requestId` операции `RESERVE`.
 
@@ -68,16 +70,14 @@ React взаимодействует только с API оркестратор�
 | `OK` | Отвечает нормально |
 | `FAIL` | Возвращает `503` |
 | `LATENCY` | Отвечает с задержкой `delayMs` |
-| `PRICE_CHANGE` | Меняет цену при подтверждении |
-| `SUCCESS_BUT_TIMEOUT` | Выполняет операцию, ответ до оркестратора не доходит |
+| `PRICE_CHANGE` | *Не реализовано в текущем коде*: бросает `503` |
+| `SUCCESS_BUT_TIMEOUT` | *Не реализовано в текущем коде*: бросает `503` |
 
 Например, `POST /sim/faults/hotel` с телом `{"mode":"FAIL","rate":1.0}` заставляет каждую попытку резервирования гостиницы завершаться ошибкой.
 
 Для режима `PRICE_CHANGE` нужно согласовать, как поставщик передаёт новую цену при подтверждении. В текущем `ConfirmResponse` отдельных полей цены и валюты нет.
 
 ## Общие модели (`models/`)
-
-Основной формат полей ниже соответствует `contracts/supplier` в текущей ветке, `origin/main` и `origin/shanina/simulator`. Обязательность запросов сверена с реализациями авиаперевозчика и отеля в `origin/shanina/simulator`, где «Не проверяется» означает, что эти поставщики могут обработать запрос без поля. Для ответов «Да» означает, что поле заполняется при формировании ответа. В `origin/ionina/orchestrator` есть [отличия в ответах](#отличия-в-ответах-ветки-оркестратора).
 
 ### 1. `SupplierOperationStatus.java`
 
@@ -87,7 +87,7 @@ React взаимодействует только с API оркестратор�
 - `FAILED` — операция завершилась ошибкой.
 - `UNKNOWN` — результат операции неизвестен.
 
-Пример JSON.
+Пример JSON:
 
 ```json
 "SUCCESS"
@@ -103,7 +103,7 @@ React взаимодействует только с API оркестратор�
 - `CANCELLED` — бронь отменена.
 - `UNKNOWN` — состояние брони неизвестно.
 
-Пример JSON.
+Пример JSON:
 
 ```json
 "RESERVED"
@@ -127,7 +127,7 @@ React взаимодействует только с API оркестратор�
 | `INVALID_STATE` | Бронь уже отменена, поэтому её нельзя подтвердить или повторно зарезервировать с тем же `requestId` |
 | `BOOKING_NOT_FOUND` | При подтверждении или отмене бронь не найдена |
 
-Пример JSON.
+Пример JSON:
 
 ```json
 {
@@ -149,9 +149,9 @@ React взаимодействует только с API оркестратор�
 | `offerId` | `String` | Да | Непустой идентификатор предложения у поставщика |
 | `requestId` | `String` | Да | Непустой ключ для повторов этой же операции |
 
-Если обязательное поле отсутствует или пусто, поставщик возвращает `FAILED` с `INVALID_REQUEST`. В примере указан идентификатор тарифа авиаперевозчика.
+Если обязательное поле отсутствует или пусто, поставщик возвращает `FAILED` с `INVALID_REQUEST`.
 
-Пример JSON.
+Пример JSON:
 
 ```json
 {
@@ -175,7 +175,7 @@ React взаимодействует только с API оркестратор�
 
 Если `externalBookingId` не указывает на существующую бронь, поставщик возвращает `FAILED` с `BOOKING_NOT_FOUND`.
 
-Пример JSON.
+Пример JSON:
 
 ```json
 {
@@ -199,7 +199,7 @@ React взаимодействует только с API оркестратор�
 
 Если `externalBookingId` не указывает на существующую бронь, поставщик возвращает `FAILED` с `BOOKING_NOT_FOUND`.
 
-Пример JSON.
+Пример JSON:
 
 ```json
 {
@@ -223,7 +223,9 @@ React взаимодействует только с API оркестратор�
 
 Если `externalBookingId` не указывает на существующую бронь, поставщик возвращает `NOT_FOUND`.
 
-Пример JSON.
+> В HTTP-запросе `GET /{supplier}/status/{id}` `externalBookingId` передаётся в path, тело не используется.
+
+Пример JSON (внутреннее представление оркестратора):
 
 ```json
 {
@@ -242,19 +244,21 @@ React взаимодействует только с API оркестратор�
 
 | Поле | Тип Java | Обязательность | Описание |
 |---|---|---|---|
-| `status` | `SupplierOperationStatus` | Да | Результат операции |
+| `operationStatus` | `SupplierOperationStatus` | Да | Результат операции |
+| `bookingStatus` | `SupplierBookingStatus` | При известном состоянии брони | Состояние брони, при успешном резервировании `RESERVED` |
 | `externalBookingId` | `String` | При успехе | Идентификатор созданной брони |
-| `price` | `Long` | При успехе | Стоимость целым числом |
+| `price` | `Long` | При успехе | Стоимость целым числом в копейках |
 | `currency` | `String` | При успехе | Код валюты |
 | `error` | `SupplierError` | При ошибке | Код и описание ошибки, при успехе `null` |
 
-`status` принимает значения `SupplierOperationStatus`. При `FAILED` авиаперевозчик и отель возвращают `INVALID_REQUEST`, `OFFER_UNAVAILABLE` или `INVALID_STATE` в `error.code`.
+`operationStatus` принимает значения `SupplierOperationStatus`. При `FAILED` авиаперевозчик и отель возвращают `INVALID_REQUEST`, `OFFER_UNAVAILABLE` или `INVALID_STATE` в `error.code`.
 
-Пример JSON.
+Пример JSON:
 
 ```json
 {
-  "status": "SUCCESS",
+  "operationStatus": "SUCCESS",
+  "bookingStatus": "RESERVED",
   "externalBookingId": "88231",
   "price": 4200000,
   "currency": "RUB",
@@ -274,7 +278,7 @@ React взаимодействует только с API оркестратор�
 
 `status` принимает значения `SupplierOperationStatus`. При `FAILED` возможны `BOOKING_NOT_FOUND` и `INVALID_STATE`.
 
-Пример JSON.
+Пример JSON:
 
 ```json
 {
@@ -291,15 +295,17 @@ React взаимодействует только с API оркестратор�
 | Поле | Тип Java | Обязательность | Описание |
 |---|---|---|---|
 | `status` | `SupplierOperationStatus` | Да | Результат операции |
+| `bookingStatus` | `SupplierBookingStatus` | При известном состоянии брони | Состояние брони, при успешной отмене `CANCELLED` |
 | `error` | `SupplierError` | При ошибке | Код и описание ошибки, при успехе `null` |
 
 `status` принимает значения `SupplierOperationStatus`. Если бронь уже отменена, повторная отмена возвращает `SUCCESS`.
 
-Пример JSON.
+Пример JSON:
 
 ```json
 {
   "status": "FAILED",
+  "bookingStatus": "NOT_FOUND",
   "error": {
     "code": "BOOKING_NOT_FOUND",
     "message": "Бронь не найдена"
@@ -315,53 +321,11 @@ React взаимодействует только с API оркестратор�
 |---|---|---|---|
 | `status` | `SupplierBookingStatus` | Да | Состояние бронирования |
 | `externalBookingId` | `String` | При наличии | Идентификатор найденной брони или значение из запроса при `NOT_FOUND` |
+| `error` | `SupplierError` | При наличии ошибки | Код и описание ошибки |
 
 `status` принимает значения `SupplierBookingStatus`, включая `NOT_FOUND`, если бронь не найдена.
 
-Пример JSON.
-
-```json
-{
-  "status": "RESERVED",
-  "externalBookingId": "88231"
-}
-```
-
-### Отличия в ответах ветки оркестратора
-
-В `origin/ionina/orchestrator` три ответа имеют другую форму. `ConfirmResponse` и DTO запросов используют те же поля.
-
-| Модель | Поле | Тип Java | Обязательность |
-|---|---|---|---|
-| `ReserveResponse` | `operationStatus` вместо `status` | `SupplierOperationStatus` | Да |
-| `ReserveResponse` | `bookingStatus` | `SupplierBookingStatus` | При известном состоянии брони, при успешном резервировании `RESERVED` |
-| `CancelResponse` | `bookingStatus` | `SupplierBookingStatus` | При известном состоянии брони, при успешной отмене `CANCELLED` |
-| `BookingStatusResponse` | `error` | `SupplierError` | При наличии ошибки |
-
-Успешное резервирование (`ReserveResponse`).
-
-```json
-{
-  "operationStatus": "SUCCESS",
-  "bookingStatus": "RESERVED",
-  "externalBookingId": "88231",
-  "price": 4200000,
-  "currency": "RUB",
-  "error": null
-}
-```
-
-Успешная отмена (`CancelResponse`).
-
-```json
-{
-  "status": "SUCCESS",
-  "bookingStatus": "CANCELLED",
-  "error": null
-}
-```
-
-Проверка статуса (`BookingStatusResponse`).
+Пример JSON:
 
 ```json
 {
@@ -414,7 +378,7 @@ React взаимодействует только с API оркестратор�
 1. Оркестратор получает неопределённый результат операции, например, из-за таймаута.
 2. `UnknownResolver` или механизм восстановления инициирует проверку состояния брони.
 3. Оркестратор формирует `BookingStatusRequest`.
-4. `SupplierClient.status()` отправляет запрос поставщику.
+4. `SupplierClient.status()` отправляет GET-запрос поставщику по `externalBookingId`.
 5. Поставщик возвращает `BookingStatusResponse`.
 6. `UnknownResolver` анализирует состояние бронирования и переводит компонент в соответствующий внутренний статус.
 
@@ -436,6 +400,10 @@ ru.ttravel.orchestrator/
 │   ├── BookingService.java
 │   ├── CompensationService.java
 │   ├── ComponentProcessor.java
+│   ├── BookingWorker.java
+│   ├── ConfirmAttemptProcessor.java
+│   ├── CompensationWorker.java
+│   ├── CompensationAttemptProcessor.java
 │   └── UnknownResolver.java
 └── ...
 ```
@@ -447,7 +415,7 @@ ru.ttravel.orchestrator/
 | `SupplierClient` | Общий интерфейс операций с поставщиком |
 | `HttpSupplierClient` | Отправка HTTP-запросов и получение ответов |
 | `StubSupplierClient` | Тестовая реализация без обращения к имитаторам |
-| `SupplierReservation` | Внутренняя модель результата бронирования, если она потребуется |
+| `SupplierReservation` | Внутренняя модель результата бронирования |
 | `ComponentProcessor` | Управление состояниями компонентов, попытками и событиями |
 | `BookingService` | Координация последовательного подтверждения компонентов |
 | `CompensationService` | Координация отмены бронирований |
@@ -469,9 +437,7 @@ ru.ttravel.orchestrator/
 
 ## Контракты получения предложений
 
-Текущий набор DTO описывает операции над уже выбранным предложением и созданной бронью. Для получения списка предложений необходим отдельный контракт.
-
-Предлагается добавить(пока предварительно, можно не добавлять):
+Текущий набор DTO описывает операции над уже выбранным предложением и созданной бронью. Для получения списка предложений используются:
 
 ```text
 supplier/
@@ -483,8 +449,8 @@ supplier/
 
 `OffersRequest` используется для запроса списка предложений с параметрами поиска.
 
-`OfferResponse` описывает одно предложение поставщика. Он должен содержать общие поля, необходимые оркестратору (например, идентификатор предложения, тип компонента, цену и валюту), а также данные, специфичные для конкретного типа предложения.
+`OfferResponse` описывает список предложений поставщика. Он содержит общие поля, необходимые оркестратору (идентификатор предложения, тип компонента, цену и валюту), а также данные, специфичные для конкретного типа предложения.
 
 Оркестратор получает предложения от поставщика, преобразует их в API DTO для React и сохраняет снимок выбранного предложения (`offer_snapshot`) при резервировании компонента.
 
-Точный состав полей поиска поставщиков требует согласования с реализацией имитаторов. Общие модели результатов поиска описаны в [разделе Java-моделей предложений](contracts.md#java-модели-предложений).
+Точный состав полей поиска поставщиков зависит от реализации имитаторов. Общие модели результатов поиска описаны в [разделе Java-моделей предложений](contracts.md#java-модели-предложений).

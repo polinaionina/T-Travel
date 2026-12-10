@@ -4,12 +4,17 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import ru.ttravel.contracts.offer.OfferDto;
+import ru.ttravel.contracts.offer.OfferResponse;
+import ru.ttravel.contracts.offer.OfferType;
+import ru.ttravel.contracts.offer.TransferOffer;
 import ru.ttravel.contracts.supplier.models.SupplierBookingStatus;
 import ru.ttravel.contracts.supplier.models.SupplierError;
 import ru.ttravel.contracts.supplier.models.SupplierOperationStatus;
 import ru.ttravel.contracts.supplier.request.BookingStatusRequest;
 import ru.ttravel.contracts.supplier.request.CancelRequest;
 import ru.ttravel.contracts.supplier.request.ConfirmRequest;
+import ru.ttravel.contracts.supplier.request.OffersRequest;
 import ru.ttravel.contracts.supplier.request.ReserveRequest;
 import ru.ttravel.contracts.supplier.response.BookingStatusResponse;
 import ru.ttravel.contracts.supplier.response.CancelResponse;
@@ -17,22 +22,107 @@ import ru.ttravel.contracts.supplier.response.ConfirmResponse;
 import ru.ttravel.contracts.supplier.response.ReserveResponse;
 import ru.ttravel.suppliers.models.BookingStatus;
 import ru.ttravel.suppliers.transfer.domain.Booking;
+import ru.ttravel.suppliers.transfer.domain.TransferAvailability;
+import ru.ttravel.suppliers.transfer.domain.TransferFare;
+import ru.ttravel.suppliers.transfer.domain.TransferRoute;
 import ru.ttravel.suppliers.transfer.repository.TransferAvailabilityRepository;
 import ru.ttravel.suppliers.transfer.repository.TransferBookingRepository;
+import ru.ttravel.suppliers.transfer.repository.TransferFareRepository;
+import ru.ttravel.suppliers.transfer.repository.TransferRouteRepository;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
 
 @Service
 public class TransferService {
 
     private final TransferBookingRepository bookings;
     private final TransferAvailabilityRepository availability;
+    private final TransferRouteRepository routes;
+    private final TransferFareRepository fares;
     private final TransferReserveTx reserveTx;
 
     public TransferService(TransferBookingRepository bookings,
                            TransferAvailabilityRepository availability,
+                           TransferRouteRepository routes,
+                           TransferFareRepository fares,
                            TransferReserveTx reserveTx) {
         this.bookings = bookings;
         this.availability = availability;
+        this.routes = routes;
+        this.fares = fares;
         this.reserveTx = reserveTx;
+    }
+
+    @Transactional(readOnly = true)
+    public OfferResponse offers(OffersRequest request) {
+        if (request.from() == null || request.to() == null
+                || request.dateFrom() == null || request.dateTo() == null
+                || request.dateFrom().isAfter(request.dateTo())) {
+            return new OfferResponse(List.of());
+        }
+
+        List<TransferRoute> matchingRoutes = routes
+                .findByFromPointIgnoreCaseAndToPointIgnoreCase(
+                        request.from(),
+                        request.to()
+                );
+
+        if (matchingRoutes.isEmpty()) {
+            return new OfferResponse(List.of());
+        }
+
+        List<TransferFare> matchingFares = fares.findByRouteIn(matchingRoutes);
+        List<OfferDto<?>> offers = new ArrayList<>();
+
+        for (TransferFare fare : matchingFares) {
+            if (request.passengers() != null && fare.getCapacity() < request.passengers()) {
+                continue;
+            }
+
+            List<TransferAvailability> available = availability.findAvailable(
+                    fare.getId(),
+                    request.dateFrom(),
+                    request.dateTo()
+            );
+
+            TransferRoute route = fare.getRoute();
+
+            for (TransferAvailability a : available) {
+                LocalDateTime pickupDateTime = LocalDateTime.of(
+                        a.getDate(),
+                        LocalTime.NOON
+                );
+
+                TransferOfferId offerId = new TransferOfferId(
+                        fare.getId(),
+                        pickupDateTime.atOffset(ZoneOffset.UTC)
+                );
+
+                TransferOffer details = new TransferOffer(
+                        fare.getVehicleClass(),
+                        route.getFromPoint(),
+                        route.getToPoint(),
+                        pickupDateTime,
+                        fare.getCapacity(),
+                        "До четырёх чемоданов"
+                );
+
+                offers.add(new OfferDto<>(
+                        OfferType.TRANSFER,
+                        offerId.format(),
+                        BigDecimal.valueOf(fare.getPrice()).movePointLeft(2),
+                        "RUB",
+                        details
+                ));
+            }
+        }
+
+        return new OfferResponse(offers);
     }
 
     // no transaction here on purpose: the unique request_id conflict surfaces after the commit

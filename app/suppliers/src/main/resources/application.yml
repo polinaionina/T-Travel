@@ -2,13 +2,13 @@ server:
   port: 8081
 
 reference:
-  url: http://localhost:8085
+  url: ${REFERENCE_URL:http://localhost:8085}
 
 spring:
   datasource:
-    url: jdbc:postgresql://localhost:5433/reference
-    username: postgres
-    password: ${DB_PASSWORD:postgres}
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5433/reference}
+    username: ${SPRING_DATASOURCE_USERNAME:postgres}
+    password: ${SPRING_DATASOURCE_PASSWORD:${DB_PASSWORD:postgres}}
     driver-class-name: org.postgresql.Driver
 
   jpa:
@@ -26,7 +26,6 @@ spring:
     schemas: suppliers
     default-schema: suppliers
     create-schemas: true
-
 
 simulator:
   airline:

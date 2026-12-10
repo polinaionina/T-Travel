@@ -48,4 +48,13 @@ public interface OrderComponentRepository extends JpaRepository<OrderComponent, 
      * @return подходящие компоненты
      */
     List<OrderComponent> findByTripOrderIdAndStatusIn(Long orderId, Collection<ComponentStatus> statuses);
+
+    /**
+     * Находит все компоненты в одном из указанных статусов.
+     * Используется worker'ом разрешения UNKNOWN.
+     *
+     * @param statuses набор статусов
+     * @return подходящие компоненты
+     */
+    List<OrderComponent> findByStatusIn(Collection<ComponentStatus> statuses);
 }

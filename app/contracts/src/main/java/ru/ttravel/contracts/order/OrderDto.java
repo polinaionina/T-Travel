@@ -10,6 +10,8 @@ public record OrderDto(
         Long totalPrice,
         String currency,
         String failureReason,
+        String actionRequiredFor,
+        OffsetDateTime holdUntil,
         OffsetDateTime createdAt,
         OffsetDateTime updatedAt,
         List<OrderComponentDto> components
