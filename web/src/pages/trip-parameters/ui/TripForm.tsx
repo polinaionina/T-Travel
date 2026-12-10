@@ -54,12 +54,7 @@ export function TripForm({ value, onChange, onSearch }: TripFormProps): ReactEle
 
     return (
         <form className={styles.form} onSubmit={submit}>
-            <div>
-                <h2 className={styles.formTitle}>Основные параметры</h2>
-                <p className={styles.note}>
-                    Укажите маршрут и даты — мы найдём подходящие варианты для вас
-                </p>
-            </div>
+            <h2 className={styles.formTitle}>Основные параметры</h2>
             <div className={styles.fields}>
                 <CityField
                     label="Откуда"
