@@ -162,39 +162,33 @@
 }
 .consent input,
 .noPatronymic input {
+    --toggle-width: 50px;
+    --toggle-height: 30px;
+    --toggle-inset: 2px;
+
     appearance: none;
     flex: 0 0 auto;
-    width: 50px;
-    height: 30px;
+    width: var(--toggle-width);
+    height: var(--toggle-height);
     margin: 0;
-    padding: 2px;
+    padding: var(--toggle-inset);
     border: 0;
     border-radius: 16px;
     background: #e5eaf0;
     cursor: pointer;
 }
 .noPatronymic input {
-    width: 36px;
-    height: 22px;
-}
-.noPatronymic input:not(:checked) {
-    background: url('../assets/patronymic-toggle.svg') no-repeat center;
-}
-.noPatronymic input:not(:checked)::before {
-    content: none;
+    --toggle-width: 36px;
+    --toggle-height: 22px;
 }
 .consent input::before,
 .noPatronymic input::before {
     content: '';
     display: block;
-    width: 26px;
-    height: 26px;
+    height: calc(var(--toggle-height) - 2 * var(--toggle-inset));
+    aspect-ratio: 1;
     border-radius: 50%;
     background: white;
-}
-.noPatronymic input::before {
-    width: 18px;
-    height: 18px;
 }
 .consent input:checked,
 .noPatronymic input:checked {
