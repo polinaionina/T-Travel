@@ -2,29 +2,13 @@ name: Unit Tests
 
 on:
   pull_request:
-    branches:
-      - main
-    paths:
-      - 'app/**/*.java'
-      - 'app/**/*.xml'
-      - 'app/**/*.yml'
-      - 'app/**/*.yaml'
-      - 'app/**/*.properties'
-      - '.github/workflows/**'
-
   push:
     branches:
       - main
-    paths:
-      - 'app/**/*.java'
-      - 'app/**/*.xml'
-      - 'app/**/*.yml'
-      - 'app/**/*.yaml'
-      - 'app/**/*.properties'
-      - '.github/workflows/**'
 
 permissions:
   contents: read
+  pull-requests: read
 
 jobs:
   test:
@@ -35,7 +19,25 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Detect relevant changes
+        id: changes
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            app:
+              - 'app/**/*.java'
+              - 'app/**/*.xml'
+              - 'app/**/*.yml'
+              - 'app/**/*.yaml'
+              - 'app/**/*.properties'
+              - '.github/workflows/**'
+
+      - name: No relevant changes, skipping tests
+        if: steps.changes.outputs.app != 'true'
+        run: echo "Изменений в коде нет, тесты пропущены"
+
       - name: Set up Java
+        if: steps.changes.outputs.app == 'true'
         uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -43,4 +45,5 @@ jobs:
           cache: maven
 
       - name: Run Maven tests
+        if: steps.changes.outputs.app == 'true'
         run: mvn -B -f app/pom.xml clean verify
