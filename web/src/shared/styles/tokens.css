@@ -1,0 +1,25 @@
+:root {
+    --color-background: #f4f6f9;
+    --color-surface: #fefefe;
+    --color-text: #1c2637;
+    --color-text-muted: #748297;
+    --color-primary: #ffdd2d;
+    --color-accent: #246bfd;
+    --color-on-accent: #fff;
+    --color-selected: #ebf2ff;
+    --color-disabled: #ebeef2;
+    --color-text-disabled: #687588;
+
+    --font-family: 'Inter Variable', system-ui, sans-serif;
+    --font-size-body: 14px;
+    --font-size-heading: 32px;
+    --font-size-button: 18px;
+    --font-size-button-compact: 16px;
+    --font-weight-semibold: 600;
+    --font-weight-bold: 700;
+
+    --space-10: 10px;
+    --space-20: 20px;
+    --radius-md: 10px;
+    --radius-lg: 12px;
+}

@@ -1,0 +1,265 @@
+.page {
+    display: grid;
+    gap: var(--space-20);
+}
+
+.page h1 {
+    line-height: normal;
+}
+
+.intro {
+    margin: var(--space-10) 0 0;
+    color: var(--color-text-muted);
+    line-height: normal;
+}
+
+.columns {
+    display: grid;
+    grid-template-columns: minmax(0, 668fr) minmax(0, 430fr);
+    align-items: start;
+    gap: var(--space-20);
+    max-inline-size: 1118px;
+}
+
+.form,
+.destination {
+    display: grid;
+    min-inline-size: 0;
+    border-radius: 16px;
+    background: #fff;
+}
+
+.form {
+    gap: 24px;
+    padding: 28px;
+    box-shadow: 0 4px 20px rgb(27 53 80 / 3%);
+}
+
+.formTitle,
+.destinationTitle {
+    margin: 0;
+    font-weight: 400;
+    line-height: normal;
+}
+
+.formTitle {
+    font-size: 22px;
+}
+
+.note {
+    margin: 8px 0 0;
+    color: var(--color-text-muted);
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 16px;
+}
+
+.field {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    min-inline-size: 0;
+    color: var(--color-text-muted);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: normal;
+}
+
+.fieldControl {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    inline-size: 100%;
+    min-inline-size: 0;
+    block-size: 58px;
+    padding: 0 16px;
+    overflow: hidden;
+    border: 1px solid var(--color-surface);
+    border-radius: var(--radius-lg);
+    background-color: #f7f9fc;
+    color: var(--color-text);
+    font: inherit;
+    font-size: 16px;
+    text-align: start;
+    cursor: pointer;
+}
+
+.fieldControl img {
+    flex: none;
+}
+
+.dateControl {
+    gap: 8px;
+    padding-inline: 12px;
+}
+
+.fieldControl:focus-visible,
+.cityControl:focus-within,
+.fieldControl[aria-expanded='true'] {
+    outline: 2px solid var(--color-accent);
+    outline-offset: -2px;
+}
+
+.fieldControl[aria-invalid='true'] {
+    border-color: #b42318;
+}
+
+.fieldValue {
+    flex: 1;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.fieldControl[aria-expanded='true'] .indicator {
+    rotate: 180deg;
+}
+
+.cityControl {
+    display: grid;
+    grid-template-columns: 20px minmax(0, 1fr) 32px;
+    cursor: text;
+}
+
+.cityInput {
+    inline-size: 100%;
+    min-inline-size: 0;
+    padding: 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+}
+
+.cityInput::placeholder {
+    color: var(--color-text-muted);
+    opacity: 1;
+}
+
+.cityControl .code {
+    justify-self: end;
+}
+
+.citySuggestions:global(.MuiAutocomplete-paper) {
+    border-radius: var(--radius-lg);
+    color: var(--color-text);
+    font: 400 14px / 1.5 var(--font-family);
+}
+
+.citySuggestions :global(.MuiAutocomplete-listbox) {
+    display: grid;
+    gap: 4px;
+    padding: 8px;
+}
+
+.citySuggestions :global(.MuiAutocomplete-option) {
+    gap: var(--space-10);
+    border-radius: 6px;
+}
+
+.code {
+    margin-inline-start: auto;
+    font-size: 12px;
+    font-weight: 400;
+}
+
+.code,
+.muted {
+    color: var(--color-text-muted);
+}
+
+.error {
+    margin: 0;
+    color: #b42318;
+}
+
+.form .searchButton {
+    inline-size: 100%;
+    font-size: 18px;
+}
+
+.destination {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    padding: 24px;
+}
+
+.photo {
+    position: relative;
+    inline-size: 100%;
+    aspect-ratio: 382 / 406;
+    overflow: hidden;
+    border-radius: var(--radius-md);
+}
+
+.photo > img {
+    position: absolute;
+    inset-block-start: -2.71%;
+    inset-inline-start: -21.77%;
+    inline-size: 145.58%;
+    block-size: 105.42%;
+}
+
+.country {
+    position: absolute;
+    inset-block-start: var(--space-20);
+    inset-inline-start: var(--space-20);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 16px 8px 12px;
+    border-radius: 100px;
+    background: #fff;
+    font-size: 14px;
+    font-weight: var(--font-weight-semibold);
+    line-height: normal;
+    white-space: nowrap;
+}
+
+.destinationTitle {
+    font-size: 26px;
+}
+
+.weather {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-10);
+    margin: 0;
+    font-size: 14px;
+    line-height: normal;
+}
+
+.weather span {
+    color: var(--color-text-muted);
+    font-size: 14px;
+}
+
+@media (max-width: 1000px) {
+    .columns {
+        grid-template-columns: minmax(0, 668px);
+    }
+
+    .destination {
+        max-inline-size: 430px;
+    }
+}
+
+@media (max-width: 520px) {
+    .form,
+    .destination {
+        padding: var(--space-20);
+    }
+
+    .fields {
+        grid-template-columns: 1fr;
+    }
+}

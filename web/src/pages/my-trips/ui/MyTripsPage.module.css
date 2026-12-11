@@ -1,0 +1,73 @@
+.page {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+}
+
+.pageHeader {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-10);
+    min-block-size: 48px;
+}
+
+.emptyState {
+    display: grid;
+    justify-items: center;
+    gap: 50px;
+    text-align: center;
+}
+
+.illustrationFrame {
+    position: relative;
+    inline-size: min(248px, 100%);
+    aspect-ratio: 248 / 200;
+    overflow: hidden;
+}
+
+.illustration {
+    position: absolute;
+    inset-inline-start: 0;
+    inset-block-end: 0;
+    inline-size: 100.56%;
+    block-size: auto;
+}
+
+.emptyContent {
+    display: grid;
+    justify-items: center;
+    gap: 30px;
+    inline-size: min(631px, 100%);
+}
+
+.emptyTitle {
+    margin: 0;
+    font-size: 22px;
+    font-weight: var(--font-weight-bold);
+    line-height: 1.4;
+}
+
+.description {
+    margin: var(--space-10) 0 0;
+    color: var(--color-text-muted);
+    font-size: 18px;
+    line-height: normal;
+}
+
+.page .createTripLink {
+    inline-size: 220px;
+    font-size: 18px;
+}
+
+.feedbackText {
+    margin: 0;
+    color: var(--color-text-muted);
+}
+
+.errorState {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-10);
+}

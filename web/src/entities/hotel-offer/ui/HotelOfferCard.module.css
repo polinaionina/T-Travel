@@ -1,0 +1,14 @@
+.stars {
+    padding: 2px 8px;
+    border-radius: 20px;
+    background: #e7e7e7;
+    white-space: nowrap;
+}
+
+.location {
+    color: var(--color-text-muted);
+}
+
+.cancellation {
+    font-weight: 500;
+}

@@ -1,0 +1,678 @@
+import { useState } from 'react';
+import type { ReactElement, ReactNode } from 'react';
+import { Link } from 'react-router';
+
+import { useHotelOffers } from '../../../entities/hotel-offer';
+import type { PassengerDraft } from '../../../entities/passenger';
+import { priceLabel } from '../../../shared/lib/price-label';
+import { Button } from '../../../shared/ui/button';
+import { EmptyOffers } from '../../../shared/ui/offer-card/EmptyOffers';
+import { HotelOffers } from '../../../widgets/hotel-offers';
+import { OrderReview, readRejectedOffers } from '../../../widgets/order-review';
+import calendarIcon from '../assets/calendar.svg?no-inline';
+import flight from '../assets/offers/flight.svg?no-inline';
+import flightActive from '../assets/offers/flight-active.svg?no-inline';
+import hotel from '../assets/offers/hotel.svg?no-inline';
+import hotelActive from '../assets/offers/hotel-active.svg?no-inline';
+import insurance from '../assets/offers/insurance.svg?no-inline';
+import insuranceActive from '../assets/offers/insurance-active.svg?no-inline';
+import noFlights from '../assets/offers/no-flights.svg?no-inline';
+import transfer from '../assets/offers/transfer.svg?no-inline';
+import transferActive from '../assets/offers/transfer-active.svg?no-inline';
+import {
+    flightOffers,
+    insuranceActivities,
+    insuranceAmounts,
+    insuranceOptions,
+    nightCount,
+    nightLabel,
+    passengerCount,
+    passengerLabel,
+    reviewTripLabel,
+    transferPrice,
+    transferSchedule,
+    transfers,
+    tripDateLabel,
+} from '../model/offer-options';
+import type { PlannedTrip } from '../model/offer-options';
+import {
+    readReviewDraft,
+    reviewDraftParam,
+    saveReviewDraft,
+} from '../model/passenger-review-draft';
+import {
+    cabins,
+    cities,
+    dateLabel,
+    isoDate,
+    readDate,
+    russianCities,
+    todayIso,
+    tripParametersQuery,
+} from '../model/trip-parameters';
+import type { TripDates } from '../model/trip-parameters';
+import { InsuranceOptions } from './InsuranceOptions';
+import { FlightCard, TransferCard } from './OfferCards';
+import { PassengerDetails } from './PassengerDetails';
+import { TripCalendar } from './TripCalendar';
+import styles from './TripOffers.module.css';
+import { TripPicker } from './TripPicker';
+
+export type TripStep = 'flight' | 'hotel' | 'transfer' | 'insurance' | 'passengers';
+
+const serviceEditParam = 'editService';
+const transferFlightParam = 'transferFlight';
+const hotelNightsParam = 'hotelNights';
+const hotelDateFromParam = 'hotelDateFrom';
+const hotelDateToParam = 'hotelDateTo';
+
+const steps = [
+    {
+        id: 'flight',
+        label: 'Перелёт',
+        editTitle: 'Выберите перелёт',
+        icon: flight,
+        active: flightActive,
+    },
+    { id: 'hotel', label: 'Отель', editTitle: 'Выберите отель', icon: hotel, active: hotelActive },
+    {
+        id: 'transfer',
+        label: 'Трансфер',
+        editTitle: 'Выберите трансфер',
+        icon: transfer,
+        active: transferActive,
+    },
+    {
+        id: 'insurance',
+        label: 'Страховка',
+        editTitle: 'Выберите страховку',
+        icon: insurance,
+        active: insuranceActive,
+    },
+] as const;
+
+const back: Record<TripStep, string> = {
+    flight: 'К параметрам поездки',
+    hotel: 'К выбору перелёта',
+    transfer: 'К выбору отеля',
+    insurance: 'К выбору трансфера',
+    passengers: 'Изменить состав поездки',
+};
+
+interface SelectedService {
+    price: number;
+    title: string;
+    details?: ReactNode;
+}
+
+interface TripOffersProps {
+    trip: PlannedTrip;
+    userId?: string;
+    query: URLSearchParams;
+    onChange: (query: URLSearchParams) => void;
+}
+
+function RouteDirection({
+    from,
+    to,
+    roundTrip,
+}: {
+    from: string;
+    to: string;
+    roundTrip: boolean;
+}): ReactElement {
+    return (
+        <>
+            {from}{' '}
+            <span
+                className={styles.arrow}
+                data-direction={roundTrip ? 'both' : 'right'}
+                role="img"
+                aria-label={roundTrip ? 'туда и обратно' : 'в одну сторону'}
+            />{' '}
+            {to}
+        </>
+    );
+}
+
+function readHotelStay(query: URLSearchParams, flightDate: string): TripDates {
+    const start = readDate(query.get(hotelDateFromParam));
+    const end = readDate(query.get(hotelDateToParam));
+    if (start && end > start) return { kind: 'round-trip', start, end };
+
+    // Older links stored the number of nights for an already selected hotel.
+    if (query.has('hotel') && !query.has(hotelDateFromParam) && !query.has(hotelDateToParam)) {
+        const nights = Number(query.get(hotelNightsParam));
+        const checkout = new Date(flightDate);
+        checkout.setUTCDate(
+            checkout.getUTCDate() + (Number.isSafeInteger(nights) && nights > 0 ? nights : 1),
+        );
+        if (checkout.getUTCFullYear() <= 9999)
+            return { kind: 'round-trip', start: flightDate, end: isoDate(checkout) };
+    }
+
+    return { kind: 'round-trip', start: '', end: '' };
+}
+
+export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): ReactElement {
+    const passengers = passengerCount(trip);
+    const tripKey = tripParametersQuery(trip).toString();
+    const draftId = query.get(reviewDraftParam);
+    const [savedDraft, setSavedDraft] = useState(() => ({
+        id: draftId,
+        draft: readReviewDraft(draftId, tripKey, userId, Math.min(passengers, 30)),
+    }));
+    const passengerDraft = savedDraft.id === draftId ? savedDraft.draft : undefined;
+    const roundTrip = trip.dates.kind === 'round-trip';
+    const allFlights = flightOffers(trip);
+    const rejected = readRejectedOffers(draftId);
+    const flights =
+        trip.dates.start < todayIso()
+            ? []
+            : allFlights.filter(({ id }) => !rejected.flight?.includes(id));
+    const chosenFlight = allFlights.find(({ id }) => id === query.get('flight'));
+    const transferFlight =
+        allFlights.find(({ id }) => id === query.get(transferFlightParam)) ?? chosenFlight;
+    const selectedFlight = flights.find(({ id }) => id === query.get('flight'));
+    const stay = roundTrip ? trip.dates : readHotelStay(query, trip.dates.start);
+    const { state: hotelOffers, retry: retryHotels } = useHotelOffers(
+        stay.end && (chosenFlight || query.has('hotel'))
+            ? { city: trip.to, dateFrom: stay.start, dateTo: stay.end }
+            : null,
+    );
+    const offeredHotels = hotelOffers.status === 'ready' ? hotelOffers.offers : [];
+    const hasNoHotels =
+        hotelOffers.status === 'ready' &&
+        offeredHotels.every(({ id }) => rejected.hotel?.includes(id));
+    const chosenHotel = offeredHotels.find(({ id }) => id === query.get('hotel'));
+    const selectedHotel =
+        chosenHotel && !rejected.hotel?.includes(chosenHotel.id) ? chosenHotel : undefined;
+    const chosenTransfer = transfers.find(
+        ({ id, seats, shuttle }) =>
+            id === query.get('transfer') && (shuttle || seats >= passengers),
+    );
+    const selectedTransfer =
+        chosenTransfer && !rejected.transfer?.includes(chosenTransfer.id)
+            ? chosenTransfer
+            : undefined;
+    const date = tripDateLabel(trip.dates);
+    const stayNights = nightCount(stay);
+    const nights = nightLabel(stayNights);
+    const hotelPriceMultiplier = roundTrip ? 1 : stayNights;
+    const hotelPrice = (chosenHotel?.price ?? 0) * hotelPriceMultiplier;
+    const stayDetails = stay.end ? `${tripDateLabel(stay)} · ${nights}` : nights;
+    const amount =
+        insuranceAmounts.find((value) => value === query.get('coverage')) ?? insuranceAmounts[0];
+    const activity =
+        insuranceActivities.find((value) => value === query.get('activity')) ??
+        insuranceActivities[0];
+    const extras = query.getAll('extra');
+    const insuranceAddOns = insuranceOptions.filter(({ id }) => extras.includes(id));
+    const insuranceBasePrice =
+        Math.round((661 * passengers) / 2) +
+        insuranceAmounts.indexOf(amount) * 220 +
+        insuranceActivities.indexOf(activity) * 180;
+    const insurancePrice =
+        insuranceBasePrice + insuranceAddOns.reduce((sum, option) => sum + option.price, 0);
+    const insuranceIncluded = query.get('insurance') === 'yes';
+    const insuranceOffer = [amount, activity, insuranceAddOns.map(({ id }) => id)];
+    const insuranceOfferId = JSON.stringify(insuranceOffer);
+
+    const canOpen: Record<TripStep, boolean> = {
+        flight: true,
+        hotel: Boolean(chosenFlight),
+        transfer: Boolean(chosenFlight && chosenHotel),
+        insurance: Boolean(chosenFlight && chosenHotel),
+        passengers: Boolean(chosenFlight && chosenHotel),
+    };
+    const requested = query.get('step');
+    const editedStep = passengerDraft
+        ? steps.find(({ id }) => id === requested && id === query.get(serviceEditParam))
+        : undefined;
+    const editingService = Boolean(editedStep);
+    const step: TripStep =
+        editedStep?.id ??
+        ((requested === 'passengers' || requested === 'review') && canOpen.passengers
+            ? 'passengers'
+            : (steps.find(({ id }) => id === requested && canOpen[id])?.id ??
+              (chosenFlight ? 'hotel' : 'flight')));
+    const position = steps.findIndex(({ id }) => id === step);
+
+    function stepQuery(destination?: TripStep | 'review'): URLSearchParams {
+        const next = new URLSearchParams(query);
+        next.delete(serviceEditParam);
+        if (destination) {
+            next.set('step', destination);
+        } else {
+            for (const key of [
+                'step',
+                'flight',
+                'hotel',
+                'transfer',
+                'coverage',
+                'activity',
+                'extra',
+                'insurance',
+                transferFlightParam,
+                hotelNightsParam,
+                hotelDateFromParam,
+                hotelDateToParam,
+                reviewDraftParam,
+            ]) {
+                next.delete(key);
+            }
+        }
+        return next;
+    }
+
+    function changeHotelStay({ start, end }: TripDates): void {
+        if (start === stay.start && end === stay.end) return;
+        const next = new URLSearchParams(query);
+        next.delete('hotel');
+        next.delete(hotelNightsParam);
+        next.set(hotelDateFromParam, start);
+        next.set(hotelDateToParam, end);
+        onChange(next);
+    }
+
+    function toggleOffer(field: 'flight' | 'hotel' | 'transfer', id: string): void {
+        const next = new URLSearchParams(query);
+        if (next.get(field) === id) {
+            if (editingService) return;
+            next.delete(field);
+        } else next.set(field, id);
+        if (field === 'transfer') next.delete(transferFlightParam);
+        onChange(next);
+    }
+
+    function changeInsuranceOption(field: 'coverage' | 'activity', value: string): void {
+        const next = new URLSearchParams(query);
+        next.set(field, value);
+        onChange(next);
+    }
+
+    function toggleExtra(id: string): void {
+        const next = new URLSearchParams(query);
+        if (extras.includes(id)) next.delete('extra', id);
+        else next.append('extra', id);
+        onChange(next);
+    }
+
+    function continueWithout(service: 'transfer' | 'insurance'): void {
+        const next = stepQuery(service === 'transfer' ? 'insurance' : 'passengers');
+        next.delete(service);
+        onChange(next);
+    }
+
+    const selected: Partial<Record<(typeof steps)[number]['id'], SelectedService>> = {
+        flight: selectedFlight && {
+            price: selectedFlight.price,
+            title: selectedFlight.carriers.map(({ name }) => name).join(' | '),
+            details: (
+                <RouteDirection
+                    from={cities[trip.from]}
+                    to={cities[trip.to]}
+                    roundTrip={roundTrip}
+                />
+            ),
+        },
+        hotel: selectedHotel && {
+            price: hotelPrice,
+            title: selectedHotel.title,
+            details: stayDetails,
+        },
+        transfer: selectedTransfer && {
+            price: transferPrice(selectedTransfer, passengers, roundTrip),
+            title: selectedTransfer.title,
+            details: <RouteDirection from="Аэропорт" to="Отель" roundTrip={roundTrip} />,
+        },
+        insurance:
+            (step === 'insurance' || insuranceIncluded) &&
+            !rejected.insurance?.includes(insuranceOfferId)
+                ? {
+                      price: insurancePrice,
+                      title: `${amount} · ${activity.toLowerCase()}`,
+                      details: passengerLabel(passengers),
+                  }
+                : undefined,
+    };
+    const total = Object.values(selected).reduce((sum, service) => sum + (service?.price ?? 0), 0);
+    const nextStep = steps[position + 1]?.id ?? 'passengers';
+    const previousStep = step === 'passengers' ? 'insurance' : steps[position - 1]?.id;
+    const backLink = `?${stepQuery(previousStep)}`;
+    const canContinue =
+        step === 'flight'
+            ? Boolean(selectedFlight)
+            : step === 'hotel'
+              ? Boolean(selectedHotel)
+              : step === 'transfer' && editingService
+                ? Boolean(selectedTransfer)
+                : step !== 'insurance' || !rejected.insurance?.includes(insuranceOfferId);
+
+    function continueTrip(): void {
+        const next = stepQuery(editingService ? 'review' : nextStep);
+        if (step === 'insurance') next.set('insurance', 'yes');
+        onChange(next);
+    }
+
+    function reviewTrip(draft: PassengerDraft): void {
+        const id =
+            draftId && JSON.stringify(passengerDraft) === JSON.stringify(draft)
+                ? draftId
+                : crypto.getRandomValues(new Uint32Array(4)).join('-');
+        saveReviewDraft(id, tripKey, userId, draft);
+        setSavedDraft({ id, draft });
+        const next = stepQuery('review');
+        next.set(reviewDraftParam, id);
+        onChange(next);
+    }
+
+    if (requested === 'review' && passengerDraft && chosenFlight && stay.end && !chosenHotel) {
+        return (
+            <section className={styles.page}>
+                <h1>Проверка заказа</h1>
+                {hotelOffers.status === 'loading' ? (
+                    <p role="status">Загружаем детали заказа…</p>
+                ) : hotelOffers.status === 'error' ? (
+                    <div className={styles.offerList}>
+                        <p role="alert">Не удалось загрузить данные отеля.</p>
+                        <Button onClick={retryHotels}>Повторить</Button>
+                    </div>
+                ) : (
+                    <div className={styles.offerList}>
+                        <p role="status">Выбранный отель больше недоступен.</p>
+                        <Link className={styles.back} to={`?${stepQuery('hotel')}`}>
+                            К выбору отеля
+                        </Link>
+                    </div>
+                )}
+            </section>
+        );
+    }
+
+    if (requested === 'review' && draftId && passengerDraft && chosenFlight && chosenHotel) {
+        const previousKey = JSON.stringify([
+            draftId,
+            chosenFlight.id,
+            chosenHotel.id,
+            chosenTransfer?.id,
+            insuranceIncluded ? insuranceOffer : null,
+        ]);
+        const bookedTransferFlight = transferFlight ?? chosenFlight;
+
+        function editServicePath(service: (typeof steps)[number]['id']): string {
+            const next = stepQuery(service);
+            next.set(serviceEditParam, service);
+            // Changing the flight should not change an existing transfer reservation's times.
+            if (service === 'flight' && chosenTransfer)
+                next.set(transferFlightParam, bookedTransferFlight.id);
+            return `?${next}`;
+        }
+
+        const offers = {
+            flight: chosenFlight.id,
+            hotel:
+                query.has(hotelDateFromParam) && !roundTrip
+                    ? JSON.stringify([chosenHotel.id, stay.start, stay.end])
+                    : !roundTrip && stayNights !== 1
+                      ? JSON.stringify([chosenHotel.id, stayNights])
+                      : chosenHotel.id,
+            ...(chosenTransfer && { transfer: chosenTransfer.id }),
+            ...(insuranceIncluded && { insurance: insuranceOfferId }),
+        };
+
+        return (
+            <OrderReview
+                key={JSON.stringify([draftId, offers])}
+                booking={{
+                    id: draftId,
+                    previousKey,
+                    offers,
+                    hotelOfferId: chosenHotel.id,
+                    editPaths: {
+                        flight: editServicePath('flight'),
+                        hotel: editServicePath('hotel'),
+                        transfer: editServicePath('transfer'),
+                        insurance: editServicePath('insurance'),
+                    },
+                }}
+                description={reviewTripLabel(trip)}
+                route={
+                    <RouteDirection
+                        from={cities[trip.from]}
+                        to={cities[trip.to]}
+                        roundTrip={roundTrip}
+                    />
+                }
+                services={{
+                    flight: { ...chosenFlight, cabin: cabins[trip.cabin], travelers: passengers },
+                    hotel: {
+                        ...chosenHotel,
+                        price: hotelPrice,
+                        nights: roundTrip ? nights : stayDetails,
+                    },
+                    transfer: chosenTransfer && {
+                        title: chosenTransfer.title,
+                        legs: transferSchedule(chosenTransfer, passengers, bookedTransferFlight),
+                        seats: chosenTransfer.shuttle ? passengers : chosenTransfer.seats,
+                        shuttle: chosenTransfer.shuttle,
+                    },
+                    insurance: insuranceIncluded
+                        ? {
+                              basePrice: insuranceBasePrice,
+                              price: insurancePrice,
+                              activity,
+                              coverage: amount,
+                              options: insuranceAddOns,
+                          }
+                        : undefined,
+                }}
+                passengers={passengerDraft.passengers}
+                passengersPath={`?${stepQuery('passengers')}`}
+                editOrderPath={`?${stepQuery('flight')}`}
+            />
+        );
+    }
+
+    return (
+        <section className={styles.page}>
+            <header>
+                <h1>
+                    {editedStep?.editTitle ??
+                        (step === 'passengers' ? 'Введите данные пассажиров' : 'Выбор предложений')}
+                </h1>
+                {step !== 'passengers' && (
+                    <p className={styles.intro}>
+                        {editingService
+                            ? 'Выберите другой вариант и вернитесь к проверке заказа'
+                            : 'Соберите перелёт, отель и всё необходимое в одном заказе'}
+                    </p>
+                )}
+            </header>
+            {step !== 'passengers' && !editingService && (
+                <nav aria-label="Услуги поездки" className={styles.tabs}>
+                    {steps.map(({ id, label, icon, active }, index) => {
+                        const isFuture = index > position;
+                        const isCurrent = index === position;
+
+                        return (
+                            <button
+                                key={id}
+                                type="button"
+                                disabled={isFuture}
+                                aria-current={isCurrent ? 'step' : undefined}
+                                onClick={() => {
+                                    if (index < position) onChange(stepQuery(id));
+                                }}
+                            >
+                                <img src={isFuture ? icon : active} width={17} height={17} alt="" />
+                                {label}
+                            </button>
+                        );
+                    })}
+                </nav>
+            )}
+            <div className={styles.columns}>
+                <div className={styles.offerList}>
+                    {!editingService &&
+                        !(step === 'hotel' && roundTrip && hasNoHotels) &&
+                        !(step === 'flight' && flights.length === 0) && (
+                            <Link className={styles.back} to={backLink}>
+                                <span
+                                    className={styles.arrow}
+                                    data-direction="left"
+                                    aria-hidden="true"
+                                />
+                                {back[step]}
+                            </Link>
+                        )}
+                    {step === 'flight' &&
+                        flights.map((offer) => (
+                            <FlightCard
+                                key={offer.id}
+                                offer={offer}
+                                selected={chosenFlight?.id === offer.id}
+                                onSelect={() => toggleOffer('flight', offer.id)}
+                            />
+                        ))}
+                    {step === 'flight' && flights.length === 0 && (
+                        <EmptyOffers
+                            image={noFlights}
+                            width={202}
+                            title="Кажется, в эти даты можно улететь только на Луну"
+                            description="На выбранные даты билетов не нашлось. Попробуйте изменить даты поездки."
+                            to={`?${stepQuery()}`}
+                        />
+                    )}
+                    {step === 'hotel' && !roundTrip && (
+                        <section className={styles.stayDates}>
+                            <h2>Даты проживания</h2>
+                            <div className={styles.stayPicker}>
+                                <TripPicker
+                                    label="Даты проживания"
+                                    hideLabel
+                                    icon={calendarIcon}
+                                    value={dateLabel(stay)}
+                                    calendar
+                                >
+                                    {(close) => (
+                                        <TripCalendar
+                                            dates={stay}
+                                            onChange={changeHotelStay}
+                                            onClose={close}
+                                            stay
+                                        />
+                                    )}
+                                </TripPicker>
+                            </div>
+                        </section>
+                    )}
+                    {step === 'hotel' && stay.end && (
+                        <HotelOffers
+                            state={hotelOffers}
+                            onRetry={retryHotels}
+                            nights={nights}
+                            priceMultiplier={hotelPriceMultiplier}
+                            rejectedIds={rejected.hotel}
+                            selectedId={selectedHotel?.id}
+                            onSelect={(id) => toggleOffer('hotel', id)}
+                            editTripPath={`?${stepQuery()}`}
+                        />
+                    )}
+                    {step === 'transfer' &&
+                        chosenFlight &&
+                        transfers
+                            .filter(({ id }) => !rejected.transfer?.includes(id))
+                            .map((offer) => (
+                                <TransferCard
+                                    key={offer.id}
+                                    offer={offer}
+                                    passengers={passengers}
+                                    flight={
+                                        offer.id === chosenTransfer?.id
+                                            ? (transferFlight ?? chosenFlight)
+                                            : chosenFlight
+                                    }
+                                    selected={chosenTransfer?.id === offer.id}
+                                    onSelect={() => toggleOffer('transfer', offer.id)}
+                                />
+                            ))}
+                    {step === 'insurance' && (
+                        <InsuranceOptions
+                            amount={amount}
+                            activity={activity}
+                            extras={extras}
+                            onChange={changeInsuranceOption}
+                            onToggle={toggleExtra}
+                        />
+                    )}
+                    {step === 'passengers' && (
+                        <PassengerDetails
+                            count={passengers}
+                            international={!russianCities.has(trip.to)}
+                            initial={passengerDraft}
+                            onComplete={reviewTrip}
+                        />
+                    )}
+                </div>
+                <aside className={styles.summary} aria-label="Ваша поездка">
+                    <div className={styles.summaryHeading}>
+                        <h2>Ваша поездка</h2>
+                        <p>
+                            {cities[trip.to]} · {date} · {passengerLabel(passengers)}
+                        </p>
+                    </div>
+                    <ul className={styles.services}>
+                        {steps.map(({ id, label, icon }) => {
+                            const service = selected[id];
+                            return (
+                                <li key={id}>
+                                    <div className={styles.serviceHeader}>
+                                        <span>
+                                            <img src={icon} width={17} height={17} alt="" />
+                                            {label}
+                                        </span>
+                                        <strong>{priceLabel(service?.price ?? 0)}</strong>
+                                    </div>
+                                    {service ? (
+                                        <p>{service.title}</p>
+                                    ) : (
+                                        <p className={styles.muted}>Не выбрано</p>
+                                    )}
+                                    {service?.details && (
+                                        <p className={styles.muted}>{service.details}</p>
+                                    )}
+                                </li>
+                            );
+                        })}
+                    </ul>
+                    <div className={styles.total}>
+                        <span>Итого</span>
+                        <strong>{priceLabel(total)}</strong>
+                    </div>
+                    <div className={styles.actions}>
+                        {step === 'passengers' ? (
+                            <Button type="submit" form="passenger-details">
+                                Продолжить
+                            </Button>
+                        ) : (
+                            <Button onClick={continueTrip} disabled={!canContinue}>
+                                {editingService ? 'К проверке заказа' : 'Продолжить'}
+                            </Button>
+                        )}
+                        {step === 'transfer' && !editingService && (
+                            <button type="button" onClick={() => continueWithout('transfer')}>
+                                Продолжить без трансфера
+                            </button>
+                        )}
+                        {step === 'insurance' && !editingService && (
+                            <button type="button" onClick={() => continueWithout('insurance')}>
+                                Продолжить без страховки
+                            </button>
+                        )}
+                    </div>
+                </aside>
+            </div>
+        </section>
+    );
+}

@@ -1,0 +1,94 @@
+.choices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.choices button,
+.circle {
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+.choices button {
+    padding: 8px 10px;
+    border: 1px solid #e7ecf2;
+    border-radius: 0;
+    font-size: 14px;
+}
+
+.choices button[aria-pressed='true'] {
+    border-color: var(--color-primary);
+    box-shadow: inset 0 0 0 1px var(--color-primary);
+}
+
+.circle:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+.choices button:focus-visible,
+.circle:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: -2px;
+}
+
+.passengerPicker {
+    display: grid;
+    gap: 14px;
+}
+
+.passengerRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 14px;
+}
+
+.passengerRow strong {
+    font-weight: var(--font-weight-semibold);
+}
+
+.passengerRow small {
+    display: block;
+    color: var(--color-text-muted);
+    font-size: 12px;
+}
+
+.counter {
+    display: grid;
+    flex: none;
+    grid-template-columns: 30px minmax(0, 1fr) 30px;
+    align-items: center;
+    inline-size: 104px;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+}
+
+.circle {
+    display: grid;
+    place-items: center;
+    inline-size: 30px;
+    block-size: 30px;
+    padding: 0;
+    border-radius: 50%;
+    background: var(--color-selected);
+    color: var(--color-accent);
+}
+
+.circle::before,
+.increase::after {
+    grid-area: 1 / 1;
+    inline-size: 12px;
+    block-size: 1.5px;
+    background: currentColor;
+    content: '';
+}
+
+.increase::after {
+    rotate: 90deg;
+}

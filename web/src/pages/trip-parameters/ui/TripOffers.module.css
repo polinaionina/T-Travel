@@ -1,0 +1,507 @@
+.page {
+    display: grid;
+    gap: 20px;
+    line-height: 1.45;
+}
+
+.page :is(p, h2, h3) {
+    margin: 0;
+}
+.page .intro {
+    margin-block-start: 10px;
+}
+.intro,
+.muted,
+.details {
+    color: var(--color-text-muted);
+}
+
+.tabs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding: 6px;
+    border-radius: var(--radius-lg);
+    background: white;
+}
+
+.tabs button,
+.actions button:not(:first-child) {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--color-accent);
+    font: inherit;
+    cursor: pointer;
+}
+
+.tabs button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 40px;
+    border-radius: 10px;
+}
+
+.tabs button[aria-current] {
+    background: #f5f7f9;
+    font-weight: var(--font-weight-semibold);
+}
+
+.tabs button:disabled {
+    color: var(--color-text-muted);
+    cursor: default;
+}
+
+.columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(260px, 356px);
+    align-items: start;
+    gap: 20px;
+}
+
+.offerList,
+.leg {
+    display: grid;
+    min-width: 0;
+    gap: 16px;
+}
+
+.stayDates {
+    display: grid;
+    gap: 8px;
+    padding: 16px 20px;
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+}
+
+.stayDates h2 {
+    font-size: 20px;
+    font-weight: var(--font-weight-semibold);
+}
+
+.stayPicker {
+    inline-size: min(100%, 300px);
+}
+
+.back,
+.actions a {
+    text-decoration: none;
+}
+.back {
+    justify-self: start;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.arrow {
+    display: inline-block;
+    flex: none;
+    inline-size: 1em;
+    block-size: 1em;
+    background-color: currentColor;
+    mask: var(--arrow-icon) center / contain no-repeat;
+    vertical-align: -0.15em;
+}
+
+.arrow[data-direction='left'] {
+    --arrow-icon: url('../../../shared/assets/arrow-left.svg');
+}
+
+.arrow[data-direction='right'] {
+    --arrow-icon: url('../assets/offers/arrow-right.svg');
+}
+
+.arrow[data-direction='both'] {
+    --arrow-icon: url('../assets/offers/arrow-right-left.svg');
+}
+.back:hover,
+.actions :is(a, button:not(:first-child)):hover {
+    text-decoration: underline;
+}
+
+.itineraryCard,
+.insuranceCard,
+.summary {
+    border: 1px solid transparent;
+    border-radius: 16px;
+    background: white;
+}
+
+.itineraryCard {
+    display: grid;
+    gap: 12px;
+    padding: 20px;
+}
+
+.itineraryCard[data-selected='true'] {
+    outline: 2px solid var(--color-accent);
+    outline-offset: -2px;
+}
+
+.row,
+.legTimes,
+.cardBottom,
+.serviceHeader,
+.total {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.carriers,
+.features,
+.features span,
+.serviceHeader span {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.carriers {
+    gap: 6px;
+}
+.carriers img {
+    border-radius: 50%;
+    object-fit: cover;
+}
+.carriers img + img {
+    border: 1px solid #00529c;
+}
+
+.price {
+    font-size: 26px;
+    white-space: nowrap;
+    line-height: 1.2;
+}
+
+.leg {
+    gap: 10px;
+    color: #000;
+}
+
+.leg + .leg {
+    margin-block-start: 8px;
+    padding-block-start: 20px;
+    border-top: 1px solid #e7ecf2;
+}
+
+.legTimes {
+    padding-inline-end: 28px;
+    font-weight: 500;
+}
+.legTimes > p {
+    font-size: 22px;
+}
+.legTimes > div {
+    text-align: end;
+}
+.details {
+    display: grid;
+    gap: 4px;
+}
+.leg .cardBottom {
+    margin-block-start: 10px;
+    align-items: end;
+    color: var(--color-text);
+}
+
+.transferCard {
+    gap: 17px;
+    font-size: 14px;
+    line-height: normal;
+}
+
+.transferFooter {
+    flex-wrap: wrap;
+}
+
+.transferHeader {
+    align-items: flex-start;
+}
+
+.transferHeading {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+}
+
+.transferTitle {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 16px;
+}
+
+.transferHeading h2 {
+    font-size: 20px;
+    font-weight: var(--font-weight-semibold);
+}
+
+.transferCost {
+    display: grid;
+    flex: none;
+    gap: 4px;
+    text-align: end;
+}
+
+.transferCost .price {
+    font-size: 28px;
+}
+
+.transferDetail,
+.transferLegDetails {
+    color: #637289;
+}
+
+.transferLeg {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 12px;
+}
+
+.transferLeg + .transferLeg {
+    padding-block-start: 17px;
+    border-block-start: 1px solid #e5eaf0;
+}
+
+.transferLegInfo,
+.transferLegDetails,
+.transferLegCost {
+    display: grid;
+}
+
+.transferLegInfo {
+    gap: 10px;
+}
+
+.transferLegDetails {
+    gap: 5px;
+}
+
+.transferTime {
+    font-size: 22px;
+    font-weight: var(--font-weight-semibold);
+    white-space: nowrap;
+}
+
+.transferLegCost {
+    gap: 4px;
+    text-align: end;
+}
+
+.transferLegCost > :first-child {
+    font-size: 18px;
+    font-weight: var(--font-weight-semibold);
+    white-space: nowrap;
+}
+
+.transferCard .transferFooter > button[data-size='compact'] {
+    inline-size: 144px;
+    min-block-size: 40px;
+    margin-inline-start: auto;
+    font-weight: var(--font-weight-bold);
+}
+
+.features > p {
+    flex-basis: 100%;
+}
+
+.insuranceCard h2 {
+    font-size: 22px;
+    font-weight: 500;
+    line-height: 1.25;
+}
+
+.features {
+    flex-wrap: wrap;
+    gap: 8px 10px;
+}
+
+.summary {
+    position: sticky;
+    top: 20px;
+    display: grid;
+    gap: 18px;
+    padding: 24px 24px 18px;
+    border-color: #e8ecf1;
+    box-shadow: 0 4px 20px rgb(32 44 69 / 6%);
+    font-weight: 400;
+}
+
+.summary h2 {
+    font-size: 22px;
+    font-weight: 400;
+}
+.summaryHeading p {
+    margin-block-start: 6px;
+    color: var(--color-text-muted);
+    font-size: 16px;
+}
+.services {
+    display: grid;
+    gap: 20px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.services li {
+    display: grid;
+    gap: 6px;
+    font-size: 14px;
+}
+.serviceHeader {
+    font-size: 16px;
+    font-weight: 500;
+}
+.serviceHeader strong {
+    font-size: 16px;
+    font-weight: 500;
+    white-space: nowrap;
+}
+.total {
+    padding-block-start: 16px;
+    border-top: 1px solid #e8ecf1;
+    font-size: 16px;
+    font-weight: 500;
+}
+.total strong {
+    font-size: 26px;
+    font-weight: var(--font-weight-bold);
+}
+.actions {
+    display: grid;
+    gap: 10px;
+    text-align: center;
+}
+.actions > :first-child {
+    width: 100%;
+}
+
+.insuranceCard {
+    display: grid;
+    gap: 16px;
+    padding: 24px;
+}
+.insuranceCard h3 {
+    margin-block-end: 8px;
+    font-size: 16px;
+}
+.insuranceDescription {
+    color: #5d6b7f;
+}
+.insuranceSelects {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+.extras {
+    display: grid;
+    gap: 12px;
+}
+.extra {
+    position: relative;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: start;
+    gap: 12px;
+    padding: 14px;
+    border: 1px solid #e7ecf2;
+    border-radius: 12px;
+    cursor: pointer;
+}
+.extra:has(input:checked) {
+    border-color: var(--color-primary);
+}
+.extra input {
+    position: absolute;
+    width: 22px;
+    height: 22px;
+    margin: 0;
+    opacity: 0;
+}
+.extra input:focus-visible + span {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+}
+.checkbox {
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border: 1px solid #e7ecf2;
+    border-radius: 6px;
+    background: #f0f2f5;
+}
+.checkbox img {
+    visibility: hidden;
+}
+.extra input:checked + .checkbox {
+    border-color: var(--color-primary);
+    background: var(--color-primary);
+}
+.extra input:checked + .checkbox img {
+    visibility: visible;
+}
+.extra strong {
+    display: block;
+    font-size: 16px;
+    font-weight: 500;
+}
+.extra .muted {
+    display: block;
+    margin-block-start: 4px;
+}
+.extraPrice {
+    padding: 2px 10px;
+    border-radius: 8px;
+    background: #f0f2f5;
+    white-space: nowrap;
+}
+
+@media (max-width: 1050px) {
+    .columns {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .summary {
+        position: static;
+    }
+}
+
+@media (max-width: 520px) {
+    .tabs button {
+        flex-direction: column;
+        gap: 4px;
+        font-size: 12px;
+    }
+    .legTimes {
+        padding-inline-end: 0;
+    }
+    .legTimes > p,
+    .price,
+    .transferTime {
+        font-size: 18px;
+    }
+    .transferCost .price {
+        font-size: 22px;
+    }
+    .transferHeader {
+        flex-wrap: wrap;
+    }
+    .transferHeading {
+        flex: 1 1 170px;
+    }
+    .transferCost {
+        margin-inline-start: auto;
+    }
+    .insuranceSelects {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .extra {
+        gap: 8px;
+        padding: 10px;
+    }
+}
