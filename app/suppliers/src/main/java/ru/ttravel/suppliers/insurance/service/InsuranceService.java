@@ -23,71 +23,84 @@ import ru.ttravel.suppliers.insurance.domain.InsuranceProgram;
 import ru.ttravel.suppliers.insurance.domain.Policy;
 import ru.ttravel.suppliers.insurance.repository.InsuranceProgramRepository;
 import ru.ttravel.suppliers.insurance.repository.PolicyRepository;
+import ru.ttravel.suppliers.insurance.repository.InsuranceCoverageLevelRepository;
+import ru.ttravel.suppliers.insurance.repository.InsuranceActivityTypeRepository;
+import ru.ttravel.suppliers.insurance.domain.InsuranceActivityType;
+import ru.ttravel.suppliers.insurance.domain.InsuranceCoverageLevel;
+import ru.ttravel.suppliers.models.BookingStatus;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.time.ZoneOffset;
 
 @Service
 public class InsuranceService {
 
-    private static final String CURRENCY = "RUB";
+    private static final String BASE_RISK = "Неотложная медицинская помощь";
+    private static final String DEFAULT_ACTIVITY = "CALM";
 
     private final InsuranceProgramRepository programs;
+    private final InsuranceCoverageLevelRepository levels;
+    private final InsuranceActivityTypeRepository activities;
     private final PolicyRepository policies;
     private final InsuranceReserveTx reserveTx;
 
     public InsuranceService(InsuranceProgramRepository programs,
+                            InsuranceCoverageLevelRepository levels,
+                            InsuranceActivityTypeRepository activities,
                             PolicyRepository policies,
                             InsuranceReserveTx reserveTx) {
         this.programs = programs;
+        this.levels = levels;
+        this.activities = activities;
         this.policies = policies;
         this.reserveTx = reserveTx;
     }
 
     @Transactional(readOnly = true)
     public OfferResponse offers(OffersRequest request) {
-        LocalDate startDate = request.dateFrom();
-        LocalDate endDate = request.dateTo();
-        if (startDate == null || endDate == null || !startDate.isBefore(endDate)) {
+        LocalDate start = request.dateFrom();
+        LocalDate end = request.dateTo();
+        if (start == null || end == null || end.isBefore(start)
+                || start.isBefore(LocalDate.now(ZoneOffset.UTC))) {
             return new OfferResponse(List.of());
         }
-        if (startDate.isBefore(LocalDate.now())) {
+        long days = ChronoUnit.DAYS.between(start, end) + 1;
+
+        InsuranceActivityType activity = activities.findByCode(DEFAULT_ACTIVITY)
+                .filter(a -> Boolean.TRUE.equals(a.getActive()))
+                .orElse(null);
+        if (activity == null) {
             return new OfferResponse(List.of());
         }
-
-        int passengers = request.passengers() != null ? request.passengers() : 1;
-        long days = ChronoUnit.DAYS.between(startDate, endDate);
-
-        List<InsuranceProgram> activePrograms = programs.findAll().stream()
-                .filter(p -> Boolean.TRUE.equals(p.getActive()))
-                .toList();
 
         List<OfferDto<?>> offers = new ArrayList<>();
-        for (InsuranceProgram program : activePrograms) {
-            long totalPrice = program.getDailyRate() * days * passengers;
+        for (InsuranceProgram program : programs.findByActiveTrue()) {
+            for (InsuranceCoverageLevel level : levels.findByProgramIdOrderByAmount(program.getId())) {
+                long price = InsurancePricing.price(program.getDailyRate(), days,
+                        level.getPriceFactor(), activity.getPriceFactor(), 0);
 
-            InsuranceOffer details = new InsuranceOffer(
-                    program.getName(),
-                    BigDecimal.valueOf(program.getCoverageAmount()).movePointLeft(2),
-                    program.getCurrency(),
-                    coveredRisks(program),
-                    startDate,
-                    endDate,
-                    "Действует в пределах поездки"
-            );
+                InsuranceOffer details = new InsuranceOffer(
+                        program.getName(),
+                        BigDecimal.valueOf(level.getAmount()),
+                        level.getCurrency(),
+                        List.of(BASE_RISK),
+                        start,
+                        end,
+                        "Действует в пределах поездки");
 
-            offers.add(new OfferDto<>(
-                    OfferType.INSURANCE,
-                    new InsuranceOfferId(program.getId(), startDate, endDate, passengers).format(),
-                    BigDecimal.valueOf(totalPrice).movePointLeft(2),
-                    CURRENCY,
-                    details
-            ));
+                offers.add(new OfferDto<>(
+                        OfferType.INSURANCE,
+                        new InsuranceOfferId(program.getId(), level.getAmount(),
+                                activity.getCode(), start, end, List.of()).format(),
+                        BigDecimal.valueOf(price).movePointLeft(2),
+                        program.getCurrency(),
+                        details));
+            }
         }
-
         return new OfferResponse(offers);
     }
 
@@ -104,14 +117,14 @@ public class InsuranceService {
         Policy policy = find(request.externalBookingId());
         if (policy == null) {
             return confirmFailed(request.externalBookingId(),
-                    "BOOKING_NOT_FOUND",
-                    "Policy not found: " + request.externalBookingId());
+                    "BOOKING_NOT_FOUND", "Policy not found: " + request.externalBookingId());
         }
-        if ("CANCELLED".equals(policy.getStatus())) {
+        if (policy.getStatus() == BookingStatus.CANCELLED) {
             return confirmFailed(request.externalBookingId(),
-                    "INVALID_STATE",
-                    "Policy is cancelled and cannot be confirmed");
+                    "INVALID_STATE", "Policy is cancelled and cannot be confirmed");
         }
+        policy.confirm();
+        policies.saveAndFlush(policy);
         return new ConfirmResponse(SupplierOperationStatus.SUCCESS,
                 String.valueOf(policy.getId()), null);
     }
@@ -120,22 +133,21 @@ public class InsuranceService {
     public CancelResponse cancel(CancelRequest request) {
         Policy policy = find(request.externalBookingId());
         if (policy == null) {
-            return new CancelResponse(
-                    SupplierOperationStatus.FAILED,
-                    SupplierBookingStatus.NOT_FOUND,
+            return new CancelResponse(SupplierOperationStatus.FAILED, SupplierBookingStatus.NOT_FOUND,
                     new SupplierError("BOOKING_NOT_FOUND",
                             "Policy not found: " + request.externalBookingId()));
         }
-        if ("CANCELLED".equals(policy.getStatus())) {
-            return new CancelResponse(SupplierOperationStatus.SUCCESS,
-                    SupplierBookingStatus.CANCELLED, null);
+        if (policy.getStatus() == BookingStatus.CANCELLED) {
+            return new CancelResponse(SupplierOperationStatus.SUCCESS, SupplierBookingStatus.CANCELLED, null);
         }
-
+        boolean started = !LocalDate.now(ZoneOffset.UTC).isBefore(policy.getStartDate());
+        if (policy.getStatus() == BookingStatus.CONFIRMED && started) {
+            return new CancelResponse(SupplierOperationStatus.FAILED, SupplierBookingStatus.CONFIRMED,
+                    new SupplierError("INVALID_STATE", "Policy has already started and cannot be cancelled"));
+        }
         policy.cancel(policy.getTotalPrice());
         policies.saveAndFlush(policy);
-
-        return new CancelResponse(SupplierOperationStatus.SUCCESS,
-                SupplierBookingStatus.CANCELLED, null);
+        return new CancelResponse(SupplierOperationStatus.SUCCESS, SupplierBookingStatus.CANCELLED, null);
     }
 
     @Transactional(readOnly = true)
@@ -145,10 +157,8 @@ public class InsuranceService {
             return new BookingStatusResponse(SupplierBookingStatus.NOT_FOUND,
                     request.externalBookingId(), null);
         }
-        SupplierBookingStatus status = "CANCELLED".equals(policy.getStatus())
-                ? SupplierBookingStatus.CANCELLED
-                : SupplierBookingStatus.RESERVED;
-        return new BookingStatusResponse(status, String.valueOf(policy.getId()), null);
+        return new BookingStatusResponse(SupplierBookingStatus.valueOf(policy.getStatus().name()),
+                String.valueOf(policy.getId()), null);
     }
 
     private Policy find(String externalBookingId) {
@@ -165,20 +175,5 @@ public class InsuranceService {
     private ConfirmResponse confirmFailed(String externalBookingId, String code, String message) {
         return new ConfirmResponse(SupplierOperationStatus.FAILED, externalBookingId,
                 new SupplierError(code, message));
-    }
-
-    private List<String> coveredRisks(InsuranceProgram program) {
-        List<String> risks = new ArrayList<>();
-        risks.add("Неотложная медицинская помощь");
-        if (program.getOptions() != null && program.getOptions().contains("baggage")) {
-            risks.add("Потеря багажа");
-        }
-        if (program.getOptions() != null && program.getOptions().contains("tripCancellation")) {
-            risks.add("Отмена поездки");
-        }
-        if (program.getOptions() != null && program.getOptions().contains("sports")) {
-            risks.add("Спортивные мероприятия");
-        }
-        return risks;
     }
 }

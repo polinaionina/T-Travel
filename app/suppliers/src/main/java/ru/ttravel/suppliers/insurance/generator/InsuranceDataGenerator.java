@@ -8,10 +8,14 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import ru.ttravel.suppliers.insurance.domain.AgeBand;
 import ru.ttravel.suppliers.insurance.domain.InsuranceProgram;
-import ru.ttravel.suppliers.insurance.repository.AgeBandRepository;
 import ru.ttravel.suppliers.insurance.repository.InsuranceProgramRepository;
+import ru.ttravel.suppliers.insurance.domain.InsuranceCoverageLevel;
+import ru.ttravel.suppliers.insurance.repository.InsuranceCoverageLevelRepository;
+import ru.ttravel.suppliers.insurance.domain.InsuranceActivityType;
+import ru.ttravel.suppliers.insurance.repository.InsuranceActivityTypeRepository;
+import ru.ttravel.suppliers.insurance.domain.InsuranceOption;
+import ru.ttravel.suppliers.insurance.repository.InsuranceOptionRepository;
 
 /**
  * Fills the insurance simulator with test data on startup.
@@ -24,78 +28,60 @@ import ru.ttravel.suppliers.insurance.repository.InsuranceProgramRepository;
 @Component
 public class InsuranceDataGenerator implements ApplicationRunner {
 
-    private static final String CURRENCY = "RUB";
-    private static final long KOPECKS_PER_RUBLE = 100;
-
     private final InsuranceProgramRepository programs;
-    private final AgeBandRepository ageBands;
+    private final InsuranceCoverageLevelRepository levels;
+    private final InsuranceActivityTypeRepository activities;
+    private final InsuranceOptionRepository options;
 
-    public InsuranceDataGenerator(InsuranceProgramRepository programs, AgeBandRepository ageBands) {
+    public InsuranceDataGenerator(InsuranceProgramRepository programs,
+                                  InsuranceCoverageLevelRepository levels,
+                                  InsuranceActivityTypeRepository activities,
+                                  InsuranceOptionRepository options) {
         this.programs = programs;
-        this.ageBands = ageBands;
+        this.levels = levels;
+        this.activities = activities;
+        this.options = options;
     }
 
     @Override
     @Transactional
     public void run(ApplicationArguments args) {
         if (programs.count() > 0) {
-            return; // already generated
+            return;
         }
-        generateAgeBands();
-        generatePrograms();
-        generateDemoPrograms();
-    }
 
-    /** Bands must not overlap and must cover every age allowed by any program (0..99). */
-    private void generateAgeBands() {
-        ageBands.saveAll(List.of(
-                new AgeBand(0, 17, new BigDecimal("0.80")),
-                new AgeBand(18, 39, new BigDecimal("1.00")),
-                new AgeBand(40, 59, new BigDecimal("1.30")),
-                new AgeBand(60, 75, new BigDecimal("1.80")),
-                new AgeBand(76, 99, new BigDecimal("2.50"))));
-    }
+        InsuranceProgram med = programs.save(
+                new InsuranceProgram("MED", "Медицинские расходы", "WORLD", 15_000L, "RUB", true));
+        programs.save(
+                new InsuranceProgram("DEMO_INACTIVE", "Demo: снята с продажи", "WORLD", 15_000L, "RUB", false));
 
-    private void generatePrograms() {
-        programs.saveAll(List.of(
-                program("RU_BASIC", "Russia basic", "RU",
-                        1_000_000, 40_000, 0, 75,
-                        "{\"baggage\":false,\"tripCancellation\":false,\"sports\":false}"),
-                program("MED30", "Medical 30 000 EUR", "EUROPE",
-                        3_000_000, 70_000, 0, 75,
-                        "{\"baggage\":false,\"tripCancellation\":false,\"sports\":false}"),
-                program("MED50", "Medical 50 000 EUR", "WORLD",
-                        5_000_000, 90_000, 0, 75,
-                        "{\"baggage\":true,\"tripCancellation\":false,\"sports\":false}"),
-                program("PREMIUM", "Premium all-inclusive", "WORLD",
-                        10_000_000, 160_000, 0, 85,
-                        "{\"baggage\":true,\"tripCancellation\":true,\"sports\":true}")));
-    }
+        levels.saveAll(List.of(
+                new InsuranceCoverageLevel(med, 35_000L, "EUR", new BigDecimal("1.00")),
+                new InsuranceCoverageLevel(med, 50_000L, "EUR", new BigDecimal("1.20")),
+                new InsuranceCoverageLevel(med, 100_000L, "EUR", new BigDecimal("1.80"))));
 
-    /**
-     * Programs with predictable rejections for demos:
-     * <ul>
-     *   <li>{@code DEMO_INACTIVE}: not on sale, booking is rejected as unavailable;</li>
-     *   <li>{@code DEMO_YOUNG}: only ages 18-30, so an older insured person is rejected.</li>
-     * </ul>
-     */
-    private void generateDemoPrograms() {
-        InsuranceProgram inactive = program("DEMO_INACTIVE", "Demo: discontinued program", "WORLD",
-                5_000_000, 90_000, 0, 75, null);
-        inactive.setActive(false);
+        activities.saveAll(List.of(
+                new InsuranceActivityType("CALM", "Спокойный отдых",
+                        "Фитнес, бег, плавание", new BigDecimal("1.00"), true),
+                new InsuranceActivityType("ACTIVE", "Активный отдых",
+                        "Мопед, серфинг, горные лыжи", new BigDecimal("1.30"), true),
+                new InsuranceActivityType("DANGEROUS", "Опасные виды спорта",
+                        "Вейкборд, фрирайд, борьба", new BigDecimal("1.80"), true),
+                new InsuranceActivityType("PROFESSIONAL", "Профессиональный спорт",
+                        "Соревнования, тренировки и сборы", new BigDecimal("2.50"), true)));
 
-        InsuranceProgram young = program("DEMO_YOUNG", "Demo: ages 18-30 only", "WORLD",
-                5_000_000, 90_000, 18, 30, null);
-
-        programs.saveAll(List.of(inactive, young));
-    }
-
-    private InsuranceProgram program(String code, String name, String area,
-                                 long coverageRubles, long dailyRateKopecks,
-                                 int minAge, int maxAge, String options) {
-        return new InsuranceProgram(code, name, area,
-                coverageRubles * KOPECKS_PER_RUBLE,
-                dailyRateKopecks,
-                CURRENCY, minAge, maxAge, options, true);
+        options.saveAll(List.of(
+                new InsuranceOption("ACCIDENT", "Несчастный случай",
+                        "Компенсация при тяжком вреде здоровью или жизни в результате несчастного случая во время поездки",
+                        12_200L, true),
+                new InsuranceOption("ALCOHOL", "Алкогольное опьянение",
+                        "Медицинские расходы, если травма получена в состоянии алкогольного опьянения",
+                        16_500L, true),
+                new InsuranceOption("DOCUMENTS", "Утеря документов",
+                        "Расходы на восстановление документов, потерянных в поездке",
+                        34_100L, true),
+                new InsuranceOption("LEGAL", "Юридическая помощь",
+                        "Расходы на консультацию юриста во время поездки",
+                        34_100L, true)));
     }
 }
