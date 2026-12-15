@@ -80,16 +80,17 @@ export async function login(credentials: Credentials): Promise<void> {
     useAuthStore.getState().setSession({ account: { userId, email: credentials.email }, tokens });
 }
 
-export async function register(credentials: Credentials & { name: string }): Promise<void> {
+export async function register(
+    credentials: Credentials & { name: string },
+): Promise<Account & { fullName: string }> {
     const response = await postAuth('register', credentials);
     const { user, tokens: data } = registrationSchema.parse(await response.json());
     const { userId, tokens } = readTokens(data);
     if (String(user.id) !== userId) throw new Error('Registration returned a different account');
 
-    useAuthStore.getState().setSession({
-        account: { userId, email: user.email, fullName: user.name },
-        tokens,
-    });
+    const account = { userId, email: user.email, fullName: user.name };
+    useAuthStore.getState().setSession({ account, tokens });
+    return account;
 }
 
 const pendingRefresh = new Map<Account, Promise<SessionTokens>>();

@@ -7,6 +7,7 @@ import { AuthError, register } from '../../../shared/auth/auth-api';
 import { mockAuthEnabled } from '../../../shared/auth/auth-store';
 import { homePath, loginPath } from '../../../shared/routes';
 import { TextField } from '../../../shared/ui/text-field';
+import { initializeProfileName } from '../../profile';
 import { registerSchema } from '../model/auth-schemas';
 import { AuthForm } from './AuthForm';
 import styles from './AuthForm.module.css';
@@ -48,7 +49,8 @@ export function RegisterPage(): ReactElement {
         const { fullName, email, password } = result.data;
         setIsSubmitting(true);
         try {
-            await register({ name: fullName, email, password });
+            const account = await register({ name: fullName, email, password });
+            initializeProfileName(account.userId, account.fullName);
             void navigate(homePath, { replace: true });
         } catch (error) {
             if (error instanceof AuthError && error.status === 409) {

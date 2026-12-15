@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
+import { mockAuthEnabled } from '../../../shared/auth/auth-store';
+
 const defaultName = 'Анна К.';
 
 interface ProfileState {
@@ -15,7 +17,7 @@ interface PersonalDetails {
     givenName: string;
     surname: string;
     birthDate: string;
-    gender: 'female' | 'male';
+    gender?: 'female' | 'male';
 }
 
 interface ProfileContacts {
@@ -44,17 +46,37 @@ const useProfileStore = create<ProfileState>()(
     ),
 );
 
+function registrationName(fullName: string): Pick<PersonalDetails, 'givenName' | 'surname'> {
+    const [first = '', ...rest] = fullName.trim().split(/\s+/);
+    return rest.length
+        ? { givenName: rest.join(' '), surname: first }
+        : { givenName: first, surname: '' };
+}
+
+export function initializeProfileName(userId: string, fullName: string): void {
+    const key = `user:${userId}`;
+    const state = useProfileStore.getState();
+    if (state.personal[key]) return;
+
+    state.setPersonal(key, { ...registrationName(fullName), birthDate: '' });
+}
+
 export function useProfile(userId?: string, accountEmail?: string, fullName?: string) {
     const key = userId ? `user:${userId}` : 'guest';
-    const legacyName = useProfileStore((state) => state.names[key] ?? fullName);
+    const legacyName = useProfileStore((state) => state.names[key]);
     const personal = useProfileStore((state) => state.personal[key]);
     const setPersonal = useProfileStore((state) => state.setPersonal);
     const contacts = useProfileStore((state) => state.contacts[key]);
     const setContacts = useProfileStore((state) => state.setContacts);
-    const [givenName = '', ...surname] = (legacyName ?? '').trim().split(/\s+/);
+    const savedName = mockAuthEnabled ? (legacyName ?? fullName) : (fullName ?? legacyName);
+    const [givenName = '', ...surname] = (savedName ?? '').trim().split(/\s+/);
+    const defaultPersonalName =
+        fullName && !mockAuthEnabled
+            ? registrationName(fullName)
+            : { givenName, surname: surname.join(' ') };
     const name = personal
-        ? `${personal.givenName} ${personal.surname}`
-        : (legacyName ?? accountEmail ?? defaultName);
+        ? `${personal.givenName} ${personal.surname}`.trim()
+        : (savedName ?? accountEmail ?? defaultName);
     const initials = name
         .split(/\s+/)
         .slice(0, 2)
@@ -69,8 +91,7 @@ export function useProfile(userId?: string, accountEmail?: string, fullName?: st
         phone: contacts?.phone ?? '',
         marketing: contacts?.marketing ?? false,
         personal: personal ?? {
-            givenName,
-            surname: surname.join(' '),
+            ...defaultPersonalName,
             birthDate: '',
             gender: undefined,
         },

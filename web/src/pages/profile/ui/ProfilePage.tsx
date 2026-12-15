@@ -15,7 +15,11 @@ const labels = {
     email: 'Электронная почта',
     phone: 'Номер телефона',
 };
-const genders = ['Мужской', 'Женский'] as const;
+const genders = {
+    'Не указан': undefined,
+    Мужской: 'male',
+    Женский: 'female',
+} as const;
 type Field = keyof typeof labels;
 
 function ContactRow({
@@ -55,8 +59,6 @@ export function ProfilePage({
     const profile = useProfile(userId, email, fullName);
     const [editing, setEditing] = useState<Field>();
     const [gender, setGender] = useState(profile.personal.gender);
-    const [genderMissing, setGenderMissing] = useState(false);
-    const genderId = useId();
     const phoneId = useId();
 
     function saveContact(event: FormEvent<HTMLFormElement>): void {
@@ -78,12 +80,7 @@ export function ProfilePage({
         const givenName = String(fields.get('givenName') ?? '').trim();
         const surname = String(fields.get('surname') ?? '').trim();
         const birthDate = String(fields.get('birthDate') ?? '');
-        if (!gender) {
-            setGenderMissing(true);
-            document.getElementById(genderId)?.focus();
-            return;
-        }
-        if (!givenName || !surname || !birthDate) return;
+        if (!givenName || !surname) return;
 
         profile.updatePersonal({ givenName, surname, birthDate, gender });
     }
@@ -170,27 +167,18 @@ export function ProfilePage({
                             name="birthDate"
                             initial={profile.personal.birthDate}
                             max={todayIso()}
-                            required
                         />
-                        <div>
-                            <OptionSelect
-                                label="Пол"
-                                value={gender ? genders[gender === 'female' ? 1 : 0] : ''}
-                                options={genders}
-                                triggerId={genderId}
-                                appearance="field"
-                                invalid={genderMissing}
-                                onChange={(option) => {
-                                    setGender(option === genders[1] ? 'female' : 'male');
-                                    setGenderMissing(false);
-                                }}
-                            />
-                            {genderMissing && (
-                                <p className={styles.fieldError} role="alert">
-                                    Выберите пол
-                                </p>
-                            )}
-                        </div>
+                        <OptionSelect
+                            label="Пол"
+                            value={
+                                gender === 'female' ? 'Женский' : gender === 'male' ? 'Мужской' : ''
+                            }
+                            options={Object.keys(genders)}
+                            appearance="field"
+                            onChange={(option) =>
+                                setGender(genders[option as keyof typeof genders])
+                            }
+                        />
                     </div>
                     <Button type="submit">Сохранить</Button>
                 </form>

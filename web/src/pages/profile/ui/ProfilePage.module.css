@@ -76,12 +76,6 @@
     gap: 18px;
 }
 
-.fieldError {
-    margin: 4px 0 0;
-    color: #b42318;
-    font-size: 13px;
-}
-
 .rows {
     margin-inline: 20px;
     border-bottom: 1px solid #e8ecf1;
