@@ -32,10 +32,10 @@ export interface ReviewTransfer {
 
 export interface ReviewInsurance {
     price: number;
-    activity: string;
+    title: string;
     coverage: string;
-    basePrice: number;
-    options: readonly { id: string; title: string; price: number }[];
+    basePrice?: number;
+    options?: readonly { id: string; title: string; price: number }[];
 }
 
 export interface ReviewServices {

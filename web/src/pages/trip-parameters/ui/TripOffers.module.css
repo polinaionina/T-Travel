@@ -424,6 +424,9 @@
 .extra:has(input:checked) {
     border-color: var(--color-primary);
 }
+.extra:has(input:disabled) {
+    cursor: default;
+}
 .extra input {
     position: absolute;
     width: 22px;

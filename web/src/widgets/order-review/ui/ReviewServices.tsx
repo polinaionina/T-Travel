@@ -165,7 +165,7 @@ export function ReviewServices({
                 >
                     <div className={styles.card}>
                         <div className={styles.row}>
-                            <h4>{insurance.activity}</h4>
+                            <h4>{insurance.title}</h4>
                             <strong className={styles.price}>{priceLabel(insurance.price)}</strong>
                         </div>
                         <dl className={styles.attributes}>
@@ -173,11 +173,13 @@ export function ReviewServices({
                                 <dt>Страховое покрытие</dt>
                                 <dd>{insurance.coverage}</dd>
                             </div>
-                            <div>
-                                <dt>Базовый полис</dt>
-                                <dd>{priceLabel(insurance.basePrice)}</dd>
-                            </div>
-                            {insurance.options.map((option) => (
+                            {insurance.basePrice !== undefined && (
+                                <div>
+                                    <dt>Базовый полис</dt>
+                                    <dd>{priceLabel(insurance.basePrice)}</dd>
+                                </div>
+                            )}
+                            {insurance.options?.map((option) => (
                                 <div key={option.id}>
                                     <dt>{option.title}</dt>
                                     <dd>+{priceLabel(option.price)}</dd>

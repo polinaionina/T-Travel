@@ -10,7 +10,8 @@ interface OptionSelectProps {
     label: string;
     value: string;
     options: readonly string[];
-    onChange: (value: string) => void;
+    disabledOptions?: readonly string[];
+    onChange?: (value: string) => void;
     triggerId?: string;
     appearance?: 'field';
     invalid?: boolean;
@@ -20,6 +21,7 @@ export function OptionSelect({
     label,
     value,
     options,
+    disabledOptions,
     onChange,
     triggerId,
     appearance,
@@ -76,9 +78,10 @@ export function OptionSelect({
                         role="menuitemradio"
                         aria-checked={option === value}
                         selected={option === value}
+                        disabled={disabledOptions?.includes(option)}
                         onClick={() => {
                             close();
-                            if (option !== value) onChange(option);
+                            if (option !== value) onChange?.(option);
                         }}
                     >
                         {option}
