@@ -82,7 +82,7 @@ export function ReviewServices({
                         key={leg.fare?.offerId ?? index}
                         leg={leg}
                         carrier={flight.carriers[index]}
-                        showCarrierName={
+                        showCarrier={
                             flight.carriers.findIndex(
                                 ({ name }) => name === flight.carriers[index]?.name,
                             ) === index

@@ -34,7 +34,7 @@ function FlightEndpointDetails({ endpoint }: { endpoint: Leg['departure'] }): Re
 interface ReviewFlightTicketProps {
     leg: Leg;
     carrier?: ReviewFlight['carriers'][number];
-    showCarrierName: boolean;
+    showCarrier: boolean;
     price: number;
     cabin: string;
     returnLeg: boolean;
@@ -43,7 +43,7 @@ interface ReviewFlightTicketProps {
 export function ReviewFlightTicket({
     leg,
     carrier,
-    showCarrierName,
+    showCarrier,
     price,
     cabin,
     returnLeg,
@@ -52,7 +52,7 @@ export function ReviewFlightTicket({
     return (
         <ReviewRouteCard
             returnLeg={returnLeg}
-            logo={carrier?.logo}
+            logo={showCarrier ? carrier?.logo : undefined}
             cost={
                 <strong className={styles.price} title="За одного пассажира за один перелёт">
                     {priceLabel(price)}
@@ -68,7 +68,7 @@ export function ReviewFlightTicket({
                         <time dateTime={`${departure.date}T${departure.time}`}>
                             {departure.time}
                         </time>
-                        <div className={styles.routeLine}>{showCarrierName && carrier?.name}</div>
+                        <div className={styles.routeLine}>{showCarrier && carrier?.name}</div>
                         <time dateTime={`${arrival.date}T${arrival.time}`}>{arrival.time}</time>
                     </div>
                     <div className={styles.endpoints}>

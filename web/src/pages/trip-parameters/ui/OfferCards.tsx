@@ -20,15 +20,19 @@ export function FlightCard({
     selected,
     onSelect,
 }: OfferChoice & { offer: FlightOffer }): ReactElement {
+    const carriers = offer.carriers.filter(
+        ({ name }, index, all) => all.findIndex((carrier) => carrier.name === name) === index,
+    );
+
     return (
         <article className={styles.itineraryCard} data-selected={selected}>
             <header className={styles.row}>
                 <div className={styles.carriers}>
-                    {offer.carriers.map(({ name, logo }, index) =>
+                    {carriers.map(({ name, logo }) =>
                         logo ? (
-                            <img key={index} src={logo} alt={name} width={35} height={35} />
+                            <img key={name} src={logo} alt={name} width={35} height={35} />
                         ) : (
-                            <span key={index}>{name}</span>
+                            <span key={name}>{name}</span>
                         ),
                     )}
                 </div>
