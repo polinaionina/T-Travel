@@ -34,7 +34,6 @@ function FlightEndpointDetails({ endpoint }: { endpoint: Leg['departure'] }): Re
 interface ReviewFlightTicketProps {
     leg: Leg;
     carrier?: ReviewFlight['carriers'][number];
-    showCarrier: boolean;
     price: number;
     cabin: string;
     returnLeg: boolean;
@@ -43,24 +42,27 @@ interface ReviewFlightTicketProps {
 export function ReviewFlightTicket({
     leg,
     carrier,
-    showCarrier,
     price,
     cabin,
     returnLeg,
 }: ReviewFlightTicketProps): ReactElement {
     const { departure, arrival, durationMinutes } = leg;
+    const fareDetails = [flightBaggageLabel(leg), cabin].filter(Boolean).join(' · ');
     return (
         <ReviewRouteCard
             returnLeg={returnLeg}
-            logo={showCarrier ? carrier?.logo : undefined}
+            logo={carrier?.logo}
             cost={
                 <strong className={styles.price} title="За одного пассажира за один перелёт">
                     {priceLabel(price)}
                 </strong>
             }
-            details={[flightBaggageLabel(leg), cabin, leg.fare?.refundConditions]
-                .filter(Boolean)
-                .join(' · ')}
+            details={
+                <>
+                    {fareDetails && <p>{fareDetails}</p>}
+                    {leg.fare?.refundConditions && <p>{leg.fare.refundConditions}</p>}
+                </>
+            }
         >
             <div className={styles.leg}>
                 <div className={styles.flightRoute}>
@@ -68,7 +70,7 @@ export function ReviewFlightTicket({
                         <time dateTime={`${departure.date}T${departure.time}`}>
                             {departure.time}
                         </time>
-                        <div className={styles.routeLine}>{showCarrier && carrier?.name}</div>
+                        <div className={styles.routeLine}>{carrier?.name}</div>
                         <time dateTime={`${arrival.date}T${arrival.time}`}>{arrival.time}</time>
                     </div>
                     <div className={styles.endpoints}>

@@ -125,7 +125,7 @@ export async function fetchTransferOffers(
                 reviews: '10 отзывов',
                 seats: Math.min(...legs.map(({ offer }) => offer.passengerCapacity)),
                 legs: legs.map(({ offer, price }) => ({
-                    departure: offer.departureDateTime.slice(0, 10),
+                    departure: offer.departureDateTime,
                     from: routeNames.get(offer.departureAddress) ?? offer.departureAddress,
                     to: routeNames.get(offer.destinationAddress) ?? offer.destinationAddress,
                     price,

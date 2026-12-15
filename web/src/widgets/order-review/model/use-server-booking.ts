@@ -1,0 +1,125 @@
+import { useEffect, useState } from 'react';
+
+import {
+    confirmCheckoutOrder,
+    readCheckoutOrder,
+    resolveOrderDraft,
+} from '../../../entities/order';
+import type { CheckoutOrder } from '../../../entities/order';
+import type { ReviewBooking } from './review';
+
+export function useServerBooking(booking: ReviewBooking): {
+    order?: CheckoutOrder;
+    loading: boolean;
+    submitting: boolean;
+    error?: string;
+    reload: () => void;
+} {
+    // OrderReview is keyed by the draft and the selected offers.
+    const [checkout] = useState(booking.checkout);
+    const [order, setOrder] = useState<CheckoutOrder>();
+    const [error, setError] = useState<string>();
+    const [attempt, setAttempt] = useState(0);
+    const [submitting, setSubmitting] = useState(false);
+
+    useEffect(() => {
+        if (!checkout?.userId || !checkout.key || checkout.blocked) return;
+        const { userId, key, offers } = checkout;
+        const controller = new AbortController();
+        const { signal } = controller;
+
+        async function start(): Promise<void> {
+            let draftId: number | undefined;
+            try {
+                const draft = await resolveOrderDraft(userId, key, signal);
+                if (signal.aborted) return;
+                draftId = draft.id;
+                const changed = offers.some(
+                    ({ type, offerId }) =>
+                        !draft.components.some(
+                            (component) => component.type === type && component.offerId === offerId,
+                        ),
+                );
+                const shouldConfirm =
+                    draft.status === 'DRAFT' || (draft.status === 'ACTION_REQUIRED' && changed);
+                if (shouldConfirm) setSubmitting(true);
+                setOrder(draft);
+                if (!shouldConfirm) return;
+
+                const updated = await confirmCheckoutOrder(draft.id, offers, signal, (snapshot) => {
+                    if (!signal.aborted) setOrder(snapshot);
+                });
+                if (!signal.aborted) setOrder(updated);
+            } catch (reason) {
+                if (signal.aborted) return;
+
+                // A failed reservation can still change a component's status on the server.
+                const current = draftId
+                    ? await readCheckoutOrder(draftId, signal).catch(() => undefined)
+                    : undefined;
+                if (signal.aborted) return;
+                if (current) {
+                    setOrder(current);
+                    if (['CONFIRMING', 'PAYMENT_PENDING', 'CONFIRMED'].includes(current.status))
+                        return;
+                }
+                setError(
+                    reason instanceof Error ? reason.message : 'Не удалось запустить бронирование.',
+                );
+            } finally {
+                if (!signal.aborted) setSubmitting(false);
+            }
+        }
+
+        void start();
+        return (): void => controller.abort();
+    }, [checkout, attempt]);
+
+    const orderId = order?.id;
+    const confirming = order?.status === 'CONFIRMING';
+    useEffect(() => {
+        if (!confirming || !orderId || error) return;
+        const id = orderId;
+        const controller = new AbortController();
+        const { signal } = controller;
+        const pollUntil = Date.now() + 30_000;
+        let timer: ReturnType<typeof setTimeout>;
+
+        async function poll(): Promise<void> {
+            try {
+                const current = await readCheckoutOrder(id, signal);
+                if (signal.aborted) return;
+                setOrder(current);
+                if (current.status === 'CONFIRMING') {
+                    if (Date.now() < pollUntil) {
+                        timer = setTimeout(() => void poll(), 1200);
+                    } else {
+                        setError('Заказ ещё подтверждается. Проверьте статус позже.');
+                    }
+                }
+            } catch {
+                if (!signal.aborted) setError('Не удалось проверить статус заказа.');
+            }
+        }
+
+        timer = setTimeout(() => void poll(), 1200);
+        return (): void => {
+            controller.abort();
+            clearTimeout(timer);
+        };
+    }, [confirming, orderId, error]);
+
+    function reload(): void {
+        setOrder(undefined);
+        setError(undefined);
+        setAttempt((value) => value + 1);
+    }
+
+    return {
+        order,
+        loading: Boolean(checkout?.key && !checkout.blocked && !order && !error),
+        submitting,
+        error,
+        reload,
+    };
+}

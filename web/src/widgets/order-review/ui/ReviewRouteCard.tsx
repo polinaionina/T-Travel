@@ -26,7 +26,7 @@ export function ReviewRouteCard({
                     <div className={styles.cost}>{cost}</div>
                 </header>
                 {children}
-                {details && <p className={styles.fare}>{details}</p>}
+                {details && <div className={styles.fare}>{details}</div>}
             </div>
         </section>
     );

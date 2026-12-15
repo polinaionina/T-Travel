@@ -33,6 +33,7 @@ const hotelResponseSchema = z.object({
                 rating: z.number().nullish(),
                 roomType: z.string().nullish(),
                 capacity: z.number().int(),
+                amenities: z.array(z.string()).nullish(),
                 cancellationConditions: z.string().nullish(),
                 image: z.string().trim().min(1).nullish(),
             }),
@@ -53,6 +54,7 @@ export interface HotelOffer {
     room?: string;
     address?: string;
     cancellation?: string;
+    amenities?: string[];
 }
 
 const streetNames = new Map([
@@ -116,6 +118,7 @@ export async function fetchHotelOffers(
             reviews: '10 отзывов',
             stars: offer.rating ?? undefined,
             address: offer.address ? localizeAddress(offer.address) : undefined,
+            amenities: offer.amenities ?? undefined,
             cancellation: offer.cancellationConditions ?? undefined,
         }));
 }

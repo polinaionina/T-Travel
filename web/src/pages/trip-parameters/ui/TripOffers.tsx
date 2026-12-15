@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 
 import { useHotelOffers } from '../../../entities/hotel-offer';
 import { sendOrderPassengers } from '../../../entities/order';
+import type { CheckoutOffer } from '../../../entities/order';
 import type { PassengerDraft } from '../../../entities/passenger';
 import { mockAuthEnabled } from '../../../shared/auth/auth-store';
 import { priceLabel } from '../../../shared/lib/price-label';
@@ -576,6 +577,27 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
             ...(chosenTransfer && { transfer: chosenTransfer.id }),
             ...(insuranceIncluded && { insurance: insuranceOfferId }),
         };
+        const checkoutKey = query.get(checkoutParam) ?? '';
+        const checkoutOffers: CheckoutOffer[] = [
+            {
+                type: 'FLIGHT',
+                offerId: chosenFlight.id,
+                offer: { to: cities[trip.to], departure: trip.dates.start },
+            },
+            {
+                type: 'HOTEL',
+                offerId: chosenHotel.id,
+                offer: { name: chosenHotel.title, city: chosenHotel.city },
+            },
+        ];
+        if (savedInsurance) checkoutOffers.push({ type: 'INSURANCE', offerId: savedInsurance.id });
+        if (chosenTransfer) checkoutOffers.push({ type: 'TRANSFER', offerId: chosenTransfer.id });
+        const blockedCheckout =
+            !checkoutKey || !userId
+                ? 'Вернитесь к заполнению данных пассажиров, чтобы создать черновик заказа.'
+                : roundTrip || passengers !== 1
+                  ? 'Сейчас можно подтвердить только поездку одного пассажира в одну сторону.'
+                  : undefined;
 
         return (
             <OrderReview
@@ -585,6 +607,14 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                     previousKey,
                     offers,
                     hotelOfferId: chosenHotel.id,
+                    checkout: mockAuthEnabled
+                        ? undefined
+                        : {
+                              key: checkoutKey,
+                              userId: userId ?? '',
+                              offers: checkoutOffers,
+                              blocked: blockedCheckout,
+                          },
                     editPaths: {
                         flight: editServicePath('flight'),
                         hotel: editServicePath('hotel'),

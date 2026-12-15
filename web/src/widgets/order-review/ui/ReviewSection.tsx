@@ -8,10 +8,15 @@ import check from '../assets/check.svg';
 import type { BookingStatus } from '../model/review';
 import styles from './OrderReview.module.css';
 
-const bookingBadges = {
+const bookingBadges: Record<
+    BookingStatus,
+    { label: string; icon?: string; width?: number; height?: number }
+> = {
     confirmed: { label: 'Забронировано', icon: check, width: 12, height: 9 },
     booking: { label: 'Бронируется', icon: bookingProgress, width: 10, height: 10 },
     unconfirmed: { label: 'Не подтверждено', icon: bookingUnconfirmed, width: 12, height: 12 },
+    reserved: { label: 'Зарезервировано' },
+    'not-started': { label: 'Не начато' },
 };
 
 export function ReviewSection({
@@ -43,12 +48,14 @@ export function ReviewSection({
                         {title}
                         {badge && (
                             <span className={styles.bookingStatus} data-status={status}>
-                                <img
-                                    src={badge.icon}
-                                    width={badge.width}
-                                    height={badge.height}
-                                    alt=""
-                                />
+                                {badge.icon && (
+                                    <img
+                                        src={badge.icon}
+                                        width={badge.width}
+                                        height={badge.height}
+                                        alt=""
+                                    />
+                                )}
                                 {badge.label}
                             </span>
                         )}

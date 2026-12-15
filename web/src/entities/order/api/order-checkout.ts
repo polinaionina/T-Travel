@@ -1,0 +1,116 @@
+import { z } from 'zod';
+
+import { fetchOrchestrator } from '../../../shared/auth/auth-api';
+
+const componentType = z.enum(['FLIGHT', 'HOTEL', 'INSURANCE', 'TRANSFER']);
+export type OrderComponentType = z.infer<typeof componentType>;
+
+const orderSchema = z.object({
+    id: z.number().int().positive(),
+    status: z.string(),
+    totalPrice: z.number().nonnegative(),
+    currency: z.literal('RUB'),
+    failureReason: z.string().nullish(),
+    components: z.array(
+        z.object({
+            type: componentType,
+            status: z.string(),
+            offerId: z.string().nullish(),
+            deadlineAt: z.string().nullish(),
+        }),
+    ),
+});
+
+export type CheckoutOrder = z.infer<typeof orderSchema>;
+
+export interface CheckoutOffer {
+    type: OrderComponentType;
+    offerId: string;
+    offer?: object;
+}
+
+const jsonHeaders = { Accept: 'application/json', 'Content-Type': 'application/json' };
+
+async function readOrder(response: Response): Promise<CheckoutOrder> {
+    if (!response.ok) {
+        const error: unknown = await response.json().catch(() => undefined);
+        const { data } = z.object({ message: z.string().optional() }).safeParse(error);
+        throw new Error(data?.message || `Заказ недоступен (HTTP ${response.status})`);
+    }
+    return orderSchema.parse(await response.json());
+}
+
+export async function resolveOrderDraft(
+    userId: string,
+    checkoutKey: string,
+    signal: AbortSignal,
+): Promise<CheckoutOrder> {
+    const ownerId = Number(userId);
+    if (!Number.isSafeInteger(ownerId) || ownerId <= 0)
+        throw new Error('Не удалось определить владельца заказа');
+
+    return readOrder(
+        await fetchOrchestrator('/orders', {
+            method: 'POST',
+            headers: { ...jsonHeaders, 'Idempotency-Key': checkoutKey },
+            body: JSON.stringify({ userId: ownerId }),
+            signal,
+        }),
+    );
+}
+
+export async function readCheckoutOrder(id: number, signal: AbortSignal): Promise<CheckoutOrder> {
+    return readOrder(await fetchOrchestrator(`/orders/${id}`, { signal }));
+}
+
+export async function confirmCheckoutOrder(
+    id: number,
+    offers: readonly CheckoutOffer[],
+    signal: AbortSignal,
+    onUpdate: (order: CheckoutOrder) => void,
+): Promise<CheckoutOrder> {
+    let order = await readCheckoutOrder(id, signal);
+    onUpdate(order);
+    if (order.status !== 'DRAFT' && order.status !== 'ACTION_REQUIRED') return order;
+
+    if (order.components.some((component) => !offers.some(({ type }) => type === component.type))) {
+        throw new Error(
+            'В черновике уже есть услуги, которых нет в текущем выборе. Верните их в заказ или начните новый заказ.',
+        );
+    }
+
+    for (const { type, offerId, offer } of offers) {
+        const existing = order.components.find((component) => component.type === type);
+        if (existing?.status === 'CONFIRMED') {
+            if (existing.offerId !== offerId)
+                throw new Error('Подтверждённую услугу нельзя заменить в этом заказе.');
+            continue;
+        }
+        if (existing && ['RESERVING', 'UNKNOWN', 'COMPENSATING'].includes(existing.status)) {
+            throw new Error('Поставщик ещё обрабатывает услугу. Повторите попытку позже.');
+        }
+        if (
+            existing?.status === 'RESERVED' &&
+            existing.offerId === offerId &&
+            (!existing.deadlineAt || Date.parse(existing.deadlineAt) > Date.now())
+        )
+            continue;
+
+        order = await readOrder(
+            await fetchOrchestrator(`/orders/${id}/components/${type}`, {
+                method: 'PUT',
+                headers: jsonHeaders,
+                body: JSON.stringify({ offerId, offer }),
+                signal,
+            }),
+        );
+        onUpdate(order);
+    }
+
+    const response = await fetchOrchestrator(`/orders/${id}/submit`, {
+        method: 'POST',
+        signal,
+    });
+    if (!response.ok) return readOrder(response);
+    return readCheckoutOrder(id, signal);
+}

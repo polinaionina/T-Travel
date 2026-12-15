@@ -163,6 +163,12 @@
     color: #b42318;
 }
 
+.bookingStatus[data-status='not-started'] {
+    background: #f0f2f5;
+    color: var(--color-text-muted);
+}
+
+.bookingStatus[data-status='reserved'],
 .bookingStatus[data-status='booking'] {
     background: var(--color-selected);
     color: var(--color-accent);

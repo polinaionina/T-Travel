@@ -113,6 +113,10 @@
     font-size: 14px;
 }
 
+.fare > p + p {
+    margin-block-start: 4px;
+}
+
 .transferHeader {
     display: flex;
     align-items: center;
@@ -128,10 +132,16 @@
 
 .transferRoute {
     align-items: start;
+    max-inline-size: 420px;
 }
 
 .transferRoute .routeLine {
     margin-block-start: 4px;
+}
+
+.transferRoute .routeLine:empty {
+    align-self: center;
+    margin-block-start: 0;
 }
 
 .transferStop {

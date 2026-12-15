@@ -1,17 +1,17 @@
 import type { FlightOffer } from '../../../entities/flight-offer/flight-offer';
+import type { HotelOffer } from '../../../entities/hotel-offer';
+import type { CheckoutOffer } from '../../../entities/order';
 
 export interface ReviewFlight extends Pick<FlightOffer, 'price' | 'carriers' | 'legs'> {
     travelers: number;
     cabin: string;
 }
 
-export interface ReviewHotel {
-    title: string;
-    city: string;
-    stars?: number;
-    room?: string;
+export interface ReviewHotel extends Pick<
+    HotelOffer,
+    'title' | 'city' | 'price' | 'address' | 'amenities' | 'cancellation'
+> {
     nights: string;
-    price: number;
 }
 
 export interface ReviewTransfer {
@@ -47,7 +47,7 @@ export interface ReviewServices {
 }
 
 export type BookingService = 'flight' | 'hotel' | 'transfer' | 'insurance';
-export type BookingStatus = 'confirmed' | 'booking' | 'unconfirmed';
+export type BookingStatus = 'confirmed' | 'booking' | 'unconfirmed' | 'reserved' | 'not-started';
 export type BookingStatuses = Partial<Record<BookingService, BookingStatus>>;
 
 export interface ReviewBooking {
@@ -56,4 +56,10 @@ export interface ReviewBooking {
     hotelOfferId?: string;
     editPaths: Record<BookingService, string>;
     previousKey: string;
+    checkout?: {
+        key: string;
+        userId: string;
+        offers: readonly CheckoutOffer[];
+        blocked?: string;
+    };
 }

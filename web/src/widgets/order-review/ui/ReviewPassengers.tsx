@@ -66,11 +66,13 @@ function PassengerCard({
 export function ReviewPassengers({
     passengers,
     total,
-    paymentHint,
+    paymentDisabled,
+    showPaymentHint,
 }: {
     passengers: readonly Passenger[];
     total: number;
-    paymentHint?: string;
+    paymentDisabled: boolean;
+    showPaymentHint: boolean;
 }): ReactElement {
     const [paymentMessage, setPaymentMessage] = useState(false);
     const hintId = useId();
@@ -87,26 +89,26 @@ export function ReviewPassengers({
                     <span>Итого</span>
                     <strong>{priceLabel(total)}</strong>
                 </div>
-                <div className={styles.paymentAction}>
-                    <Button
-                        className={styles.paymentButton}
-                        disabled={Boolean(paymentHint)}
-                        aria-describedby={paymentHint ? hintId : undefined}
-                        onClick={() => setPaymentMessage(true)}
-                    >
-                        Перейти к оплате
-                    </Button>
-                    {paymentHint && (
-                        <p className={styles.paymentHint} id={hintId}>
-                            {paymentHint}
-                        </p>
-                    )}
-                </div>
                 {paymentMessage && (
                     <p className={styles.muted} role="status">
                         Оплата пока недоступна.
                     </p>
                 )}
+                <div className={styles.paymentAction}>
+                    <Button
+                        className={styles.paymentButton}
+                        disabled={paymentDisabled}
+                        aria-describedby={showPaymentHint ? hintId : undefined}
+                        onClick={() => setPaymentMessage(true)}
+                    >
+                        Перейти к оплате
+                    </Button>
+                    {showPaymentHint && (
+                        <p className={styles.paymentHint} id={hintId}>
+                            Оплата станет доступна после подтверждения всех компонентов
+                        </p>
+                    )}
+                </div>
             </div>
         </aside>
     );

@@ -5,6 +5,7 @@ import type {
     BookingService,
     BookingStatus,
     ReviewBooking,
+    ReviewHotel,
     ReviewServices as Services,
     ReviewTransfer,
 } from '../model/review';
@@ -18,6 +19,35 @@ const transferDate = new Intl.DateTimeFormat('ru-RU', {
     month: 'long',
     timeZone: 'UTC',
 });
+
+function HotelDetails({ hotel }: { hotel: ReviewHotel }): ReactElement {
+    const fields = [
+        ['Проживание', hotel.nights],
+        ['Адрес', [hotel.city, hotel.address].filter(Boolean).join(', ')],
+        ['Удобства', hotel.amenities?.join(', ')],
+        ['Условия отмены', hotel.cancellation],
+    ];
+
+    return (
+        <div className={styles.card}>
+            <div className={styles.row}>
+                <h4>{hotel.title}</h4>
+                <strong className={styles.price}>{priceLabel(hotel.price)}</strong>
+            </div>
+            <dl className={styles.attributes}>
+                {fields.map(
+                    ([label, value]) =>
+                        value && (
+                            <div key={label}>
+                                <dt>{label}</dt>
+                                <dd>{value}</dd>
+                            </div>
+                        ),
+                )}
+            </dl>
+        </div>
+    );
+}
 
 function TransferTicket({
     transfer,
@@ -47,20 +77,22 @@ function TransferTicket({
                 </header>
                 <p className={routeStyles.vehicle}>{transfer.title}</p>
                 {!leg.arrival && (
-                    <time dateTime={leg.departure}>
-                        {transferDate.format(new Date(leg.departure))}
+                    <time dateTime={leg.departure.slice(0, 10)}>
+                        {transferDate.format(new Date(leg.departure.slice(0, 10)))}
                     </time>
                 )}
                 <div className={`${routeStyles.times} ${routeStyles.transferRoute}`}>
                     <div className={routeStyles.transferStop}>
-                        {leg.arrival && (
-                            <time dateTime={leg.departure}>{leg.departure.slice(11)}</time>
+                        {leg.departure.includes('T') && (
+                            <time dateTime={leg.departure}>{leg.departure.slice(11, 16)}</time>
                         )}
                         <p>{leg.from}</p>
                     </div>
                     <div className={routeStyles.routeLine}>{duration}</div>
                     <div className={routeStyles.transferStop}>
-                        {leg.arrival && <time dateTime={leg.arrival}>{leg.arrival.slice(11)}</time>}
+                        {leg.arrival && (
+                            <time dateTime={leg.arrival}>{leg.arrival.slice(11, 16)}</time>
+                        )}
                         <p>{leg.to}</p>
                     </div>
                 </div>
@@ -81,7 +113,7 @@ export function ReviewServices({
 }: {
     services: Services;
     booking: ReviewBooking;
-    status: (service: BookingService) => BookingStatus;
+    status: (service: BookingService) => BookingStatus | undefined;
 }): ReactElement {
     const { flight, hotel, transfer, insurance } = services;
     const ticketPrice = flight.price / (flight.travelers * flight.legs.length);
@@ -98,11 +130,6 @@ export function ReviewServices({
                         key={leg.fare?.offerId ?? index}
                         leg={leg}
                         carrier={flight.carriers[index]}
-                        showCarrier={
-                            flight.carriers.findIndex(
-                                ({ name }) => name === flight.carriers[index]?.name,
-                            ) === index
-                        }
                         price={leg.fare?.price ?? ticketPrice}
                         cabin={flight.cabin}
                         returnLeg={index > 0}
@@ -114,32 +141,7 @@ export function ReviewServices({
                 status={status('hotel')}
                 editPath={booking.editPaths.hotel}
             >
-                <div className={styles.card}>
-                    <div className={styles.row}>
-                        <h4>{hotel.title}</h4>
-                        <strong className={styles.price}>{priceLabel(hotel.price)}</strong>
-                    </div>
-                    <p className={styles.muted}>
-                        {hotel.city}
-                        {hotel.stars !== undefined && ` · ${hotel.stars}★`}
-                    </p>
-                    <dl className={styles.attributes}>
-                        {hotel.room && (
-                            <div>
-                                <dt>Номер</dt>
-                                <dd>{hotel.room}</dd>
-                            </div>
-                        )}
-                        <div>
-                            <dt>Проживание</dt>
-                            <dd>{hotel.nights}</dd>
-                        </div>
-                        <div>
-                            <dt>Условия тарифа</dt>
-                            <dd>Бесплатная отмена</dd>
-                        </div>
-                    </dl>
-                </div>
+                <HotelDetails hotel={hotel} />
             </ReviewSection>
             {transfer && (
                 <ReviewSection
