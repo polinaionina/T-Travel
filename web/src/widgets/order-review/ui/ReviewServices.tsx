@@ -104,7 +104,8 @@ export function ReviewServices({
                         <strong className={styles.price}>{priceLabel(hotel.price)}</strong>
                     </div>
                     <p className={styles.muted}>
-                        {hotel.city} · {hotel.stars}★
+                        {hotel.city}
+                        {hotel.stars !== undefined && ` · ${hotel.stars}★`}
                     </p>
                     <dl className={styles.attributes}>
                         {hotel.room && (

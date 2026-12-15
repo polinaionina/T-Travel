@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 
 import { useHotelOffers } from '../../../entities/hotel-offer';
 import type { PassengerDraft } from '../../../entities/passenger';
+import { mockAuthEnabled } from '../../../shared/auth/auth-store';
 import { priceLabel } from '../../../shared/lib/price-label';
 import { Button } from '../../../shared/ui/button';
 import { EmptyOffers } from '../../../shared/ui/offer-card/EmptyOffers';
@@ -178,7 +179,13 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
     const stay = roundTrip ? trip.dates : readHotelStay(query, trip.dates.start);
     const { state: hotelOffers, retry: retryHotels } = useHotelOffers(
         stay.end && (chosenFlight || query.has('hotel'))
-            ? { city: trip.to, dateFrom: stay.start, dateTo: stay.end }
+            ? {
+                  city: trip.to,
+                  cityName: cities[trip.to],
+                  dateFrom: stay.start,
+                  dateTo: stay.end,
+                  passengers,
+              }
             : null,
     );
     const offeredHotels = hotelOffers.status === 'ready' ? hotelOffers.offers : [];
@@ -199,7 +206,7 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
     const date = tripDateLabel(trip.dates);
     const stayNights = nightCount(stay);
     const nights = nightLabel(stayNights);
-    const hotelPriceMultiplier = roundTrip ? 1 : stayNights;
+    const hotelPriceMultiplier = mockAuthEnabled && !roundTrip ? stayNights : 1;
     const hotelPrice = (chosenHotel?.price ?? 0) * hotelPriceMultiplier;
     const stayDetails = stay.end ? `${tripDateLabel(stay)} · ${nights}` : nights;
     const amount =

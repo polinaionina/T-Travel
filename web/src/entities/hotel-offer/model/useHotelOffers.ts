@@ -5,8 +5,10 @@ import type { HotelOffer } from '../api/hotel-offers';
 
 interface HotelSearch {
     city: string;
+    cityName: string;
     dateFrom: string;
     dateTo: string;
+    passengers: number;
 }
 
 export type HotelOffersState =
@@ -22,20 +24,22 @@ export function useHotelOffers(search: HotelSearch | null): {
     if (search) {
         params.set('city', search.city);
         params.set('dateFrom', search.dateFrom);
-        if (search.dateTo) params.set('dateTo', search.dateTo);
+        params.set('dateTo', search.dateTo);
+        params.set('passengers', String(search.passengers));
     }
 
     const query = search ? params.toString() : null;
+    const cityName = search?.cityName;
     const [result, setResult] = useState<{ query: string; state: HotelOffersState }>();
     const [attempt, setAttempt] = useState(0);
 
     useEffect(() => {
-        if (!query) return;
+        if (!query || !cityName) return;
 
         const controller = new AbortController();
         const { signal } = controller;
 
-        void fetchHotelOffers(query, signal).then(
+        void fetchHotelOffers(query, cityName, signal).then(
             (offers) => {
                 if (!signal.aborted) setResult({ query, state: { status: 'ready', offers } });
             },
@@ -45,7 +49,7 @@ export function useHotelOffers(search: HotelSearch | null): {
         );
 
         return (): void => controller.abort();
-    }, [query, attempt]);
+    }, [query, cityName, attempt]);
 
     function retry(): void {
         setResult(undefined);

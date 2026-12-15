@@ -5,10 +5,10 @@ import styles from './RatedOfferCard.module.css';
 
 interface RatedOfferCardProps {
     title: string;
-    image: string;
+    image?: string;
     largeImage?: boolean;
-    rating: string;
-    reviews: string;
+    rating?: string;
+    reviews?: string;
     price: number;
     priceNote?: string;
     badge?: ReactNode;
@@ -44,14 +44,27 @@ export function RatedOfferCard({
     const imageSize = largeImage ? 272 : 224;
 
     return (
-        <article className={styles.card} data-selected={selected} data-large-image={largeImage}>
-            <img className={styles.image} src={image} alt="" width={imageSize} height={imageSize} />
+        <article
+            className={styles.card}
+            data-selected={selected}
+            data-large-image={largeImage}
+            data-has-image={Boolean(image)}
+        >
+            {image && (
+                <img
+                    className={styles.image}
+                    src={image}
+                    alt=""
+                    width={imageSize}
+                    height={imageSize}
+                />
+            )}
             <div className={styles.body}>
                 <header className={styles.heading}>
                     <h2>{title}</h2>
                     {badge}
                 </header>
-                <OfferRating rating={rating} reviews={reviews} />
+                {rating && <OfferRating rating={rating} reviews={reviews} />}
                 {children}
                 <footer className={styles.footer}>
                     <div className={styles.price}>

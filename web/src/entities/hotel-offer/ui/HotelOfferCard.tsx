@@ -26,17 +26,21 @@ export function HotelOfferCard({
             price={offer.price}
             priceNote={`за ${nights}`}
             badge={
-                <span className={styles.stars} role="img" aria-label={`Звёзд: ${offer.stars}`}>
-                    {offer.stars}★
-                </span>
+                offer.stars !== undefined && (
+                    <span className={styles.stars} role="img" aria-label={`Звёзд: ${offer.stars}`}>
+                        {offer.stars}★
+                    </span>
+                )
             }
             selected={selected}
             action={action}
         >
             <p className={styles.location}>
-                {offer.city} · {offer.distance} до центра
+                {offer.city}
+                {offer.distance && ` · ${offer.distance} до центра`}
+                {offer.address && ` · ${offer.address}`}
             </p>
-            <p className={styles.cancellation}>Бесплатная отмена</p>
+            {offer.cancellation && <p className={styles.cancellation}>{offer.cancellation}</p>}
         </RatedOfferCard>
     );
 }

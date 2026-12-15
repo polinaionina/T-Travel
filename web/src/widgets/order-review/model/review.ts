@@ -8,7 +8,7 @@ export interface ReviewFlight extends Pick<FlightOffer, 'price' | 'carriers' | '
 export interface ReviewHotel {
     title: string;
     city: string;
-    stars: number;
+    stars?: number;
     room?: string;
     nights: string;
     price: number;
