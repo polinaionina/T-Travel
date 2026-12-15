@@ -3,9 +3,13 @@ import { defineConfig, loadEnv } from 'vite';
 
 // https://vite.dev/config/
 export default defineConfig(({ command, isPreview, mode }) => {
-    const { ORCHESTRATOR_URL } = loadEnv(mode, process.cwd(), 'ORCHESTRATOR_URL');
+    const { AUTH_URL, ORCHESTRATOR_URL } = loadEnv(mode, process.cwd(), [
+        'AUTH_URL',
+        'ORCHESTRATOR_URL',
+    ]);
+    const authUrl = AUTH_URL?.trim() || undefined;
     const orchestratorUrl = ORCHESTRATOR_URL?.trim() || undefined;
-    const useDemo = command === 'serve' && !isPreview && !orchestratorUrl;
+    const useDemo = command === 'serve' && !isPreview && !authUrl && !orchestratorUrl;
 
     return {
         plugins: [react()],
@@ -15,7 +19,10 @@ export default defineConfig(({ command, isPreview, mode }) => {
         server: {
             proxy: useDemo
                 ? undefined
-                : { '^/(orders|offers)(?:[/?]|$)': orchestratorUrl ?? 'http://127.0.0.1:8082' },
+                : {
+                      '^/auth/': authUrl ?? 'http://127.0.0.1:8083',
+                      '^/(orders|offers)(?:[/?]|$)': orchestratorUrl ?? 'http://127.0.0.1:8082',
+                  },
         },
     };
 });

@@ -54,7 +54,7 @@ export function useProfile(userId?: string, accountEmail?: string, fullName?: st
     const [givenName = '', ...surname] = (legacyName ?? '').trim().split(/\s+/);
     const name = personal
         ? `${personal.givenName} ${personal.surname}`
-        : (legacyName ?? defaultName);
+        : (legacyName ?? accountEmail ?? defaultName);
     const initials = name
         .split(/\s+/)
         .slice(0, 2)

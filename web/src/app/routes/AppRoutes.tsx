@@ -2,9 +2,10 @@ import { lazy, Suspense } from 'react';
 import type { ReactElement } from 'react';
 import { Link, Navigate, Route, Routes, useSearchParams } from 'react-router';
 
-import { LoginPage, RegisterPage, useAuthStore } from '../../pages/auth';
+import { LoginPage, RegisterPage } from '../../pages/auth';
 import { MyTripsPage } from '../../pages/my-trips';
 import { ProfilePage } from '../../pages/profile';
+import { useAuthStore } from '../../shared/auth/auth-store';
 import {
     createTripView,
     homePath,
@@ -22,10 +23,8 @@ const TripParametersPage = lazy(() =>
     })),
 );
 
-const mockEnabled = import.meta.env.DEV && import.meta.env.VITE_ENABLE_MSW === 'true';
-
 function TripsRoute(): ReactElement {
-    const userId = useAuthStore((state) => state.userId);
+    const userId = useAuthStore((state) => state.session?.account.userId);
     const [searchParams] = useSearchParams();
     if (searchParams.get(tripViewParam) !== createTripView) {
         return <MyTripsPage userId={userId} />;
@@ -40,19 +39,17 @@ function TripsRoute(): ReactElement {
 }
 
 function ProfileRoute(): ReactElement {
-    const userId = useAuthStore((state) => state.userId);
-    const email = useAuthStore((state) => state.email);
-    const fullName = useAuthStore((state) => state.fullName);
-    if (!userId) return <Navigate to={loginPath} replace />;
+    const account = useAuthStore((state) => state.session?.account);
+    if (!account) return <Navigate to={loginPath} replace />;
 
-    return <ProfilePage key={userId} userId={userId} email={email} fullName={fullName} />;
+    return <ProfilePage key={account.userId} {...account} />;
 }
 
 export function AppRoutes(): ReactElement {
     return (
         <Routes>
             <Route element={<AuthLayout />}>
-                <Route path={loginPath} element={<LoginPage mockEnabled={mockEnabled} />} />
+                <Route path={loginPath} element={<LoginPage />} />
                 <Route path={registerPath} element={<RegisterPage />} />
             </Route>
             <Route element={<RootLayout />}>

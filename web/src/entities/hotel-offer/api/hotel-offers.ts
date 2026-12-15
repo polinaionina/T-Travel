@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { fetchOrchestrator } from '../../../shared/auth/auth-api';
+
 const hotelOffersSchema = z.array(
     z.object({
         id: z.string().min(1),
@@ -18,7 +20,7 @@ const hotelOffersSchema = z.array(
 export type HotelOffer = z.infer<typeof hotelOffersSchema>[number];
 
 export async function fetchHotelOffers(query: string, signal: AbortSignal): Promise<HotelOffer[]> {
-    const response = await fetch(`/offers?${query}`, {
+    const response = await fetchOrchestrator(`/offers?${query}`, {
         headers: { Accept: 'application/json' },
         signal,
     });

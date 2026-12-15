@@ -1,3 +1,6 @@
+import { fetchOrchestrator } from '../../../shared/auth/auth-api';
+import { mockAuthEnabled } from '../../../shared/auth/auth-store';
+
 export interface OrderSummary {
     id: number | string;
     status: string;
@@ -79,8 +82,9 @@ export async function getUserOrders(userId: string, signal: AbortSignal): Promis
     let totalPages = 1;
 
     for (let page = 0; page < totalPages; page += 1) {
-        const query = new URLSearchParams({ userId, page: String(page), size: String(pageSize) });
-        const response = await fetch(`/orders?${query}`, {
+        const query = new URLSearchParams({ page: String(page), size: String(pageSize) });
+        if (mockAuthEnabled) query.set('userId', userId);
+        const response = await fetchOrchestrator(`/orders?${query}`, {
             headers: { Accept: 'application/json' },
             signal,
         });
