@@ -239,6 +239,7 @@ interface PassengerDetailsProps {
     count: number;
     international: boolean;
     initial?: PassengerDraft;
+    submitting?: boolean;
     onComplete: (draft: PassengerDraft) => void;
 }
 
@@ -246,6 +247,7 @@ export function PassengerDetails({
     count,
     international,
     initial,
+    submitting,
     onComplete,
 }: PassengerDetailsProps): ReactElement {
     const { hash } = useLocation();
@@ -258,6 +260,7 @@ export function PassengerDetails({
 
     function submit(event: FormEvent<HTMLFormElement>): void {
         event.preventDefault();
+        if (submitting) return;
         setValidationAttempted(true);
         const fields = new FormData(event.currentTarget);
         const read = (name: string): string => String(fields.get(name) ?? '').trim();
@@ -290,6 +293,7 @@ export function PassengerDetails({
         <form
             id="passenger-details"
             className={styles.form}
+            inert={submitting}
             data-validation-attempted={validationAttempted ? 'true' : undefined}
             onInvalidCapture={() => setValidationAttempted(true)}
             onSubmit={submit}

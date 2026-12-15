@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import { useHotelOffers } from '../../../entities/hotel-offer';
+import { sendOrderPassengers } from '../../../entities/order';
 import type { PassengerDraft } from '../../../entities/passenger';
 import { mockAuthEnabled } from '../../../shared/auth/auth-store';
 import { priceLabel } from '../../../shared/lib/price-label';
@@ -62,6 +63,7 @@ import { TripPicker } from './TripPicker';
 export type TripStep = 'flight' | 'hotel' | 'transfer' | 'insurance' | 'passengers';
 
 const serviceEditParam = 'editService';
+const checkoutParam = 'checkout';
 const transferFlightParam = 'transferFlight';
 const hotelNightsParam = 'hotelNights';
 const hotelDateFromParam = 'hotelDateFrom';
@@ -110,7 +112,7 @@ interface TripOffersProps {
     trip: PlannedTrip;
     userId?: string;
     query: URLSearchParams;
-    onChange: (query: URLSearchParams) => void;
+    onChange: (query: URLSearchParams, options?: { replace?: boolean }) => void;
 }
 
 function RouteDirection({
@@ -164,6 +166,8 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
         draft: readReviewDraft(draftId, tripKey, userId, Math.min(passengers, 30)),
     }));
     const passengerDraft = savedDraft.id === draftId ? savedDraft.draft : undefined;
+    const passengerRequest = useRef<AbortController | null>(null);
+    const [passengerSubmission, setPassengerSubmission] = useState<'sending' | 'error'>();
     const roundTrip = trip.dates.kind === 'round-trip';
     const { state: flightSearch, retry: retryFlights } = useFlightOffers(trip, passengers);
     const allFlights = flightSearch.status === 'ready' ? flightSearch.offers : [];
@@ -253,6 +257,13 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
         passengers: Boolean(chosenFlight && chosenHotel),
     };
     const requested = query.get('step');
+    useEffect(() => {
+        return (): void => {
+            passengerRequest.current?.abort();
+            passengerRequest.current = null;
+            setPassengerSubmission(undefined);
+        };
+    }, [requested]);
     const editedStep = passengerDraft
         ? steps.find(({ id }) => id === requested && id === query.get(serviceEditParam))
         : undefined;
@@ -295,6 +306,7 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                 hotelDateFromParam,
                 hotelDateToParam,
                 reviewDraftParam,
+                checkoutParam,
             ]) {
                 next.delete(key);
             }
@@ -410,7 +422,35 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
         onChange(next);
     }
 
-    function reviewTrip(draft: PassengerDraft): void {
+    async function reviewTrip(draft: PassengerDraft): Promise<void> {
+        if (passengerRequest.current) return;
+
+        let checkout = query.get(checkoutParam);
+        if (!mockAuthEnabled) {
+            if (!userId) return;
+            const controller = new AbortController();
+            passengerRequest.current = controller;
+            setPassengerSubmission('sending');
+
+            if (!checkout || !/^\d{1,10}(?:-\d{1,10}){3}$/.test(checkout)) {
+                checkout = crypto.getRandomValues(new Uint32Array(4)).join('-');
+                const next = new URLSearchParams(query);
+                next.set(checkoutParam, checkout);
+                onChange(next, { replace: true });
+            }
+
+            try {
+                await sendOrderPassengers(userId, checkout, draft.passengers, controller.signal);
+                if (controller.signal.aborted) return;
+                setPassengerSubmission(undefined);
+            } catch {
+                if (!controller.signal.aborted) setPassengerSubmission('error');
+                return;
+            } finally {
+                if (passengerRequest.current === controller) passengerRequest.current = null;
+            }
+        }
+
         const id =
             draftId && JSON.stringify(passengerDraft) === JSON.stringify(draft)
                 ? draftId
@@ -419,6 +459,7 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
         setSavedDraft({ id, draft });
         const next = stepQuery('review');
         next.set(reviewDraftParam, id);
+        if (checkout) next.set(checkoutParam, checkout);
         onChange(next);
     }
 
@@ -786,7 +827,8 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                             count={passengers}
                             international={!russianCities.has(trip.to)}
                             initial={passengerDraft}
-                            onComplete={reviewTrip}
+                            submitting={passengerSubmission === 'sending'}
+                            onComplete={(draft) => void reviewTrip(draft)}
                         />
                     )}
                 </div>
@@ -827,9 +869,22 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                     </div>
                     <div className={styles.actions}>
                         {step === 'passengers' ? (
-                            <Button type="submit" form="passenger-details">
-                                Продолжить
-                            </Button>
+                            <>
+                                <Button
+                                    type="submit"
+                                    form="passenger-details"
+                                    disabled={passengerSubmission === 'sending'}
+                                >
+                                    {passengerSubmission === 'sending'
+                                        ? 'Отправляем…'
+                                        : 'Продолжить'}
+                                </Button>
+                                {passengerSubmission === 'error' && (
+                                    <p role="alert">
+                                        Не удалось отправить данные пассажиров. Попробуйте ещё раз.
+                                    </p>
+                                )}
+                            </>
                         ) : (
                             <Button onClick={continueTrip} disabled={!canContinue}>
                                 {editingService ? 'К проверке заказа' : 'Продолжить'}
