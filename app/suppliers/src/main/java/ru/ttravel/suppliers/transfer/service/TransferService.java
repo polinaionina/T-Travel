@@ -31,8 +31,10 @@ import ru.ttravel.suppliers.transfer.repository.TransferFareRepository;
 import ru.ttravel.suppliers.transfer.repository.TransferRouteRepository;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
@@ -60,17 +62,27 @@ public class TransferService {
 
     @Transactional(readOnly = true)
     public OfferResponse offers(OffersRequest request) {
-        if (request.from() == null || request.to() == null
-                || request.dateFrom() == null || request.dateTo() == null
+        if (request.dateFrom() == null || request.dateTo() == null
                 || request.dateFrom().isAfter(request.dateTo())) {
             return new OfferResponse(List.of());
         }
 
-        List<TransferRoute> matchingRoutes = routes
-                .findByFromPointIgnoreCaseAndToPointIgnoreCase(
-                        request.from(),
-                        request.to()
-                );
+        List<TransferRoute> matchingRoutes;
+        if (request.city() != null && !request.city().isBlank()) {
+            Long cityId = parseLong(request.city());
+            if (cityId == null) {
+                return new OfferResponse(List.of());
+            }
+            matchingRoutes = routes.findByCityId(cityId);
+        } else if (request.from() != null && request.to() != null) {
+            matchingRoutes = routes
+                    .findByFromPointIgnoreCaseAndToPointIgnoreCase(
+                            request.from(),
+                            request.to()
+                    );
+        } else {
+            return new OfferResponse(List.of());
+        }
 
         if (matchingRoutes.isEmpty()) {
             return new OfferResponse(List.of());
@@ -97,19 +109,30 @@ public class TransferService {
                         a.getDate(),
                         LocalTime.NOON
                 );
+                OffsetDateTime pickupOffset = pickupDateTime.atOffset(ZoneOffset.UTC);
+                OffsetDateTime arrivalOffset = pickupOffset.plusMinutes(route.getDurationMin());
 
                 TransferOfferId offerId = new TransferOfferId(
                         fare.getId(),
-                        pickupDateTime.atOffset(ZoneOffset.UTC)
+                        pickupOffset
                 );
 
                 TransferOffer details = new TransferOffer(
                         fare.getVehicleClass(),
+                        route.getCityId(),
                         route.getFromPoint(),
                         route.getToPoint(),
-                        pickupDateTime,
+                        null,
+                        null,
+                        a.getDate(),
+                        pickupOffset,
+                        arrivalOffset,
+                        route.getDurationMin(),
                         fare.getCapacity(),
-                        "До четырёх чемоданов"
+                        "До четырёх чемоданов",
+                        fare.getImage(),
+                        fare.getGuestRating(),
+                        fare.getReviewCount()
                 );
 
                 offers.add(new OfferDto<>(
@@ -197,6 +220,17 @@ public class TransferService {
         }
         try {
             return bookings.findById(Long.valueOf(externalBookingId)).orElse(null);
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private Long parseLong(String value) {
+        if (value == null) {
+            return null;
+        }
+        try {
+            return Long.valueOf(value);
         } catch (NumberFormatException e) {
             return null;
         }

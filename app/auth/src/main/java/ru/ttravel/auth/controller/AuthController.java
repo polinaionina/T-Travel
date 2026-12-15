@@ -4,7 +4,9 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
+import ru.ttravel.auth.config.CurrentUser;
 import ru.ttravel.auth.service.AuthService;
+import ru.ttravel.auth.service.JwtService;
 import ru.ttravel.contracts.auth.*;
 
 @RestController
@@ -12,9 +14,11 @@ import ru.ttravel.contracts.auth.*;
 public class AuthController {
 
     private final AuthService authService;
+    private final JwtService jwtService;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, JwtService jwtService) {
         this.authService = authService;
+        this.jwtService = jwtService;
     }
 
     @PostMapping("/register")
@@ -45,5 +49,22 @@ public class AuthController {
             @Valid @RequestBody LogoutRequest request
     ) {
         authService.logout(request);
+    }
+
+    @GetMapping("/profile")
+    public UserDto getProfile(
+            @RequestHeader("Authorization") String authorization
+    ) {
+        Long userId = CurrentUser.id(authorization, jwtService);
+        return authService.getProfile(userId);
+    }
+
+    @PatchMapping("/profile")
+    public UserDto updateProfile(
+            @RequestHeader("Authorization") String authorization,
+            @Valid @RequestBody ProfileUpdateRequest request
+    ) {
+        Long userId = CurrentUser.id(authorization, jwtService);
+        return authService.updateProfile(userId, request);
     }
 }

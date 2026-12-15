@@ -82,14 +82,22 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiError> handleValidation(MethodArgumentNotValidException ex) {
-        String message = ex.getBindingResult()
+        var fieldError = ex.getBindingResult()
                 .getFieldErrors()
                 .stream()
-                .map(error -> error.getField() + ": " + error.getDefaultMessage())
                 .findFirst()
-                .orElse("Некорректные параметры запроса");
+                .orElse(null);
 
-        return error(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", message);
+        if (fieldError == null) {
+            return error(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "Некорректные параметры запроса", null);
+        }
+
+        return error(
+                HttpStatus.BAD_REQUEST,
+                "VALIDATION_ERROR",
+                fieldError.getDefaultMessage(),
+                fieldError.getField()
+        );
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
@@ -144,10 +152,20 @@ public class ApiExceptionHandler {
             String code,
             String message
     ) {
+        return error(status, code, message, null);
+    }
+
+    private ResponseEntity<ApiError> error(
+            HttpStatus status,
+            String code,
+            String message,
+            String field
+    ) {
         return ResponseEntity.status(status).body(
                 new ApiError(
                         code,
                         message == null ? status.getReasonPhrase() : message,
+                        field,
                         Instant.now()
                 )
         );
@@ -156,6 +174,7 @@ public class ApiExceptionHandler {
     public record ApiError(
             String code,
             String message,
+            String field,
             Instant timestamp
     ) {}
 }

@@ -71,6 +71,10 @@ public class Policy {
     @Column(name = "currency", length = 3, nullable = false)
     private String currency;
 
+    /** Number of insured passengers. */
+    @Column(name = "insured_passengers", nullable = false)
+    private Integer insuredPassengers;
+
     @Column(name = "refund_amount")
     private Long refundAmount;
 
@@ -84,11 +88,12 @@ public class Policy {
 
     public Policy(InsuranceProgram program, Long coverageAmount, String activityCode, String options,
                   LocalDate startDate, LocalDate endDate, String requestId,
-                  BookingStatus status, Long totalPrice, String currency) {
+                  BookingStatus status, Long totalPrice, String currency, Integer insuredPassengers) {
         this.program = program; this.coverageAmount = coverageAmount;
         this.activityCode = activityCode; this.options = options;
         this.startDate = startDate; this.endDate = endDate; this.requestId = requestId;
         this.status = status; this.totalPrice = totalPrice; this.currency = currency;
+        this.insuredPassengers = insuredPassengers != null && insuredPassengers > 0 ? insuredPassengers : 1;
         this.createdAt = OffsetDateTime.now(ZoneOffset.UTC);
     }
 
@@ -100,6 +105,7 @@ public class Policy {
     public BookingStatus getStatus() { return status; }
     public Long getTotalPrice() { return totalPrice; }
     public String getCurrency() { return currency; }
+    public Integer getInsuredPassengers() { return insuredPassengers; }
     public Long getRefundAmount() { return refundAmount; }
     public OffsetDateTime getCreatedAt() { return createdAt; }
     public OffsetDateTime getCancelledAt() { return cancelledAt; }

@@ -36,14 +36,34 @@ public class TransferFare {
     @Column(name = "price", nullable = false)
     private Long price;
 
+    /** URL фотографии транспорта. */
+    @Column(name = "image")
+    private String image;
+
+    /** Оценка гостей от 0 до 5. */
+    @Column(name = "guest_rating")
+    private Double guestRating;
+
+    /** Количество отзывов. */
+    @Column(name = "review_count")
+    private Integer reviewCount;
+
     protected TransferFare() {
     }
 
     public TransferFare(TransferRoute route, String vehicleClass, Integer capacity, Long price) {
+        this(route, vehicleClass, capacity, price, null, null, null);
+    }
+
+    public TransferFare(TransferRoute route, String vehicleClass, Integer capacity, Long price,
+                        String image, Double guestRating, Integer reviewCount) {
         this.route = route;
         this.vehicleClass = vehicleClass;
         this.capacity = capacity;
         this.price = price;
+        this.image = image;
+        this.guestRating = guestRating;
+        this.reviewCount = reviewCount;
     }
 
     public Long getId() { return id; }
@@ -56,4 +76,13 @@ public class TransferFare {
     public void setCapacity(Integer capacity) { this.capacity = capacity; }
     public Long getPrice() { return price; }
     public void setPrice(Long price) { this.price = price; }
+
+    public String getImage() { return image; }
+    public void setImage(String image) { this.image = image; }
+
+    public Double getGuestRating() { return guestRating; }
+    public void setGuestRating(Double guestRating) { this.guestRating = guestRating; }
+
+    public Integer getReviewCount() { return reviewCount; }
+    public void setReviewCount(Integer reviewCount) { this.reviewCount = reviewCount; }
 }

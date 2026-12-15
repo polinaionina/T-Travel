@@ -17,6 +17,8 @@ import ru.ttravel.orchestrator.domain.models.ComponentStatus;
 import ru.ttravel.orchestrator.domain.models.ComponentType;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Компонент заказа: перелёт, гостиница, страховка или трансфер.
@@ -67,6 +69,11 @@ public class OrderComponent {
     @Column(name = "external_booking_id")
     private String externalBookingId;
 
+    /** Участки маршрута для перелёта или трансфера (туда/обратно). */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "items")
+    private List<ComponentItem> items = new ArrayList<>();
+
     protected OrderComponent() {
     }
 
@@ -115,4 +122,20 @@ public class OrderComponent {
     public Instant getDeadlineAt() { return deadlineAt; }
     public String getOfferSnapshot() { return offerSnapshot; }
     public String getExternalBookingId() { return externalBookingId; }
+    public List<ComponentItem> getItems() { return items; }
+    public void setItems(List<ComponentItem> items) { this.items = items; }
+
+    /**
+     * Участок маршрута внутри компонента (например, перелёт туда или обратно).
+     */
+    public record ComponentItem(
+            Long id,
+            String direction,
+            String offerId,
+            Integer passengers,
+            ComponentStatus status,
+            Long price,
+            String currency,
+            String externalBookingId
+    ) {}
 }

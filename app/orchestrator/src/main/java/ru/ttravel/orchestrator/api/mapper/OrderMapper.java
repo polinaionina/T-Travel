@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Component;
 
 import ru.ttravel.contracts.offer.OfferType;
+import ru.ttravel.contracts.order.ComponentItemDto;
 import ru.ttravel.contracts.order.OrderComponentDto;
 import ru.ttravel.contracts.order.OrderDto;
 import ru.ttravel.orchestrator.domain.data.ComponentAttempt;
@@ -36,14 +37,22 @@ public class OrderMapper {
     public OrderDto toDto(TripOrder order) {
         List<OrderComponent> active = order.activeComponents();
 
-        String actionRequiredFor = active.stream()
-                .filter(component ->
-                        component.getStatus() == ComponentStatus.FAILED
-                                || component.getStatus() == ComponentStatus.CANCELLED
-                )
-                .min(Comparator.comparingLong(OrderComponent::getStepNo))
-                .map(component -> component.getType().name())
-                .orElse(null);
+        String actionRequiredFor = order.getActionRequiredFor();
+        Long actionRequiredComponentId = order.getActionRequiredComponentId();
+
+        if (actionRequiredFor == null) {
+            OrderComponent failed = active.stream()
+                    .filter(component ->
+                            component.getStatus() == ComponentStatus.FAILED
+                                    || component.getStatus() == ComponentStatus.CANCELLED
+                    )
+                    .min(Comparator.comparingLong(OrderComponent::getStepNo))
+                    .orElse(null);
+            if (failed != null) {
+                actionRequiredFor = failed.getType().name();
+                actionRequiredComponentId = failed.getId();
+            }
+        }
 
         Instant holdUntil = active.stream()
                 .filter(component -> component.getStatus() == ComponentStatus.RESERVED)
@@ -60,6 +69,11 @@ public class OrderMapper {
                 order.getCurrency(),
                 order.getFailureReason(),
                 actionRequiredFor,
+                actionRequiredComponentId,
+                order.getTitle(),
+                order.getDestination(),
+                order.getDateFrom(),
+                order.getDateTo(),
                 holdUntil == null ? null : holdUntil.atOffset(ZoneOffset.UTC),
                 order.getCreatedAt().atOffset(ZoneOffset.UTC),
                 order.getUpdatedAt().atOffset(ZoneOffset.UTC),
@@ -96,7 +110,25 @@ public class OrderMapper {
                         : component.getDeadlineAt().atOffset(ZoneOffset.UTC),
                 parseOfferSnapshot(component.getOfferSnapshot()),
                 attemptsCount,
-                lastError
+                lastError,
+                component.getItems() == null
+                        ? null
+                        : component.getItems().stream()
+                                .map(this::toComponentItemDto)
+                                .toList()
+        );
+    }
+
+    private ComponentItemDto toComponentItemDto(OrderComponent.ComponentItem item) {
+        return new ComponentItemDto(
+                item.id(),
+                item.direction(),
+                item.offerId(),
+                item.passengers(),
+                item.status() == null ? null : item.status().name(),
+                item.price(),
+                item.currency(),
+                item.externalBookingId()
         );
     }
 

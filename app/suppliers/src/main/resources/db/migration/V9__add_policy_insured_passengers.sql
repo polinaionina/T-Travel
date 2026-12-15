@@ -1,0 +1,2 @@
+ALTER TABLE policy
+    ADD COLUMN IF NOT EXISTS insured_passengers INTEGER NOT NULL DEFAULT 1;

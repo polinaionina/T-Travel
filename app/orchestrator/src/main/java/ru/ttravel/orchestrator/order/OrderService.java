@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
+import java.util.List;
 import java.util.Set;
 
 import org.slf4j.Logger;
@@ -58,7 +59,9 @@ public class OrderService {
     }
 
     @Transactional
-    public CreateOrderResult createOrder(Long userId, String idempotencyKey)
+    public CreateOrderResult createOrder(Long userId, String idempotencyKey,
+                                         String title, String destination,
+                                         java.time.LocalDate dateFrom, java.time.LocalDate dateTo)
             throws OrchestratorException {
 
         var existing = idempotencyService.findExistingOrder(userId, idempotencyKey);
@@ -70,14 +73,18 @@ public class OrderService {
         userService.ensureUserExists(userId);
 
         String requestHash = idempotencyService.calculateHash(
-                userId.toString()
+                userId + "|" + title + "|" + destination + "|" + dateFrom + "|" + dateTo
         );
 
         TripOrder order = new TripOrder(
                 userId,
                 "RUB",
                 idempotencyKey,
-                requestHash
+                requestHash,
+                title,
+                destination,
+                dateFrom,
+                dateTo
         );
 
         TripOrder savedOrder = orderRepository.save(order);
@@ -129,16 +136,47 @@ public class OrderService {
         @NotNull String idempotencyKey,
         @NotNull String requestHash
     ) throws OrchestratorException {
+        return createOrder(userId, currency, idempotencyKey, requestHash,
+                null, null, null, null);
+    }
+
+    /**
+     * Создаёт новый заказ с проверкой идемпотентности и данными поездки.
+     *
+     * @param userId идентификатор пользователя
+     * @param currency валюта заказа
+     * @param idempotencyKey ключ идемпотентности
+     * @param requestHash хеш исходного запроса
+     * @param title название поездки
+     * @param destination пункт назначения
+     * @param dateFrom дата начала поездки
+     * @param dateTo дата окончания поездки
+     * @return созданный или ранее существующий заказ
+     */
+    public TripOrder createOrder(
+        @NotNull Long userId,
+        @NotNull String currency,
+        @NotNull String idempotencyKey,
+        @NotNull String requestHash,
+        String title,
+        String destination,
+        java.time.LocalDate dateFrom,
+        java.time.LocalDate dateTo
+    ) throws OrchestratorException {
         var order = idempotencyService.checkIdempotency(userId, idempotencyKey, requestHash);
         if (order.isPresent()) {
             return order.get();
         }
-        
+
         TripOrder newOrder = new TripOrder(
                 userId,
                 currency,
                 idempotencyKey,
-                requestHash
+                requestHash,
+                title,
+                destination,
+                dateFrom,
+                dateTo
         );
 
         TripOrder savedOrder = orderRepository.save(newOrder);
@@ -251,4 +289,91 @@ public class OrderService {
                 "Заказ отменён пользователем"
         );
     }
+
+    /**
+     * Сохраняет или заменяет данные пассажиров и контакты заказа.
+     *
+     * @param orderId идентификатор заказа
+     * @param userId идентификатор владельца
+     * @param passengers список пассажиров
+     * @param contacts контакты заказа
+     */
+    @Transactional
+    public void savePassengers(
+            Long orderId,
+            Long userId,
+            List<ru.ttravel.contracts.booking.PassengerDto> passengers,
+            ru.ttravel.contracts.booking.PassengerListRequest.Contacts contacts
+    ) throws OrchestratorException {
+        TripOrder order = getOrder(orderId, userId);
+
+        if (passengers != null) {
+            order.setPassengers(passengers.stream()
+                    .map(p -> new TripOrder.Passenger(
+                            p.firstName(),
+                            p.lastName(),
+                            p.middleName(),
+                            p.birthDate(),
+                            p.citizenship(),
+                            p.documentType(),
+                            p.documentNumber(),
+                            p.documentExpiry(),
+                            p.gender() != null ? p.gender().name() : null,
+                            p.comment()
+                    ))
+                    .toList());
+        } else {
+            order.setPassengers(List.of());
+        }
+
+        if (contacts != null) {
+            order.setContactEmail(contacts.email());
+            order.setContactPhone(contacts.phone());
+        }
+
+        orderRepository.save(order);
+    }
+
+    /**
+     * Возвращает пассажиров и контакты заказа.
+     */
+    @Transactional(readOnly = true)
+    public PassengerData getPassengers(Long orderId, Long userId)
+            throws OrchestratorException {
+        TripOrder order = getOrder(orderId, userId);
+
+        List<ru.ttravel.contracts.booking.PassengerDto> passengers = order.getPassengers() == null
+                ? List.of()
+                : order.getPassengers().stream()
+                        .map(p -> new ru.ttravel.contracts.booking.PassengerDto(
+                                p.firstName(),
+                                p.lastName(),
+                                p.middleName(),
+                                p.birthDate(),
+                                p.citizenship(),
+                                p.documentType(),
+                                p.documentNumber(),
+                                p.documentExpiry(),
+                                p.gender() != null
+                                        ? ru.ttravel.contracts.booking.PassengerGender.valueOf(p.gender())
+                                        : null,
+                                p.comment()
+                        ))
+                        .toList();
+
+        ru.ttravel.contracts.booking.PassengerListResponse.Contacts contacts =
+                order.getContactEmail() == null && order.getContactPhone() == null
+                        ? null
+                        : new ru.ttravel.contracts.booking.PassengerListResponse.Contacts(
+                                order.getContactEmail(),
+                                order.getContactPhone()
+                        );
+
+        return new PassengerData(passengers, contacts);
+    }
+
+    public record PassengerData(
+            List<ru.ttravel.contracts.booking.PassengerDto> passengers,
+            ru.ttravel.contracts.booking.PassengerListResponse.Contacts contacts
+    ) {}
 }

@@ -7,6 +7,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import ru.ttravel.contracts.order.OrderDto;
+import ru.ttravel.contracts.order.SelectComponentRequest;
 import ru.ttravel.contracts.supplier.models.SupplierOperationStatus;
 import ru.ttravel.contracts.supplier.request.CancelRequest;
 import ru.ttravel.contracts.supplier.request.ReserveRequest;
@@ -15,6 +16,7 @@ import ru.ttravel.orchestrator.api.mapper.OrderMapper;
 import ru.ttravel.orchestrator.booking.ComponentProcessor;
 import ru.ttravel.orchestrator.domain.data.ComponentAttempt;
 import ru.ttravel.orchestrator.domain.data.OrderComponent;
+import ru.ttravel.orchestrator.domain.data.OrderComponent.ComponentItem;
 import ru.ttravel.orchestrator.domain.data.TripOrder;
 import ru.ttravel.orchestrator.domain.exceptions.ComponentNotFoundException;
 import ru.ttravel.orchestrator.domain.exceptions.InvalidRequestException;
@@ -35,6 +37,8 @@ import ru.ttravel.orchestrator.providers.exceptions.SupplierTimeoutException;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -76,12 +80,76 @@ public class ComponentSelectionService {
         this.transactionTemplate = new TransactionTemplate(transactionManager);
     }
 
+    public OrderDto deleteComponent(Long orderId, Long userId, Long componentId)
+            throws OrchestratorException {
+        TripOrder order = orderRepository.findWithComponentsById(orderId)
+                .orElseThrow(() -> new OrderNotFoundException(orderId));
+
+        if (!order.getUserId().equals(userId)) {
+            throw new OrderNotFoundException(orderId);
+        }
+
+        OrderStatus status = order.getStatus();
+        if (status != OrderStatus.DRAFT && status != OrderStatus.ACTION_REQUIRED) {
+            throw new InvalidRequestException(
+                    "Нельзя удалить услугу в статусе " + status
+            );
+        }
+
+        OrderComponent component = order.getComponents().stream()
+                .filter(c -> c.getId().equals(componentId))
+                .findFirst()
+                .orElseThrow(() -> new ComponentNotFoundException(componentId));
+
+        if (component.getStatus() == ComponentStatus.CANCELLED
+                || component.getStatus() == ComponentStatus.PENDING
+                || component.getStatus() == ComponentStatus.FAILED) {
+            // already deleted or never reserved
+            return orderMapper.toDto(order);
+        }
+
+        ComponentAttempt cancelAttempt = beginCancel(component.getId());
+
+        if (component.getItems() != null && !component.getItems().isEmpty()) {
+            for (ComponentItem item : component.getItems()) {
+                if (item.externalBookingId() == null) {
+                    continue;
+                }
+                CancelRequest cancelRequest = new CancelRequest(
+                        order.getId(),
+                        component.getId(),
+                        item.externalBookingId(),
+                        order.getId() + ":" + component.getId() + ":" + item.offerId() + ":CANCEL"
+                );
+                supplierClient.cancel(component.getType().name(), cancelRequest);
+            }
+        } else if (component.getExternalBookingId() != null) {
+            CancelRequest cancelRequest = new CancelRequest(
+                    order.getId(),
+                    component.getId(),
+                    component.getExternalBookingId(),
+                    order.getId() + ":" + component.getId() + ":CANCEL"
+            );
+            supplierClient.cancel(component.getType().name(), cancelRequest);
+        }
+
+        finishCancel(component.getId(), cancelAttempt, AttemptResult.SUCCESS, null);
+
+        TripOrder updated = orderRepository.findWithComponentsById(orderId)
+                .orElseThrow(() -> new OrderNotFoundException(orderId));
+        updated.recalculateTotal();
+        orderRepository.save(updated);
+
+        return orderMapper.toDto(updated);
+    }
+
     public OrderDto selectComponent(
             Long orderId,
             Long userId,
             ComponentType type,
             String offerId,
-            Object offerSnapshot
+            Object offerSnapshot,
+            List<SelectComponentRequest.SelectComponentItemRequest> items
     ) throws OrchestratorException {
 
         TripOrder order = orderRepository.findWithComponentsById(orderId)
@@ -98,86 +166,127 @@ public class ComponentSelectionService {
             );
         }
 
+        List<ItemSelection> selections = buildSelections(type, offerId, items);
+
         // 1) Отмена прежнего компонента этого типа (внешний вызов — вне транзакции).
         cancelPreviousIfNeeded(order, type);
 
         // 2) Создание нового компонента и старт резервирования (короткая транзакция).
-        PrepareResult prepared = beginReserve(order, type, offerId, offerSnapshot);
+        PrepareResult prepared = beginReserve(order, type, selections, offerSnapshot);
 
-        // 3) Резервирование у поставщика — вне транзакции.
-        String requestId = order.getId() + ":" + prepared.componentId() + ":RESERVE";
-        ReserveRequest reserveRequest = new ReserveRequest(
-                order.getId(),
-                prepared.componentId(),
-                offerId,
-                requestId
-        );
+        // 3) Последовательное резервирование участков у поставщика — вне транзакции.
+        List<ReservedItem> reserved = new ArrayList<>();
+        for (int i = 0; i < selections.size(); i++) {
+            ItemSelection selection = selections.get(i);
+            String requestId = order.getId() + ":" + prepared.componentId() + ":" + i + ":RESERVE";
+            ReserveRequest reserveRequest = new ReserveRequest(
+                    order.getId(),
+                    prepared.componentId(),
+                    selection.offerId(),
+                    requestId,
+                    selection.passengers()
+            );
 
-        ReserveResponse response;
-        try {
-            response = supplierClient.reserve(type.name(), reserveRequest);
-        } catch (SupplierTimeoutException e) {
-            finishReserve(
-                    prepared.componentId(),
-                    prepared.attempt(),
-                    AttemptResult.TIMEOUT,
-                    null,
-                    e.getMessage()
-            );
-            throw new SupplierUnavailableException("Поставщик не ответил вовремя");
-        } catch (SupplierRejectedException e) {
-            String reason = e.getSupplierError() != null
-                    ? e.getSupplierError().message()
-                    : "Предложение недоступно";
-            finishReserve(
-                    prepared.componentId(),
-                    prepared.attempt(),
-                    AttemptResult.FAILED,
-                    null,
-                    reason
-            );
-            throw new OfferUnavailableException(reason);
-        } catch (SupplierException e) {
-            finishReserve(
-                    prepared.componentId(),
-                    prepared.attempt(),
-                    AttemptResult.FAILED,
-                    null,
-                    e.getMessage()
-            );
-            throw new SupplierUnavailableException("Ошибка при обращении к поставщику");
+            ReserveResponse response;
+            try {
+                response = supplierClient.reserve(type.name(), reserveRequest);
+            } catch (SupplierTimeoutException e) {
+                rollbackReserved(orderId, type, reserved);
+                finishReserve(
+                        prepared.componentId(),
+                        prepared.attempt(),
+                        AttemptResult.TIMEOUT,
+                        null,
+                        e.getMessage()
+                );
+                throw new SupplierUnavailableException("Поставщик не ответил вовремя");
+            } catch (SupplierRejectedException e) {
+                rollbackReserved(orderId, type, reserved);
+                String reason = e.getSupplierError() != null
+                        ? e.getSupplierError().message()
+                        : "Предложение недоступно";
+                finishReserve(
+                        prepared.componentId(),
+                        prepared.attempt(),
+                        AttemptResult.FAILED,
+                        null,
+                        reason
+                );
+                throw new OfferUnavailableException(reason);
+            } catch (SupplierException e) {
+                rollbackReserved(orderId, type, reserved);
+                finishReserve(
+                        prepared.componentId(),
+                        prepared.attempt(),
+                        AttemptResult.FAILED,
+                        null,
+                        e.getMessage()
+                );
+                throw new SupplierUnavailableException("Ошибка при обращении к поставщику");
+            }
+
+            if (response.operationStatus() != SupplierOperationStatus.SUCCESS
+                    || response.externalBookingId() == null) {
+                rollbackReserved(orderId, type, reserved);
+                String reason = response.error() != null
+                        ? response.error().message()
+                        : "Предложение недоступно";
+                finishReserve(
+                        prepared.componentId(),
+                        prepared.attempt(),
+                        AttemptResult.FAILED,
+                        null,
+                        reason
+                );
+                throw new OfferUnavailableException(reason);
+            }
+
+            reserved.add(new ReservedItem(
+                    selection,
+                    response.externalBookingId(),
+                    response.price() != null ? response.price() : 0L
+            ));
         }
 
-        if (response.operationStatus() != SupplierOperationStatus.SUCCESS
-                || response.externalBookingId() == null) {
-
-            String reason = response.error() != null
-                    ? response.error().message()
-                    : "Предложение недоступно";
-
-            finishReserve(
-                    prepared.componentId(),
-                    prepared.attempt(),
-                    AttemptResult.FAILED,
-                    null,
-                    reason
-            );
-
-            throw new OfferUnavailableException(reason);
-        }
-
-        long priceKopecks = response.price() != null ? response.price() : 0L;
         completeReserveSuccess(
                 orderId,
                 prepared.componentId(),
                 prepared.attempt(),
-                response.externalBookingId(),
-                priceKopecks
+                reserved
         );
 
         TripOrder updated = orderRepository.findWithComponentsById(orderId)
                 .orElseThrow(() -> new OrderNotFoundException(orderId));
         return orderMapper.toDto(updated);
+    }
+
+    private List<ItemSelection> buildSelections(
+            ComponentType type,
+            String offerId,
+            List<SelectComponentRequest.SelectComponentItemRequest> items
+    ) throws InvalidRequestException {
+        if (items != null && !items.isEmpty()) {
+            if (type != ComponentType.FLIGHT && type != ComponentType.TRANSFER) {
+                throw new InvalidRequestException(
+                        "Многокомпонентный выбор поддерживается только для перелётов и трансферов"
+                );
+            }
+            return items.stream()
+                    .map(item -> new ItemSelection(
+                            item.direction(),
+                            item.offerId(),
+                            item.passengers() != null && item.passengers() > 0
+                                    ? item.passengers()
+                                    : 1
+                    ))
+                    .toList();
+        }
+
+        if (offerId == null || offerId.isBlank()) {
+            throw new InvalidRequestException("Необходимо указать offerId или items");
+        }
+
+        return List.of(new ItemSelection("OUTBOUND", offerId, 1));
     }
 
     /**
@@ -186,7 +295,7 @@ public class ComponentSelectionService {
     private PrepareResult beginReserve(
             TripOrder order,
             ComponentType type,
-            String offerId,
+            List<ItemSelection> selections,
             Object offerSnapshot
     ) throws OrchestratorException {
         try {
@@ -197,9 +306,23 @@ public class ComponentSelectionService {
                             type,
                             0L,
                             order.getCurrency(),
-                            offerId,
+                            selections.get(0).offerId(),
                             snapshotJson
                     );
+
+                    List<ComponentItem> initialItems = selections.stream()
+                            .map(s -> new ComponentItem(
+                                    null,
+                                    s.direction(),
+                                    s.offerId(),
+                                    s.passengers(),
+                                    ComponentStatus.PENDING,
+                                    0L,
+                                    order.getCurrency(),
+                                    null
+                            ))
+                            .toList();
+                    component.setItems(initialItems);
 
                     order.addComponent(component);
                     componentRepository.save(component);
@@ -247,14 +370,13 @@ public class ComponentSelectionService {
     }
 
     /**
-     * Фиксирует успешное резервирование и пересчитывает стоимость заказа.
+     * Фиксирует успешное резервирование всех участков и пересчитывает стоимость заказа.
      */
     private void completeReserveSuccess(
             Long orderId,
             Long componentId,
             ComponentAttempt attempt,
-            String externalBookingId,
-            long priceKopecks
+            List<ReservedItem> reserved
     ) throws OrchestratorException {
         try {
             transactionTemplate.executeWithoutResult(status -> {
@@ -262,8 +384,25 @@ public class ComponentSelectionService {
                     OrderComponent component = componentRepository.findById(componentId)
                             .orElseThrow(() -> new ComponentNotFoundException(componentId));
 
-                    component.setPrice(priceKopecks);
-                    component.setExternalBookingId(externalBookingId);
+                    long totalPrice = 0L;
+                    List<ComponentItem> updatedItems = new ArrayList<>();
+                    long nextItemId = 1L;
+                    for (ReservedItem r : reserved) {
+                        totalPrice += r.price();
+                        updatedItems.add(new ComponentItem(
+                                nextItemId++,
+                                r.selection().direction(),
+                                r.selection().offerId(),
+                                r.selection().passengers(),
+                                ComponentStatus.RESERVED,
+                                r.price(),
+                                component.getCurrency(),
+                                r.externalBookingId()
+                        ));
+                    }
+
+                    component.setPrice(totalPrice);
+                    component.setItems(updatedItems);
                     component.setDeadlineAt(
                             Instant.now().plus(HOLD_MINUTES, ChronoUnit.MINUTES)
                     );
@@ -273,7 +412,7 @@ public class ComponentSelectionService {
                             componentId,
                             attempt,
                             AttemptResult.SUCCESS,
-                            externalBookingId,
+                            reserved.isEmpty() ? null : reserved.get(0).externalBookingId(),
                             null
                     );
 
@@ -287,6 +426,27 @@ public class ComponentSelectionService {
             });
         } catch (CheckedFailure e) {
             throw e.orchestratorCause;
+        }
+    }
+
+    private void rollbackReserved(
+            Long orderId,
+            ComponentType type,
+            List<ReservedItem> reserved
+    ) {
+        for (ReservedItem item : reserved) {
+            try {
+                CancelRequest cancelRequest = new CancelRequest(
+                        orderId,
+                        null,
+                        item.externalBookingId(),
+                        orderId + ":" + item.selection().offerId() + ":CANCEL"
+                );
+                supplierClient.cancel(type.name(), cancelRequest);
+            } catch (Exception e) {
+                // Лучшее, что можно сделать при неудачном откате — залогировать.
+                // Компонент в итоге получит FAILED и потребует ручного вмешательства.
+            }
         }
     }
 
@@ -310,35 +470,66 @@ public class ComponentSelectionService {
             return;
         }
 
-        if (previous.getExternalBookingId() == null) {
+        if (previous.getExternalBookingId() == null
+                && (previous.getItems() == null || previous.getItems().isEmpty())) {
             return;
         }
 
         ComponentAttempt cancelAttempt = beginCancel(previous.getId());
 
-        CancelRequest cancelRequest = new CancelRequest(
-                order.getId(),
-                previous.getId(),
-                previous.getExternalBookingId(),
-                order.getId() + ":" + previous.getId() + ":CANCEL"
-        );
-
         try {
-            supplierClient.cancel(type.name(), cancelRequest);
-        } catch (SupplierTimeoutException | SupplierException e) {
-            finishCancel(
-                    previous.getId(),
-                    cancelAttempt,
-                    AttemptResult.TIMEOUT,
-                    e.getMessage()
-            );
-            throw new SupplierUnavailableException(
-                    "Не удалось отменить предыдущее предложение, попробуйте позже"
-            );
-        }
+            if (previous.getItems() != null && !previous.getItems().isEmpty()) {
+                for (ComponentItem item : previous.getItems()) {
+                    if (item.externalBookingId() == null) {
+                        continue;
+                    }
+                    CancelRequest cancelRequest = new CancelRequest(
+                            order.getId(),
+                            previous.getId(),
+                            item.externalBookingId(),
+                            order.getId() + ":" + previous.getId() + ":" + item.offerId() + ":CANCEL"
+                    );
+                    try {
+                        supplierClient.cancel(type.name(), cancelRequest);
+                    } catch (SupplierTimeoutException | SupplierException e) {
+                        finishCancel(
+                                previous.getId(),
+                                cancelAttempt,
+                                AttemptResult.TIMEOUT,
+                                e.getMessage()
+                        );
+                        throw new SupplierUnavailableException(
+                                "Не удалось отменить предыдущее предложение, попробуйте позже"
+                        );
+                    }
+                }
+            } else if (previous.getExternalBookingId() != null) {
+                CancelRequest cancelRequest = new CancelRequest(
+                        order.getId(),
+                        previous.getId(),
+                        previous.getExternalBookingId(),
+                        order.getId() + ":" + previous.getId() + ":CANCEL"
+                );
+                try {
+                    supplierClient.cancel(type.name(), cancelRequest);
+                } catch (SupplierTimeoutException | SupplierException e) {
+                    finishCancel(
+                            previous.getId(),
+                            cancelAttempt,
+                            AttemptResult.TIMEOUT,
+                            e.getMessage()
+                    );
+                    throw new SupplierUnavailableException(
+                            "Не удалось отменить предыдущее предложение, попробуйте позже"
+                    );
+                }
+            }
 
-        finishCancel(previous.getId(), cancelAttempt, AttemptResult.SUCCESS, null);
-        recalculateTotal(order.getId());
+            finishCancel(previous.getId(), cancelAttempt, AttemptResult.SUCCESS, null);
+            recalculateTotal(order.getId());
+        } catch (OrchestratorException e) {
+            throw e;
+        }
     }
 
     private ComponentAttempt beginCancel(Long componentId) throws OrchestratorException {
@@ -403,6 +594,12 @@ public class ComponentSelectionService {
     }
 
     private record PrepareResult(Long componentId, ComponentAttempt attempt) {
+    }
+
+    private record ItemSelection(String direction, String offerId, int passengers) {
+    }
+
+    private record ReservedItem(ItemSelection selection, String externalBookingId, long price) {
     }
 
     /**

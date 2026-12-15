@@ -61,6 +61,15 @@ public class TransferReserveTx {
             return failed("OFFER_UNAVAILABLE", "Offer not found: " + offer.fareId());
         }
 
+        int passengers = request.passengers() != null && request.passengers() > 0
+                ? request.passengers()
+                : 1;
+
+        if (fare.getCapacity() < passengers) {
+            return failed("OFFER_UNAVAILABLE",
+                    "Vehicle capacity " + fare.getCapacity() + " is less than passengers " + passengers);
+        }
+
         if (availability.takeVehicle(offer.fareId(), offer.pickupAt().toLocalDate()) == 0) {
             return failed("OFFER_UNAVAILABLE", "No free vehicles for this date");
         }
@@ -69,7 +78,7 @@ public class TransferReserveTx {
         TransferFare managedFare = fares.getReferenceById(offer.fareId());
         Booking booking = bookings.saveAndFlush(new Booking(
                 managedFare, offer.pickupAt(), request.requestId(),
-                BookingStatus.RESERVED, managedFare.getPrice()));
+                BookingStatus.RESERVED, managedFare.getPrice(), passengers));
 
         return new ReserveResponse(
                 SupplierOperationStatus.SUCCESS,

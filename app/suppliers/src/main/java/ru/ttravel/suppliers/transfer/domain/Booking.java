@@ -45,6 +45,10 @@ public class Booking {
     @Column(name = "price", nullable = false)
     private Long price;
 
+    /** Number of passengers. */
+    @Column(name = "passengers", nullable = false)
+    private Integer passengers;
+
     @Column(name = "created_at", nullable = false)
     private OffsetDateTime createdAt;
 
@@ -55,12 +59,13 @@ public class Booking {
     }
 
     public Booking(TransferFare fare, OffsetDateTime pickupAt, String requestId,
-                   BookingStatus status, Long price) {
+                   BookingStatus status, Long price, Integer passengers) {
         this.fare = fare;
         this.pickupAt = pickupAt;
         this.requestId = requestId;
         this.status = status;
         this.price = price;
+        this.passengers = passengers != null && passengers > 0 ? passengers : 1;
         this.createdAt = OffsetDateTime.now(ZoneOffset.UTC);
     }
 
@@ -70,6 +75,7 @@ public class Booking {
     public String getRequestId() { return requestId; }
     public BookingStatus getStatus() { return status; }
     public Long getPrice() { return price; }
+    public Integer getPassengers() { return passengers; }
     public OffsetDateTime getCreatedAt() { return createdAt; }
     public OffsetDateTime getCancelledAt() { return cancelledAt; }
 

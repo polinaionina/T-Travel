@@ -11,7 +11,12 @@ import ru.ttravel.contracts.supplier.request.ConfirmRequest;
 import ru.ttravel.contracts.supplier.response.ConfirmResponse;
 import ru.ttravel.orchestrator.domain.data.ComponentAttempt;
 import ru.ttravel.orchestrator.domain.data.OrderComponent;
+import ru.ttravel.orchestrator.domain.data.OrderComponent.ComponentItem;
 import ru.ttravel.orchestrator.domain.data.TripOrder;
+import ru.ttravel.orchestrator.domain.models.ComponentStatus;
+
+import java.util.ArrayList;
+import java.util.List;
 import ru.ttravel.orchestrator.domain.exceptions.OrchestratorException;
 import ru.ttravel.orchestrator.domain.models.AttemptOperation;
 import ru.ttravel.orchestrator.domain.models.AttemptResult;
@@ -42,6 +47,84 @@ public class ConfirmAttemptProcessor {
     private final SupplierClient supplierClient;
     private final BookingService bookingService;
     private final PaymentService paymentService;
+
+    private record ConfirmItemsResult(AttemptResult result, String reason) {
+    }
+
+    private ConfirmItemsResult confirmItems(
+            TripOrder order,
+            OrderComponent component,
+            ComponentAttempt attempt
+    ) {
+        boolean anyFailed = false;
+        boolean anyTimeout = false;
+        String failureReason = null;
+        List<ComponentItem> updatedItems = new ArrayList<>();
+
+        for (int i = 0; i < component.getItems().size(); i++) {
+            ComponentItem item = component.getItems().get(i);
+            if (item.externalBookingId() == null) {
+                updatedItems.add(item);
+                continue;
+            }
+
+            ConfirmRequest request = new ConfirmRequest(
+                    order.getId(),
+                    component.getId(),
+                    item.externalBookingId(),
+                    attempt.getRequestId() + ":" + i
+            );
+
+            try {
+                ConfirmResponse response = supplierClient.confirm(
+                        component.getType().name(),
+                        request
+                );
+
+                if (response.status() == SupplierOperationStatus.SUCCESS) {
+                    updatedItems.add(new ComponentItem(
+                            item.id(),
+                            item.direction(),
+                            item.offerId(),
+                            item.passengers(),
+                            ComponentStatus.CONFIRMED,
+                            item.price(),
+                            item.currency(),
+                            item.externalBookingId()
+                    ));
+                } else {
+                    anyFailed = true;
+                    failureReason = response.error() != null
+                            ? response.error().message()
+                            : "Подтверждение участка отклонено поставщиком";
+                    updatedItems.add(item);
+                }
+            } catch (SupplierTimeoutException e) {
+                anyTimeout = true;
+                failureReason = e.getMessage();
+                updatedItems.add(item);
+            } catch (SupplierRejectedException e) {
+                anyFailed = true;
+                failureReason = e.getMessage();
+                updatedItems.add(item);
+            } catch (SupplierException e) {
+                anyTimeout = true;
+                failureReason = e.getMessage();
+                updatedItems.add(item);
+            }
+        }
+
+        component.setItems(updatedItems);
+        componentRepository.save(component);
+
+        if (anyTimeout) {
+            return new ConfirmItemsResult(AttemptResult.TIMEOUT, failureReason);
+        }
+        if (anyFailed) {
+            return new ConfirmItemsResult(AttemptResult.FAILED, failureReason);
+        }
+        return new ConfirmItemsResult(AttemptResult.SUCCESS, null);
+    }
 
     public ConfirmAttemptProcessor(
             ComponentAttemptRepository attemptRepository,
@@ -89,30 +172,35 @@ public class ConfirmAttemptProcessor {
         log.info("Processing confirm attempt: orderId={}, componentId={}",
                 order.getId(), component.getId());
 
-        ConfirmRequest request = new ConfirmRequest(
-                order.getId(),
-                component.getId(),
-                component.getExternalBookingId(),
-                attempt.getRequestId()
-        );
-
         AttemptResult result;
         String reason;
 
         try {
-            ConfirmResponse response = supplierClient.confirm(
-                    component.getType().name(),
-                    request
-            );
-
-            if (response.status() == SupplierOperationStatus.SUCCESS) {
-                result = AttemptResult.SUCCESS;
-                reason = null;
+            if (component.getItems() != null && !component.getItems().isEmpty()) {
+                var confirmResult = confirmItems(order, component, attempt);
+                result = confirmResult.result();
+                reason = confirmResult.reason();
             } else {
-                result = AttemptResult.FAILED;
-                reason = response.error() != null
-                        ? response.error().message()
-                        : "Подтверждение отклонено поставщиком";
+                ConfirmRequest request = new ConfirmRequest(
+                        order.getId(),
+                        component.getId(),
+                        component.getExternalBookingId(),
+                        attempt.getRequestId()
+                );
+                ConfirmResponse response = supplierClient.confirm(
+                        component.getType().name(),
+                        request
+                );
+
+                if (response.status() == SupplierOperationStatus.SUCCESS) {
+                    result = AttemptResult.SUCCESS;
+                    reason = null;
+                } else {
+                    result = AttemptResult.FAILED;
+                    reason = response.error() != null
+                            ? response.error().message()
+                            : "Подтверждение отклонено поставщиком";
+                }
             }
         } catch (SupplierTimeoutException e) {
             result = AttemptResult.TIMEOUT;

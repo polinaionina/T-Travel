@@ -7,8 +7,10 @@ public record PassengerDto(
         String lastName,
         String middleName,
         LocalDate birthDate,
+        String citizenship,
         String documentType,
         String documentNumber,
+        LocalDate documentExpiry,
         PassengerGender gender,
         String comment
 ) {}

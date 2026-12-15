@@ -56,6 +56,10 @@ public class Booking {
     @Column(name = "price", nullable = false)
     private Long price;
 
+    /** Number of reserved seats. */
+    @Column(name = "passengers", nullable = false)
+    private Integer passengers;
+
     /** The moment the booking is created in UTC. It is set in the constructor and cannot be changed. */
     @Column(name = "created_at", nullable = false)
     private OffsetDateTime createdAt;
@@ -78,13 +82,14 @@ public class Booking {
      * @param price     the actual price at the time of booking
      */
     public Booking(FlightFare fare, String offerId, String requestId,
-                   BookingStatus status, Long price) {
+                   BookingStatus status, Long price, Integer passengers) {
         this.fare = fare;
         this.offerId = offerId;
         this.requestId = requestId;
         this.status = status;
         this.price = price;
-        this.createdAt = OffsetDateTime.now(ZoneOffset.UTC);;
+        this.passengers = passengers != null && passengers > 0 ? passengers : 1;
+        this.createdAt = OffsetDateTime.now(ZoneOffset.UTC);
     }
 
     public Long getId() {
@@ -129,6 +134,14 @@ public class Booking {
 
     public void setPrice(Long price) {
         this.price = price;
+    }
+
+    public Integer getPassengers() {
+        return passengers;
+    }
+
+    public void setPassengers(Integer passengers) {
+        this.passengers = passengers;
     }
 
     public OffsetDateTime getCreatedAt() {
