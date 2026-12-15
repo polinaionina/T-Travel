@@ -2,31 +2,40 @@ package ru.ttravel.suppliers.insurance.service;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 
-public record InsuranceOfferId(Long programId, LocalDate startDate, LocalDate endDate, Integer passengers) {
+public record InsuranceOfferId(Long programId, Long coverageAmount, String activity,
+                               LocalDate start, LocalDate end, List<String> options) {
 
-    private static final String PREFIX = "in";
+    private static final String PREFIX = "ins";
 
     public static InsuranceOfferId parse(String value) {
         if (value == null) {
             return null;
         }
         String[] p = value.split("_", -1);
-        if (p.length < 4 || !PREFIX.equals(p[0])) {
+        if (p.length != 7 || !PREFIX.equals(p[0]) || p[3].isBlank()) {
             return null;
         }
         try {
-            Long programId = Long.valueOf(p[1]);
-            LocalDate startDate = LocalDate.parse(p[2]);
-            LocalDate endDate = LocalDate.parse(p[3]);
-            Integer passengers = p.length >= 5 ? Integer.valueOf(p[4]) : 1;
-            return new InsuranceOfferId(programId, startDate, endDate, passengers);
+            List<String> options = "-".equals(p[6])
+                    ? List.of()
+                    : new ArrayList<>(Arrays.asList(p[6].split("\\+")));
+            if (options.stream().anyMatch(String::isBlank)) {
+                return null;
+            }
+            return new InsuranceOfferId(Long.valueOf(p[1]), Long.valueOf(p[2]), p[3],
+                    LocalDate.parse(p[4]), LocalDate.parse(p[5]), options);
         } catch (NumberFormatException | DateTimeParseException e) {
             return null;
         }
     }
 
     public String format() {
-        return PREFIX + "_" + programId + "_" + startDate + "_" + endDate + "_" + passengers;
+        String opts = options.isEmpty() ? "-" : String.join("+", options.stream().sorted().toList());
+        return String.join("_", PREFIX, String.valueOf(programId), String.valueOf(coverageAmount),
+                activity, start.toString(), end.toString(), opts);
     }
 }
