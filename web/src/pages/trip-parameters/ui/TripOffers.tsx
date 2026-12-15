@@ -31,7 +31,6 @@ import {
     reviewTripLabel,
     transferPrice,
     transferSchedule,
-    transfers,
     tripDateLabel,
 } from '../model/offer-options';
 import type { PlannedTrip } from '../model/offer-options';
@@ -52,6 +51,7 @@ import {
 } from '../model/trip-parameters';
 import type { TripDates } from '../model/trip-parameters';
 import { useFlightOffers } from '../model/useFlightOffers';
+import { useTransferOffers } from '../model/useTransferOffers';
 import { InsuranceOptions } from './InsuranceOptions';
 import { FlightCard, TransferCard } from './OfferCards';
 import { PassengerDetails } from './PassengerDetails';
@@ -195,7 +195,16 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
     const chosenHotel = offeredHotels.find(({ id }) => id === query.get('hotel'));
     const selectedHotel =
         chosenHotel && !rejected.hotel?.includes(chosenHotel.id) ? chosenHotel : undefined;
-    const chosenTransfer = transfers.find(
+    const wantsTransfer = query.get('step') === 'transfer' || query.has('transfer');
+    const { state: transferSearch, retry: retryTransfers } = useTransferOffers(
+        wantsTransfer && chosenHotel ? transferFlight : undefined,
+        passengers,
+    );
+    const offeredTransfers =
+        transferSearch.status === 'ready'
+            ? transferSearch.offers.filter(({ id }) => !rejected.transfer?.includes(id))
+            : [];
+    const chosenTransfer = (transferSearch.status === 'ready' ? transferSearch.offers : []).find(
         ({ id, seats, shuttle }) =>
             id === query.get('transfer') && (shuttle || seats >= passengers),
     );
@@ -332,7 +341,13 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
         transfer: selectedTransfer && {
             price: transferPrice(selectedTransfer, passengers, roundTrip),
             title: selectedTransfer.title,
-            details: <RouteDirection from="Аэропорт" to="Отель" roundTrip={roundTrip} />,
+            details: (
+                <RouteDirection
+                    from={selectedTransfer.legs?.[0]?.from ?? 'Аэропорт'}
+                    to={selectedTransfer.legs?.[0]?.to ?? 'Отель'}
+                    roundTrip={roundTrip}
+                />
+            ),
         },
         insurance:
             (step === 'insurance' || insuranceIncluded) &&
@@ -391,6 +406,36 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                         <p role="status">Выбранный отель больше недоступен.</p>
                         <Link className={styles.back} to={`?${stepQuery('hotel')}`}>
                             К выбору отеля
+                        </Link>
+                    </div>
+                )}
+            </section>
+        );
+    }
+
+    if (
+        requested === 'review' &&
+        passengerDraft &&
+        chosenHotel &&
+        !mockAuthEnabled &&
+        query.has('transfer') &&
+        !chosenTransfer
+    ) {
+        return (
+            <section className={styles.page}>
+                <h1>Проверка заказа</h1>
+                {transferSearch.status === 'loading' ? (
+                    <p role="status">Загружаем данные трансфера…</p>
+                ) : transferSearch.status === 'error' ? (
+                    <div className={styles.offerList}>
+                        <p role="alert">Не удалось загрузить данные трансфера.</p>
+                        <Button onClick={retryTransfers}>Повторить</Button>
+                    </div>
+                ) : (
+                    <div className={styles.offerList}>
+                        <p role="status">Выбранный трансфер больше недоступен.</p>
+                        <Link className={styles.back} to={`?${stepQuery('transfer')}`}>
+                            К выбору трансфера
                         </Link>
                     </div>
                 )}
@@ -464,6 +509,7 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                         legs: transferSchedule(chosenTransfer, passengers, bookedTransferFlight),
                         seats: chosenTransfer.shuttle ? passengers : chosenTransfer.seats,
                         shuttle: chosenTransfer.shuttle,
+                        demo: !chosenTransfer.legs,
                     },
                     insurance: insuranceIncluded
                         ? {
@@ -604,11 +650,21 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                             editTripPath={`?${stepQuery()}`}
                         />
                     )}
-                    {step === 'transfer' &&
-                        chosenFlight &&
-                        transfers
-                            .filter(({ id }) => !rejected.transfer?.includes(id))
-                            .map((offer) => (
+                    {step === 'transfer' && chosenFlight && (
+                        <>
+                            {transferSearch.status === 'loading' && (
+                                <p role="status">Загружаем предложения трансфера…</p>
+                            )}
+                            {transferSearch.status === 'error' && (
+                                <div>
+                                    <p role="alert">Не удалось загрузить трансферы.</p>
+                                    <Button onClick={retryTransfers}>Повторить</Button>
+                                </div>
+                            )}
+                            {transferSearch.status === 'ready' && offeredTransfers.length === 0 && (
+                                <p role="status">Нет доступных трансферов на выбранные даты.</p>
+                            )}
+                            {offeredTransfers.map((offer) => (
                                 <TransferCard
                                     key={offer.id}
                                     offer={offer}
@@ -622,6 +678,8 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                                     onSelect={() => toggleOffer('transfer', offer.id)}
                                 />
                             ))}
+                        </>
+                    )}
                     {step === 'insurance' && (
                         <InsuranceOptions
                             amount={amount}

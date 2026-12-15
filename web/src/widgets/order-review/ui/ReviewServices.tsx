@@ -13,6 +13,12 @@ import { ReviewSection } from './ReviewSection';
 import routeStyles from './ReviewRouteCard.module.css';
 import styles from './OrderReview.module.css';
 
+const transferDate = new Intl.DateTimeFormat('ru-RU', {
+    day: 'numeric',
+    month: 'long',
+    timeZone: 'UTC',
+});
+
 function TransferTicket({
     transfer,
     leg,
@@ -23,13 +29,14 @@ function TransferTicket({
     returnLeg: boolean;
 }): ReactElement {
     const capacity = transfer.shuttle ? `Мест: ${transfer.seats}` : `1–${transfer.seats}\u00a0чел.`;
-    const [from, to] = returnLeg ? ['Отель', 'Аэропорт'] : ['Аэропорт', 'Отель'];
-    const hours = Math.floor(leg.durationMinutes / 60);
-    const minutes = leg.durationMinutes % 60;
+    const hours = Math.floor((leg.durationMinutes ?? 0) / 60);
+    const minutes = (leg.durationMinutes ?? 0) % 60;
     const duration =
-        leg.durationMinutes <= 60
-            ? `${leg.durationMinutes} мин`
-            : [`${hours}ч`, minutes ? `${minutes}м` : ''].filter(Boolean).join(' ');
+        leg.durationMinutes === undefined
+            ? undefined
+            : leg.durationMinutes <= 60
+              ? `${leg.durationMinutes} мин`
+              : [`${hours}ч`, minutes ? `${minutes}м` : ''].filter(Boolean).join(' ');
 
     return (
         <section className={routeStyles.group}>
@@ -39,19 +46,28 @@ function TransferTicket({
                     <strong className={routeStyles.price}>{priceLabel(leg.price)}</strong>
                 </header>
                 <p className={routeStyles.vehicle}>{transfer.title}</p>
+                {!leg.arrival && (
+                    <time dateTime={leg.departure}>
+                        {transferDate.format(new Date(leg.departure))}
+                    </time>
+                )}
                 <div className={`${routeStyles.times} ${routeStyles.transferRoute}`}>
                     <div className={routeStyles.transferStop}>
-                        <time dateTime={leg.departure}>{leg.departure.slice(11)}</time>
-                        <p>{from}</p>
+                        {leg.arrival && (
+                            <time dateTime={leg.departure}>{leg.departure.slice(11)}</time>
+                        )}
+                        <p>{leg.from}</p>
                     </div>
                     <div className={routeStyles.routeLine}>{duration}</div>
                     <div className={routeStyles.transferStop}>
-                        <time dateTime={leg.arrival}>{leg.arrival.slice(11)}</time>
-                        <p>{to}</p>
+                        {leg.arrival && <time dateTime={leg.arrival}>{leg.arrival.slice(11)}</time>}
+                        <p>{leg.to}</p>
                     </div>
                 </div>
                 <p className={routeStyles.fare}>
-                    {capacity} · Мест багажа: {transfer.seats}
+                    {capacity}
+                    {transfer.demo && ` · Багаж: до ${transfer.seats}`}
+                    {leg.luggage && ` · ${leg.luggage}`}
                 </p>
             </div>
         </section>
@@ -133,7 +149,7 @@ export function ReviewServices({
                 >
                     {transfer.legs.map((leg, index) => (
                         <TransferTicket
-                            key={leg.departure}
+                            key={leg.from}
                             transfer={transfer}
                             leg={leg}
                             returnLeg={index > 0}

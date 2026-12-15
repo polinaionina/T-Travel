@@ -18,12 +18,16 @@ export interface ReviewTransfer {
     title: string;
     legs: readonly {
         departure: string;
-        arrival: string;
-        durationMinutes: number;
+        arrival?: string;
+        durationMinutes?: number;
+        from: string;
+        to: string;
+        luggage?: string;
         price: number;
     }[];
     seats: number;
     shuttle?: boolean;
+    demo?: boolean;
 }
 
 export interface ReviewInsurance {

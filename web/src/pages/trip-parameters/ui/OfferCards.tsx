@@ -4,7 +4,6 @@ import { flightBaggageLabel } from '../../../entities/flight-offer/flight-offer'
 import type { FlightOffer } from '../../../entities/flight-offer/flight-offer';
 import { priceLabel } from '../../../shared/lib/price-label';
 import { OfferRating, OfferSelectButton } from '../../../shared/ui/offer-card';
-import luggage from '../assets/offers/luggage.svg?no-inline';
 import seats from '../assets/offers/seats.svg?no-inline';
 import { transferPrice, transferSchedule, tripDateLabel } from '../model/offer-options';
 import type { TransferOffer } from '../model/offer-options';
@@ -92,6 +91,9 @@ export function TransferCard({
     const fits = passengers <= capacity;
     const legs = transferSchedule(offer, passengers, flight);
     const roundTrip = legs.length > 1;
+    const commonLuggage = legs.every(({ luggage }) => luggage === legs[0]?.luggage)
+        ? legs[0]?.luggage
+        : undefined;
 
     return (
         <article
@@ -104,58 +106,69 @@ export function TransferCard({
                         <h2>{offer.title}</h2>
                         <OfferRating rating={offer.rating} reviews={offer.reviews} />
                     </div>
-                    <p className={styles.transferDetail}>
-                        {offer.shuttle ? 'Групповой трансфер' : 'Индивидуальный трансфер'}
-                    </p>
+                    {!offer.legs && (
+                        <p className={styles.transferDetail}>
+                            {offer.shuttle ? 'Групповой трансфер' : 'Индивидуальный трансфер'}
+                        </p>
+                    )}
                 </div>
                 <div className={styles.transferCost}>
                     <strong className={styles.price}>
                         {priceLabel(transferPrice(offer, passengers, roundTrip))}
                     </strong>
-                    <p className={styles.transferDetail}>
-                        {offer.shuttle
-                            ? `${priceLabel(transferPrice(offer, 1, roundTrip))} / место × ${passengers}`
-                            : 'За автомобиль'}
-                    </p>
+                    {!offer.legs && (
+                        <p className={styles.transferDetail}>
+                            {offer.shuttle
+                                ? `${priceLabel(transferPrice(offer, 1, roundTrip))} / место × ${passengers}`
+                                : 'За автомобиль'}
+                        </p>
+                    )}
                 </div>
             </header>
             {legs.map((leg, index) => {
                 const start = leg.departure.slice(0, 10);
-                const arrivalDate = leg.arrival.slice(0, 10);
-                const [from, to] = index === 0 ? ['Аэропорт', 'Отель'] : ['Отель', 'Аэропорт'];
+                const arrivalDate = leg.arrival?.slice(0, 10);
 
                 return (
-                    <div className={styles.transferLeg} key={leg.departure}>
+                    <div className={styles.transferLeg} key={index}>
                         <div className={styles.transferLegInfo}>
-                            <p className={styles.transferTime}>
-                                <time dateTime={leg.departure}>{leg.departure.slice(11)}</time>–
-                                <time dateTime={leg.arrival}>{leg.arrival.slice(11)}</time>
-                            </p>
+                            {leg.arrival && (
+                                <p className={styles.transferTime}>
+                                    <time dateTime={leg.departure}>{leg.departure.slice(11)}</time>–
+                                    <time dateTime={leg.arrival}>{leg.arrival.slice(11)}</time>
+                                </p>
+                            )}
                             <div className={styles.transferLegDetails}>
                                 <p>
                                     {tripDateLabel({
                                         kind: 'round-trip',
                                         start,
-                                        end: arrivalDate === start ? '' : arrivalDate,
+                                        end:
+                                            arrivalDate && arrivalDate !== start ? arrivalDate : '',
                                     })}
                                 </p>
                                 <p>
-                                    {from}{' '}
+                                    {leg.from}{' '}
                                     <span
                                         className={styles.arrow}
                                         data-direction="right"
                                         role="img"
                                         aria-label="до"
                                     />{' '}
-                                    {to}
+                                    {leg.to}
                                 </p>
                             </div>
                         </div>
                         <div className={styles.transferLegCost}>
                             <p>{priceLabel(leg.price)}</p>
-                            <p className={styles.transferDetail}>
-                                {leg.durationMinutes} мин в пути
-                            </p>
+                            {leg.durationMinutes !== undefined && (
+                                <p className={styles.transferDetail}>
+                                    {leg.durationMinutes} мин в пути
+                                </p>
+                            )}
+                            {!commonLuggage && leg.luggage && (
+                                <p className={styles.transferDetail}>{leg.luggage}</p>
+                            )}
                         </div>
                     </div>
                 );
@@ -166,10 +179,12 @@ export function TransferCard({
                         <img src={seats} width={17} height={17} alt="" />
                         {offer.shuttle ? `Мест: ${capacity}` : `1–${capacity} чел.`}
                     </span>
-                    <span>
-                        <img src={luggage} width={17} height={17} alt="" />
-                        Мест багажа: {capacity}
-                    </span>
+                    {(!offer.legs || commonLuggage) && (
+                        <span>
+                            <span className={styles.luggageIcon} aria-hidden="true" />
+                            {offer.legs ? commonLuggage : `Багаж: до ${capacity}`}
+                        </span>
+                    )}
                     {!fits && <p className={styles.muted}>Недостаточно мест для вашей группы</p>}
                 </div>
                 <OfferSelectButton {...choice} disabled={!fits} />

@@ -173,7 +173,7 @@ export function flightOffers(trip: PlannedTrip): FlightOffer[] {
     ];
 }
 
-export interface TransferOffer {
+interface DemoTransferOffer {
     id: string;
     title: string;
     rating: string;
@@ -184,9 +184,32 @@ export interface TransferOffer {
     returnPrice: number;
     durationMinutes: number;
     shuttle?: boolean;
+    legs?: undefined;
 }
 
-export const transfers: TransferOffer[] = [
+export interface TransferLeg {
+    departure: string;
+    arrival?: string;
+    durationMinutes?: number;
+    from: string;
+    to: string;
+    price: number;
+    luggage?: string;
+}
+
+interface LiveTransferOffer {
+    id: string;
+    title: string;
+    seats: number;
+    legs: TransferLeg[];
+    shuttle?: undefined;
+    rating: string;
+    reviews: string;
+}
+
+export type TransferOffer = DemoTransferOffer | LiveTransferOffer;
+
+export const transfers: DemoTransferOffer[] = [
     {
         id: 'comfort',
         title: 'Комфортное авто',
@@ -228,11 +251,19 @@ export function transferPrice(
     passengers: number,
     roundTrip: boolean,
 ): number {
+    if (transfer.legs) return transfer.legs.reduce((total, leg) => total + leg.price, 0);
+
     const fare = transfer.price + (roundTrip ? transfer.returnPrice : 0);
     return fare * (transfer.shuttle ? passengers : 1);
 }
 
-export function transferSchedule(transfer: TransferOffer, passengers: number, flight: FlightOffer) {
+export function transferSchedule(
+    transfer: TransferOffer,
+    passengers: number,
+    flight: FlightOffer,
+): TransferLeg[] {
+    if (transfer.legs) return transfer.legs;
+
     const { durationMinutes } = transfer;
     const quantity = transfer.shuttle ? passengers : 1;
     const minute = 60_000;
@@ -248,6 +279,8 @@ export function transferSchedule(transfer: TransferOffer, passengers: number, fl
             departure: new Date(departure).toISOString().slice(0, 16),
             arrival: new Date(departure + durationMinutes * minute).toISOString().slice(0, 16),
             durationMinutes,
+            from: returnLeg ? 'Отель' : 'Аэропорт',
+            to: returnLeg ? 'Аэропорт' : 'Отель',
             price: (returnLeg ? transfer.returnPrice : transfer.price) * quantity,
         };
     });
