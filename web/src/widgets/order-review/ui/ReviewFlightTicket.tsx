@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react';
 
+import { flightBaggageLabel } from '../../../entities/flight-offer/flight-offer';
 import { priceLabel } from '../../../shared/lib/price-label';
 import type { ReviewFlight } from '../model/review';
 import { ReviewRouteCard } from './ReviewRouteCard';
@@ -33,18 +34,21 @@ function FlightEndpointDetails({ endpoint }: { endpoint: Leg['departure'] }): Re
 interface ReviewFlightTicketProps {
     leg: Leg;
     carrier?: ReviewFlight['carriers'][number];
+    showCarrierName: boolean;
     price: number;
     cabin: string;
     returnLeg: boolean;
 }
 
 export function ReviewFlightTicket({
-    leg: { departure, arrival, durationMinutes, baggage },
+    leg,
     carrier,
+    showCarrierName,
     price,
     cabin,
     returnLeg,
 }: ReviewFlightTicketProps): ReactElement {
+    const { departure, arrival, durationMinutes } = leg;
     return (
         <ReviewRouteCard
             returnLeg={returnLeg}
@@ -54,7 +58,9 @@ export function ReviewFlightTicket({
                     {priceLabel(price)}
                 </strong>
             }
-            details={`${baggage ? 'Багаж 20 кг × 1' : 'Багаж платный'} · ${cabin}`}
+            details={[flightBaggageLabel(leg), cabin, leg.fare?.refundConditions]
+                .filter(Boolean)
+                .join(' · ')}
         >
             <div className={styles.leg}>
                 <div className={styles.flightRoute}>
@@ -62,7 +68,7 @@ export function ReviewFlightTicket({
                         <time dateTime={`${departure.date}T${departure.time}`}>
                             {departure.time}
                         </time>
-                        <div className={styles.routeLine}>{carrier?.name}</div>
+                        <div className={styles.routeLine}>{showCarrierName && carrier?.name}</div>
                         <time dateTime={`${arrival.date}T${arrival.time}`}>{arrival.time}</time>
                     </div>
                     <div className={styles.endpoints}>

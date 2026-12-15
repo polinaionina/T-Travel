@@ -79,10 +79,15 @@ export function ReviewServices({
             >
                 {flight.legs.map((leg, index) => (
                     <ReviewFlightTicket
-                        key={leg.departure.time}
+                        key={leg.fare?.offerId ?? index}
                         leg={leg}
                         carrier={flight.carriers[index]}
-                        price={ticketPrice}
+                        showCarrierName={
+                            flight.carriers.findIndex(
+                                ({ name }) => name === flight.carriers[index]?.name,
+                            ) === index
+                        }
+                        price={leg.fare?.price ?? ticketPrice}
                         cabin={flight.cabin}
                         returnLeg={index > 0}
                     />

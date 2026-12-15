@@ -1,22 +1,8 @@
-interface ReviewFlightEndpoint {
-    code: string;
-    time: string;
-    date: string;
-    city: string;
-    airport: string;
-}
+import type { FlightOffer } from '../../../entities/flight-offer/flight-offer';
 
-export interface ReviewFlight {
-    price: number;
+export interface ReviewFlight extends Pick<FlightOffer, 'price' | 'carriers' | 'legs'> {
     travelers: number;
     cabin: string;
-    carriers: readonly { name: string; logo: string; flightNumber?: string }[];
-    legs: readonly {
-        departure: ReviewFlightEndpoint;
-        arrival: ReviewFlightEndpoint;
-        durationMinutes: number;
-        baggage: boolean;
-    }[];
 }
 
 export interface ReviewHotel {

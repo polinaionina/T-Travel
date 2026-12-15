@@ -1,3 +1,4 @@
+import type { FlightLeg, FlightOffer } from '../../../entities/flight-offer/flight-offer';
 import aeroflot from '../assets/offers/aeroflot.png';
 import pobeda from '../assets/offers/pobeda.png';
 import ural from '../assets/offers/ural.png';
@@ -83,31 +84,6 @@ export function nightLabel(nights: number): string {
     return `${nights} ${form === 'one' ? 'ночь' : form === 'few' ? 'ночи' : 'ночей'}`;
 }
 
-export interface FlightEndpoint {
-    code: string;
-    time: string;
-    date: string;
-    city: string;
-    airport: string;
-}
-
-export interface FlightLeg {
-    departure: FlightEndpoint;
-    arrival: FlightEndpoint;
-    duration: string;
-    durationMinutes: number;
-    dates: string;
-    route: string;
-    baggage: boolean;
-}
-
-export interface FlightOffer {
-    id: string;
-    price: number;
-    carriers: Array<{ name: string; logo: string; flightNumber?: string }>;
-    legs: FlightLeg[];
-}
-
 const moscowAirports = { DME: 'Домодедово', VKO: 'Внуково', SVO: 'Шереметьево' };
 
 function flightLeg(
@@ -123,7 +99,7 @@ function flightLeg(
         baggage: boolean;
     },
 ): FlightLeg {
-    const endpoint = (city: City, date: string, time: string): FlightEndpoint => ({
+    const endpoint = (city: City, date: string, time: string): FlightLeg['departure'] => ({
         code: city === 'MOW' ? moscowCode : city,
         city: cities[city],
         airport: city === 'MOW' ? moscowAirports[moscowCode] : cities[city],

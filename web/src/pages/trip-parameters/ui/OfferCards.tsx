@@ -1,11 +1,13 @@
 import type { ReactElement } from 'react';
 
+import { flightBaggageLabel } from '../../../entities/flight-offer/flight-offer';
+import type { FlightOffer } from '../../../entities/flight-offer/flight-offer';
 import { priceLabel } from '../../../shared/lib/price-label';
 import { OfferRating, OfferSelectButton } from '../../../shared/ui/offer-card';
 import luggage from '../assets/offers/luggage.svg?no-inline';
 import seats from '../assets/offers/seats.svg?no-inline';
 import { transferPrice, transferSchedule, tripDateLabel } from '../model/offer-options';
-import type { FlightOffer, TransferOffer } from '../model/offer-options';
+import type { TransferOffer } from '../model/offer-options';
 import styles from './TripOffers.module.css';
 
 interface OfferChoice {
@@ -22,41 +24,56 @@ export function FlightCard({
         <article className={styles.itineraryCard} data-selected={selected}>
             <header className={styles.row}>
                 <div className={styles.carriers}>
-                    {offer.carriers.map(({ name, logo }) => (
-                        <img key={name} src={logo} alt={name} width={35} height={35} />
-                    ))}
+                    {offer.carriers.map(({ name, logo }, index) =>
+                        logo ? (
+                            <img key={index} src={logo} alt={name} width={35} height={35} />
+                        ) : (
+                            <span key={index}>{name}</span>
+                        ),
+                    )}
                 </div>
                 <strong className={styles.price}>{priceLabel(offer.price)}</strong>
             </header>
-            {offer.legs.map((leg, index) => (
-                <div className={styles.leg} key={leg.departure.time}>
-                    <div className={styles.legTimes}>
-                        <p>
-                            {leg.departure.time}–{leg.arrival.time}
-                        </p>
-                        <div>
-                            <p>{leg.duration}</p>
-                            <p className={styles.muted}>Прямой рейс</p>
+            {offer.legs.map((leg, index) => {
+                const baggageLabel = leg.fare && flightBaggageLabel(leg);
+                return (
+                    <div className={styles.leg} key={leg.fare?.offerId ?? index}>
+                        <div className={styles.legTimes}>
+                            <p>
+                                {leg.departure.time}–{leg.arrival.time}
+                            </p>
+                            <div>
+                                <p>{leg.duration}</p>
+                                <p className={styles.muted}>Прямой рейс</p>
+                            </div>
+                        </div>
+                        <div className={styles.details}>
+                            <p>{leg.dates}</p>
+                            <p>{leg.route}</p>
+                            {leg.fare && <p>Рейс {offer.carriers[index]?.flightNumber}</p>}
+                        </div>
+                        <div className={styles.cardBottom}>
+                            {leg.fare ? (
+                                <div>
+                                    {baggageLabel && <p>{baggageLabel}</p>}
+                                    {leg.fare.refundConditions && (
+                                        <p>{leg.fare.refundConditions}</p>
+                                    )}
+                                </div>
+                            ) : leg.baggage ? (
+                                <p>
+                                    Багаж 20 кг <span className={styles.muted}>× 1</span>
+                                </p>
+                            ) : (
+                                <p className={styles.muted}>Багаж платный</p>
+                            )}
+                            {index === offer.legs.length - 1 && (
+                                <OfferSelectButton selected={selected} onSelect={onSelect} />
+                            )}
                         </div>
                     </div>
-                    <div className={styles.details}>
-                        <p>{leg.dates}</p>
-                        <p>{leg.route}</p>
-                    </div>
-                    <div className={styles.cardBottom}>
-                        {leg.baggage ? (
-                            <p>
-                                Багаж 20 кг <span className={styles.muted}>× 1</span>
-                            </p>
-                        ) : (
-                            <p className={styles.muted}>Багаж платный</p>
-                        )}
-                        {index === offer.legs.length - 1 && (
-                            <OfferSelectButton selected={selected} onSelect={onSelect} />
-                        )}
-                    </div>
-                </div>
-            ))}
+                );
+            })}
         </article>
     );
 }

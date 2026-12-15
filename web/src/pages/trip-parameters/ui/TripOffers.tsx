@@ -20,7 +20,6 @@ import noFlights from '../assets/offers/no-flights.svg?no-inline';
 import transfer from '../assets/offers/transfer.svg?no-inline';
 import transferActive from '../assets/offers/transfer-active.svg?no-inline';
 import {
-    flightOffers,
     insuranceActivities,
     insuranceAmounts,
     insuranceOptions,
@@ -51,6 +50,7 @@ import {
     tripParametersQuery,
 } from '../model/trip-parameters';
 import type { TripDates } from '../model/trip-parameters';
+import { useFlightOffers } from '../model/useFlightOffers';
 import { InsuranceOptions } from './InsuranceOptions';
 import { FlightCard, TransferCard } from './OfferCards';
 import { PassengerDetails } from './PassengerDetails';
@@ -164,7 +164,8 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
     }));
     const passengerDraft = savedDraft.id === draftId ? savedDraft.draft : undefined;
     const roundTrip = trip.dates.kind === 'round-trip';
-    const allFlights = flightOffers(trip);
+    const { state: flightSearch, retry: retryFlights } = useFlightOffers(trip, passengers);
+    const allFlights = flightSearch.status === 'ready' ? flightSearch.offers : [];
     const rejected = readRejectedOffers(draftId);
     const flights =
         trip.dates.start < todayIso()
@@ -307,7 +308,7 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
     const selected: Partial<Record<(typeof steps)[number]['id'], SelectedService>> = {
         flight: selectedFlight && {
             price: selectedFlight.price,
-            title: selectedFlight.carriers.map(({ name }) => name).join(' | '),
+            title: [...new Set(selectedFlight.carriers.map(({ name }) => name))].join(' | '),
             details: (
                 <RouteDirection
                     from={cities[trip.from]}
@@ -516,7 +517,11 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                 <div className={styles.offerList}>
                     {!editingService &&
                         !(step === 'hotel' && roundTrip && hasNoHotels) &&
-                        !(step === 'flight' && flights.length === 0) && (
+                        !(
+                            step === 'flight' &&
+                            flightSearch.status === 'ready' &&
+                            flights.length === 0
+                        ) && (
                             <Link className={styles.back} to={backLink}>
                                 <span
                                     className={styles.arrow}
@@ -535,15 +540,28 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                                 onSelect={() => toggleOffer('flight', offer.id)}
                             />
                         ))}
-                    {step === 'flight' && flights.length === 0 && (
-                        <EmptyOffers
-                            image={noFlights}
-                            width={202}
-                            title="Кажется, в эти даты можно улететь только на Луну"
-                            description="На выбранные даты билетов не нашлось. Попробуйте изменить даты поездки."
-                            to={`?${stepQuery()}`}
-                        />
+                    {step === 'flight' && flightSearch.status === 'loading' && (
+                        <p role="status">Ищем билеты…</p>
                     )}
+                    {step === 'flight' && flightSearch.status === 'error' && (
+                        <div>
+                            <p role="alert">Не удалось загрузить билеты</p>
+                            <Button variant="secondary" onClick={retryFlights}>
+                                Повторить
+                            </Button>
+                        </div>
+                    )}
+                    {step === 'flight' &&
+                        flightSearch.status === 'ready' &&
+                        flights.length === 0 && (
+                            <EmptyOffers
+                                image={noFlights}
+                                width={202}
+                                title="Кажется, в эти даты можно улететь только на Луну"
+                                description="Билетов по заданным параметрам нет. Попробуйте изменить маршрут, даты или класс обслуживания."
+                                to={`?${stepQuery()}`}
+                            />
+                        )}
                     {step === 'hotel' && !roundTrip && (
                         <section className={styles.stayDates}>
                             <h2>Даты проживания</h2>
