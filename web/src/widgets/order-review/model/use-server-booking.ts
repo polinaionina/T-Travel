@@ -6,6 +6,7 @@ import {
     readCheckoutOrder,
     resolveOrderDraft,
 } from '../../../entities/order';
+import { subscribeOrderEvents } from '../../../entities/order/api/order-events';
 import type { CheckoutOrder, OrderComponentType } from '../../../entities/order';
 import type { ReviewBooking } from './review';
 
@@ -84,6 +85,29 @@ export function useServerBooking(booking: ReviewBooking): {
 
     const orderId = order?.id;
     const confirming = order?.status === 'CONFIRMING';
+
+    useEffect(() => {
+        if (!orderId || error) return;
+        const id = orderId;
+        const active = new Set(['CONFIRMING', 'CANCELLING', 'PAYMENT_PENDING']);
+
+        function refresh(): void {
+            void readCheckoutOrder(id, new AbortController().signal).then(
+                (current) => {
+                    if (active.has(current.status) || current.status !== order?.status) {
+                        setOrder(current);
+                    }
+                },
+                () => {
+                    // Polling remains active as a fallback.
+                },
+            );
+        }
+
+        const unsubscribe = subscribeOrderEvents(id, refresh);
+        return unsubscribe;
+    }, [orderId, order?.status, error]);
+
     useEffect(() => {
         if (!confirming || !orderId || error) return;
         const id = orderId;

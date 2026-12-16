@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { cancelOrder, readCheckoutOrder } from '../../../entities/order';
+import { subscribeOrderEvents } from '../../../entities/order/api/order-events';
 import type { CheckoutOrder } from '../../../entities/order';
 
 const cancellable = new Set(['DRAFT', 'ACTION_REQUIRED', 'PAYMENT_FAILED', 'NEEDS_HELP']);
@@ -61,6 +62,18 @@ export function useTripDetails(orderId: number): {
             clearTimeout(timer);
         };
     }, [orderId, attempt, cancelling]);
+
+    useEffect(() => {
+        const unsubscribe = subscribeOrderEvents(orderId, () => {
+            void readCheckoutOrder(orderId, new AbortController().signal).then(
+                (snapshot) => setOrder(snapshot),
+                () => {
+                    // Polling remains active as a fallback.
+                },
+            );
+        });
+        return unsubscribe;
+    }, [orderId]);
 
     useEffect(() => {
         return (): void => cancelRequest.current?.abort();
