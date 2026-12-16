@@ -4,7 +4,7 @@ export {
     readCheckoutOrder,
     resolveOrderDraft,
 } from './api/order-checkout';
-export type { CheckoutOffer, CheckoutOrder, OrderComponentType } from './api/order-checkout';
+export type { CheckoutOffer, CheckoutOrder, OrderComponentType, TripMetadata } from './api/order-checkout';
 export { initiatePayment } from './api/order-payment';
 export type { PaymentInitiation } from './api/order-payment';
 export { getOrderPassengers, PassengerError, sendOrderPassengers } from './api/order-passengers';

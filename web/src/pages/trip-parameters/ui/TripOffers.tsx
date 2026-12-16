@@ -493,6 +493,13 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
         onChange(next);
     }
 
+    const checkoutMetadata = {
+        title: `${origin} — ${destination}`,
+        destination,
+        dateFrom: trip.dates.start,
+        dateTo: trip.dates.end,
+    };
+
     async function reviewTrip(draft: PassengerDraft): Promise<void> {
         if (passengerRequest.current) return;
 
@@ -512,7 +519,13 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
             }
 
             try {
-                orderId = await sendOrderPassengers(userId, checkout, draft, controller.signal);
+                orderId = await sendOrderPassengers(
+                    userId,
+                    checkout,
+                    draft,
+                    controller.signal,
+                    checkoutMetadata,
+                );
                 if (controller.signal.aborted) return;
                 setPassengerSubmission(undefined);
             } catch (error) {
@@ -709,6 +722,7 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                               userId: userId ?? '',
                               offers: checkoutOffers,
                               blocked: blockedCheckout,
+                              ...checkoutMetadata,
                           },
                     editPaths: {
                         flight: editServicePath('flight'),

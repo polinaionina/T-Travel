@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { fetchOrchestrator } from '../../../shared/auth/auth-api';
 import type { Passenger, PassengerDraft } from '../../passenger';
 import { resolveOrderDraft } from './order-checkout';
+import type { TripMetadata } from './order-checkout';
 
 const issue = z.object({
     field: z.string().optional(),
@@ -80,8 +81,9 @@ export async function sendOrderPassengers(
     checkoutKey: string,
     draft: PassengerDraft,
     signal: AbortSignal,
+    metadata?: TripMetadata,
 ): Promise<number> {
-    const { id } = await resolveOrderDraft(userId, checkoutKey, signal);
+    const { id } = await resolveOrderDraft(userId, checkoutKey, signal, metadata);
     const response = await fetchOrchestrator(`/orders/${id}/passengers`, {
         method: 'PUT',
         headers: { Accept: 'application/json', 'Content-Type': 'application/json' },

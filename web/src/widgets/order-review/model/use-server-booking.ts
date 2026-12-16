@@ -24,14 +24,19 @@ export function useServerBooking(booking: ReviewBooking): {
 
     useEffect(() => {
         if (!checkout?.userId || !checkout.key || checkout.blocked) return;
-        const { userId, key, offers } = checkout;
+        const { userId, key, offers, title, destination, dateFrom, dateTo } = checkout;
         const controller = new AbortController();
         const { signal } = controller;
 
         async function start(): Promise<void> {
             let draftId: number | undefined;
             try {
-                const draft = await resolveOrderDraft(userId, key, signal);
+                const draft = await resolveOrderDraft(userId, key, signal, {
+                    title,
+                    destination,
+                    dateFrom,
+                    dateTo,
+                });
                 if (signal.aborted) return;
                 draftId = draft.id;
                 const changed = offers.some(

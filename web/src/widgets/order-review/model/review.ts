@@ -62,5 +62,9 @@ export interface ReviewBooking {
         userId: string;
         offers: readonly CheckoutOffer[];
         blocked?: string;
+        title?: string;
+        destination?: string;
+        dateFrom?: string;
+        dateTo?: string;
     };
 }

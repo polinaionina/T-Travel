@@ -47,20 +47,34 @@ async function readOrder(response: Response): Promise<CheckoutOrder> {
     return orderSchema.parse(await response.json());
 }
 
+export interface TripMetadata {
+    title?: string;
+    destination?: string;
+    dateFrom?: string;
+    dateTo?: string;
+}
+
 export async function resolveOrderDraft(
     userId: string,
     checkoutKey: string,
     signal: AbortSignal,
+    metadata?: TripMetadata,
 ): Promise<CheckoutOrder> {
     const ownerId = Number(userId);
     if (!Number.isSafeInteger(ownerId) || ownerId <= 0)
         throw new Error('Не удалось определить владельца заказа');
 
+    const body: Record<string, unknown> = { userId: ownerId };
+    if (metadata?.title) body.title = metadata.title;
+    if (metadata?.destination) body.destination = metadata.destination;
+    if (metadata?.dateFrom) body.dateFrom = metadata.dateFrom;
+    if (metadata?.dateTo) body.dateTo = metadata.dateTo;
+
     return readOrder(
         await fetchOrchestrator('/orders', {
             method: 'POST',
             headers: { ...jsonHeaders, 'Idempotency-Key': checkoutKey },
-            body: JSON.stringify({ userId: ownerId }),
+            body: JSON.stringify(body),
             signal,
         }),
     );
