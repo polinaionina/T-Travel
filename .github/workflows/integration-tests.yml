@@ -14,6 +14,20 @@ jobs:
   backend:
     name: Backend integration tests
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: reference
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -30,5 +44,7 @@ jobs:
 
       - name: Run integration tests
         env:
-          TESTCONTAINERS_RYUK_DISABLED: true
+          IT_DB_URL: jdbc:postgresql://localhost:5432/reference
+          IT_DB_USERNAME: postgres
+          IT_DB_PASSWORD: postgres
         run: mvn -B -f app/pom.xml failsafe:integration-test failsafe:verify
