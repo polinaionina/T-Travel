@@ -11,33 +11,9 @@ permissions:
   pull-requests: read
 
 jobs:
-  detect-changes:
-    name: Detect changes
-    runs-on: ubuntu-latest
-    outputs:
-      app: ${{ steps.filter.outputs.app }}
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Detect relevant changes
-        id: filter
-        uses: dorny/paths-filter@v3
-        with:
-          filters: |
-            app:
-              - 'app/**/*.java'
-              - 'app/**/*.xml'
-              - 'app/**/*.yml'
-              - 'app/**/*.yaml'
-              - 'app/**/*.properties'
-              - '.github/workflows/**'
-
   backend:
     name: Backend integration tests
     runs-on: ubuntu-latest
-    needs: detect-changes
-    if: needs.detect-changes.outputs.app == 'true'
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -50,4 +26,6 @@ jobs:
           cache: maven
 
       - name: Run integration tests
+        env:
+          TESTCONTAINERS_RYUK_DISABLED: true
         run: mvn -B -f app/pom.xml failsafe:integration-test failsafe:verify
