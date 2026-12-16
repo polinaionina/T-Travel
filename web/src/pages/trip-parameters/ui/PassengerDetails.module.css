@@ -72,6 +72,7 @@
 
 .fields > input,
 .contact > input,
+.contactField > input,
 .dateField {
     min-width: 0;
     min-height: 58px;
@@ -136,7 +137,12 @@
 }
 
 .form[data-validation-attempted='true']
-    :is(.fields > input:invalid, .contact > input:invalid, .dateField:has(input:invalid)) {
+    :is(
+        .fields > input:invalid,
+        .contact > input:invalid,
+        .contactField > input:invalid,
+        .dateField:has(input:invalid)
+    ) {
     outline: 2px solid #b42318;
     outline-offset: -2px;
 }
