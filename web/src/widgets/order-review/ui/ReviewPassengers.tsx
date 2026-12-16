@@ -3,6 +3,7 @@ import type { ReactElement } from 'react';
 
 import { internationalPassport } from '../../../entities/passenger';
 import type { Passenger } from '../../../entities/passenger';
+import { initiatePayment } from '../../../entities/order';
 import { priceLabel } from '../../../shared/lib/price-label';
 import { Button } from '../../../shared/ui/button';
 import styles from './OrderReview.module.css';
@@ -68,14 +69,30 @@ export function ReviewPassengers({
     total,
     paymentDisabled,
     showPaymentHint,
+    orderId,
+    checkoutKey,
 }: {
     passengers: readonly Passenger[];
     total: number;
     paymentDisabled: boolean;
     showPaymentHint: boolean;
+    orderId?: number;
+    checkoutKey?: string;
 }): ReactElement {
-    const [paymentMessage, setPaymentMessage] = useState(false);
+    const [paymentState, setPaymentState] = useState<'idle' | 'starting' | 'error'>('idle');
     const hintId = useId();
+
+    async function startPayment(): Promise<void> {
+        if (!orderId || !checkoutKey) return;
+        setPaymentState('starting');
+        const controller = new AbortController();
+        try {
+            const { paymentUrl } = await initiatePayment(orderId, checkoutKey, controller.signal);
+            window.location.assign(paymentUrl);
+        } catch {
+            if (!controller.signal.aborted) setPaymentState('error');
+        }
+    }
 
     return (
         <aside className={styles.passengers} aria-label="Данные пассажиров и оплата">
@@ -89,19 +106,19 @@ export function ReviewPassengers({
                     <span>Итого</span>
                     <strong>{priceLabel(total)}</strong>
                 </div>
-                {paymentMessage && (
-                    <p className={styles.muted} role="status">
-                        Оплата пока недоступна.
+                {paymentState === 'error' && (
+                    <p className={styles.muted} role="alert">
+                        Не удалось начать оплату. Попробуйте ещё раз.
                     </p>
                 )}
                 <div className={styles.paymentAction}>
                     <Button
                         className={styles.paymentButton}
-                        disabled={paymentDisabled}
+                        disabled={paymentDisabled || paymentState === 'starting'}
                         aria-describedby={showPaymentHint ? hintId : undefined}
-                        onClick={() => setPaymentMessage(true)}
+                        onClick={() => void startPayment()}
                     >
-                        Перейти к оплате
+                        {paymentState === 'starting' ? 'Переходим к оплате…' : 'Перейти к оплате'}
                     </Button>
                     {showPaymentHint && (
                         <p className={styles.paymentHint} id={hintId}>

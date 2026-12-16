@@ -121,6 +121,8 @@ export function OrderReview({
                     total={total}
                     paymentDisabled={paymentDisabled}
                     showPaymentHint={showPaymentHint}
+                    orderId={server.order?.id}
+                    checkoutKey={booking.checkout?.key}
                 />
             </div>
         </section>
