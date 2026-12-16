@@ -1,6 +1,7 @@
 export {
     cancelOrder,
     confirmCheckoutOrder,
+    OrderError,
     readCheckoutOrder,
     resolveOrderDraft,
 } from './api/order-checkout';

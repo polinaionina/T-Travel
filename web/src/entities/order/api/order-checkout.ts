@@ -47,11 +47,42 @@ export interface CheckoutOffer {
 
 const jsonHeaders = { Accept: 'application/json', 'Content-Type': 'application/json' };
 
+export class OrderError extends Error {
+    readonly code?: string;
+    readonly status: number;
+
+    constructor(status: number, message: string, code?: string) {
+        super(message);
+        this.status = status;
+        this.code = code;
+    }
+}
+
+const errorSchema = z.object({
+    code: z.string().optional(),
+    message: z.string().optional(),
+});
+
+function readError(response: Response, body: unknown): OrderError {
+    const { data } = errorSchema.safeParse(body);
+    const code = data?.code;
+    const messages: Record<string, string> = {
+        OFFER_UNAVAILABLE: 'Предложение больше не доступно. Выберите другой вариант.',
+        INVALID_STATUS_TRANSITION: 'Заказ нельзя изменить в текущем состоянии.',
+        CONCURRENT_MODIFICATION: 'Заказ изменился параллельно. Повторите попытку.',
+        SUPPLIER_UNAVAILABLE: 'Поставщик временно недоступен. Повторите попытку позже.',
+    };
+    return new OrderError(
+        response.status,
+        code && messages[code] ? messages[code] : (data?.message ?? `Заказ недоступен (HTTP ${response.status})`),
+        code,
+    );
+}
+
 async function readOrder(response: Response): Promise<CheckoutOrder> {
     if (!response.ok) {
-        const error: unknown = await response.json().catch(() => undefined);
-        const { data } = z.object({ message: z.string().optional() }).safeParse(error);
-        throw new Error(data?.message || `Заказ недоступен (HTTP ${response.status})`);
+        const body: unknown = await response.json().catch(() => undefined);
+        throw readError(response, body);
     }
     return orderSchema.parse(await response.json());
 }
@@ -159,5 +190,10 @@ export async function confirmCheckoutOrder(
         signal,
     });
     if (!response.ok) return readOrder(response);
+
+    const body: unknown = await response.json().catch(() => undefined);
+    const submitSchema = z.object({ order: orderSchema });
+    const parsed = submitSchema.safeParse(body);
+    if (parsed.success) return parsed.data.order;
     return readCheckoutOrder(id, signal);
 }
