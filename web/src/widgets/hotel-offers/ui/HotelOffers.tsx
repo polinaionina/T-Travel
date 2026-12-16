@@ -3,6 +3,7 @@ import type { ReactElement } from 'react';
 import { HotelOfferCard } from '../../../entities/hotel-offer';
 import type { HotelOffersState } from '../../../entities/hotel-offer';
 import { Button } from '../../../shared/ui/button';
+import { LoadingMessage } from '../../../shared/ui/LoadingMessage';
 import { OfferSelectButton } from '../../../shared/ui/offer-card';
 import { HotelOffersEmpty } from './HotelOffersEmpty';
 import styles from './HotelOffers.module.css';
@@ -28,7 +29,8 @@ export function HotelOffers({
     rejectedIds,
     priceMultiplier = 1,
 }: HotelOffersProps): ReactElement {
-    if (state.status === 'loading') return <p role="status">Загружаем предложения отелей…</p>;
+    if (state.status === 'loading')
+        return <LoadingMessage>Загружаем предложения отелей…</LoadingMessage>;
 
     if (state.status === 'error') {
         return (

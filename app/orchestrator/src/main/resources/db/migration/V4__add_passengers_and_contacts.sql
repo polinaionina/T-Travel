@@ -1,0 +1,4 @@
+ALTER TABLE trip_order
+    ADD COLUMN IF NOT EXISTS passengers JSONB,
+    ADD COLUMN IF NOT EXISTS contact_email VARCHAR(255),
+    ADD COLUMN IF NOT EXISTS contact_phone VARCHAR(255);

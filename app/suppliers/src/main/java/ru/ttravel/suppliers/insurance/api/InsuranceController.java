@@ -28,6 +28,7 @@ import ru.ttravel.suppliers.sim.FaultSimulator;
 import ru.ttravel.suppliers.sim.SupplierFaultException;
 
 import java.time.LocalDate;
+import java.util.List;
 
 @RestController
 @RequestMapping("/insurance")
@@ -47,7 +48,9 @@ public class InsuranceController {
     public OfferResponse offers(
             @RequestParam LocalDate dateFrom,
             @RequestParam LocalDate dateTo,
-            @RequestParam(required = false, defaultValue = "1") Integer passengers
+            @RequestParam(required = false, defaultValue = "1") Integer passengers,
+            @RequestParam(required = false) String activityCode,
+            @RequestParam(required = false) List<String> optionCodes
     ) {
         faultSimulator.check(SUPPLIER);
         return service.offers(new OffersRequest(
@@ -57,8 +60,15 @@ public class InsuranceController {
                 null,
                 dateFrom,
                 dateTo,
-                passengers
+                passengers,
+                activityCode,
+                optionCodes
         ));
+    }
+
+    @GetMapping("/catalog")
+    public InsuranceService.CatalogResponse catalog() {
+        return service.catalog();
     }
 
     @PostMapping("/reserve")
@@ -98,6 +108,12 @@ public class InsuranceController {
     public ResponseEntity<SupplierError> handleFault(SupplierFaultException e) {
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                 .body(new SupplierError("SUPPLIER_UNAVAILABLE", e.getMessage()));
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<SupplierError> handleIllegalArgument(IllegalArgumentException e) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(new SupplierError("VALIDATION_ERROR", e.getMessage()));
     }
 
     private HttpStatus httpStatus(SupplierOperationStatus status, SupplierError error) {

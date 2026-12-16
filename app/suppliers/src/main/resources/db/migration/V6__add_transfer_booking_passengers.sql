@@ -1,0 +1,2 @@
+ALTER TABLE transfer_booking
+    ADD COLUMN IF NOT EXISTS passengers INTEGER NOT NULL DEFAULT 1;

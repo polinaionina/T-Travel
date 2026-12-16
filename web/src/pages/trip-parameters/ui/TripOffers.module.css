@@ -222,6 +222,23 @@
     align-items: flex-start;
 }
 
+.transferSummary {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    min-width: 0;
+}
+
+.transferPhoto {
+    display: block;
+    flex: none;
+    inline-size: clamp(72px, 16vw, 104px);
+    block-size: auto;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    border-radius: var(--radius-md);
+}
+
 .transferHeading {
     display: grid;
     gap: 4px;
@@ -321,6 +338,14 @@
     gap: 8px 10px;
 }
 
+.luggageIcon {
+    inline-size: 17px;
+    block-size: 17px;
+    flex-shrink: 0;
+    background-color: currentColor;
+    mask: url('../assets/offers/luggage.svg') center / contain no-repeat;
+}
+
 .summary {
     position: sticky;
     top: 20px;
@@ -360,6 +385,14 @@
 .serviceHeader strong {
     font-size: 16px;
     font-weight: 500;
+    white-space: nowrap;
+}
+.visuallyHidden {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
     white-space: nowrap;
 }
 .total {
@@ -405,9 +438,9 @@
 .extra {
     position: relative;
     display: grid;
-    grid-template-columns: auto 1fr auto;
+    grid-template-columns: auto minmax(0, 1fr) minmax(72px, auto);
     align-items: start;
-    gap: 12px;
+    gap: 4px 12px;
     padding: 14px;
     border: 1px solid #e7ecf2;
     border-radius: 12px;
@@ -415,6 +448,9 @@
 }
 .extra:has(input:checked) {
     border-color: var(--color-primary);
+}
+.extra:has(input:disabled) {
+    cursor: default;
 }
 .extra input {
     position: absolute;
@@ -451,11 +487,11 @@
     font-size: 16px;
     font-weight: 500;
 }
-.extra .muted {
-    display: block;
-    margin-block-start: 4px;
+.extraDescription {
+    grid-column: 2 / -1;
 }
 .extraPrice {
+    justify-self: end;
     padding: 2px 10px;
     border-radius: 8px;
     background: #f0f2f5;
@@ -491,7 +527,7 @@
     .transferHeader {
         flex-wrap: wrap;
     }
-    .transferHeading {
+    .transferSummary {
         flex: 1 1 170px;
     }
     .transferCost {
@@ -501,7 +537,7 @@
         grid-template-columns: minmax(0, 1fr);
     }
     .extra {
-        gap: 8px;
+        column-gap: 8px;
         padding: 10px;
     }
 }

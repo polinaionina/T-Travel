@@ -1,19 +1,30 @@
+import type { FlightLeg, FlightOffer } from '../../../entities/flight-offer/flight-offer';
+import type { OfferPresentation } from '../../../shared/lib/offer-presentation';
 import aeroflot from '../assets/offers/aeroflot.png';
 import pobeda from '../assets/offers/pobeda.png';
 import ural from '../assets/offers/ural.png';
-import { cities, isoDate } from './trip-parameters';
-import type { City, TripParameters } from './trip-parameters';
+import { cityLabel } from './cities';
+import type { TripCity } from './cities';
+import { isoDate } from './trip-parameters';
+import type { TripParameters } from './trip-parameters';
 
-export type PlannedTrip = TripParameters & { from: City; to: City };
+export type PlannedTrip = TripParameters & { origin: TripCity; destination: TripCity };
 
-export function isPlannedTrip(trip: TripParameters): trip is PlannedTrip {
-    return Boolean(
-        trip.from &&
-        trip.to &&
-        trip.from !== trip.to &&
-        trip.dates.start &&
-        (trip.dates.kind === 'one-way' || trip.dates.end),
-    );
+export function planTrip(
+    trip: TripParameters,
+    cities: readonly TripCity[],
+): PlannedTrip | undefined {
+    const origin = cities.find(({ code }) => code === trip.from);
+    const destination = cities.find(({ code }) => code === trip.to);
+    if (
+        !origin?.airports.length ||
+        !destination?.airports.length ||
+        trip.from === trip.to ||
+        !trip.dates.start ||
+        (trip.dates.kind === 'round-trip' && !trip.dates.end)
+    )
+        return;
+    return { ...trip, origin, destination };
 }
 
 export function passengerCount({ passengers }: TripParameters): number {
@@ -83,37 +94,10 @@ export function nightLabel(nights: number): string {
     return `${nights} ${form === 'one' ? 'ночь' : form === 'few' ? 'ночи' : 'ночей'}`;
 }
 
-export interface FlightEndpoint {
-    code: string;
-    time: string;
-    date: string;
-    city: string;
-    airport: string;
-}
-
-export interface FlightLeg {
-    departure: FlightEndpoint;
-    arrival: FlightEndpoint;
-    duration: string;
-    durationMinutes: number;
-    dates: string;
-    route: string;
-    baggage: boolean;
-}
-
-export interface FlightOffer {
-    id: string;
-    price: number;
-    carriers: Array<{ name: string; logo: string; flightNumber?: string }>;
-    legs: FlightLeg[];
-}
-
-const moscowAirports = { DME: 'Домодедово', VKO: 'Внуково', SVO: 'Шереметьево' };
-
 function flightLeg(
-    from: City,
-    to: City,
-    moscowCode: keyof typeof moscowAirports,
+    from: TripCity,
+    to: TripCity,
+    preferredAirport: string,
     details: {
         departureTime: string;
         arrivalTime: string;
@@ -123,13 +107,17 @@ function flightLeg(
         baggage: boolean;
     },
 ): FlightLeg {
-    const endpoint = (city: City, date: string, time: string): FlightEndpoint => ({
-        code: city === 'MOW' ? moscowCode : city,
-        city: cities[city],
-        airport: city === 'MOW' ? moscowAirports[moscowCode] : cities[city],
-        date,
-        time,
-    });
+    const endpoint = (city: TripCity, date: string, time: string): FlightLeg['departure'] => {
+        const airport =
+            city.airports.find(({ code }) => code === preferredAirport) ?? city.airports[0];
+        return {
+            code: airport.code,
+            city: cityLabel(city),
+            airport: airport.name,
+            date,
+            time,
+        };
+    };
     const arrivalDate = new Date(details.date);
     if (details.overnight) arrivalDate.setUTCDate(arrivalDate.getUTCDate() + 1);
     const { durationMinutes } = details;
@@ -148,7 +136,7 @@ function flightLeg(
 }
 
 export function flightOffers(trip: PlannedTrip): FlightOffer[] {
-    const { from, to, dates } = trip;
+    const { origin: from, destination: to, dates } = trip;
     const outbound = flightLeg(from, to, 'DME', {
         departureTime: '12:25',
         arrivalTime: '16:10',
@@ -197,20 +185,40 @@ export function flightOffers(trip: PlannedTrip): FlightOffer[] {
     ];
 }
 
-export interface TransferOffer {
+interface DemoTransferOffer extends OfferPresentation {
     id: string;
     title: string;
-    rating: string;
-    reviews: string;
     price: number;
     description: string;
     seats: number;
     returnPrice: number;
     durationMinutes: number;
     shuttle?: boolean;
+    legs?: undefined;
 }
 
-export const transfers: TransferOffer[] = [
+export interface TransferLeg {
+    departure: string;
+    arrival?: string;
+    durationMinutes?: number;
+    from: string;
+    to: string;
+    price: number;
+    luggage?: string;
+    offerId?: string;
+}
+
+interface LiveTransferOffer extends OfferPresentation {
+    id: string;
+    title: string;
+    seats: number;
+    legs: TransferLeg[];
+    shuttle?: undefined;
+}
+
+export type TransferOffer = DemoTransferOffer | LiveTransferOffer;
+
+export const transfers: DemoTransferOffer[] = [
     {
         id: 'comfort',
         title: 'Комфортное авто',
@@ -252,11 +260,19 @@ export function transferPrice(
     passengers: number,
     roundTrip: boolean,
 ): number {
+    if (transfer.legs) return transfer.legs.reduce((total, leg) => total + leg.price, 0);
+
     const fare = transfer.price + (roundTrip ? transfer.returnPrice : 0);
     return fare * (transfer.shuttle ? passengers : 1);
 }
 
-export function transferSchedule(transfer: TransferOffer, passengers: number, flight: FlightOffer) {
+export function transferSchedule(
+    transfer: TransferOffer,
+    passengers: number,
+    flight: FlightOffer,
+): TransferLeg[] {
+    if (transfer.legs) return transfer.legs;
+
     const { durationMinutes } = transfer;
     const quantity = transfer.shuttle ? passengers : 1;
     const minute = 60_000;
@@ -272,38 +288,11 @@ export function transferSchedule(transfer: TransferOffer, passengers: number, fl
             departure: new Date(departure).toISOString().slice(0, 16),
             arrival: new Date(departure + durationMinutes * minute).toISOString().slice(0, 16),
             durationMinutes,
+            from: returnLeg ? 'Отель' : 'Аэропорт',
+            to: returnLeg ? 'Аэропорт' : 'Отель',
             price: (returnLeg ? transfer.returnPrice : transfer.price) * quantity,
         };
     });
 }
 
 export const insuranceAmounts = ['35 000 €', '50 000 €', '100 000 €'];
-export const insuranceActivities = ['Спокойный отдых', 'Активный отдых'];
-
-export const insuranceOptions = [
-    {
-        id: 'accident',
-        title: 'Несчастный случай',
-        description:
-            'Компенсация при тяжком вреде здоровью или жизни в результате несчастного случая во время поездки',
-        price: 122,
-    },
-    {
-        id: 'alcohol',
-        title: 'Алкогольное опьянение',
-        description: 'Медицинские расходы, если травма получена в состоянии алкогольного опьянения',
-        price: 165,
-    },
-    {
-        id: 'documents',
-        title: 'Утеря документов',
-        description: 'Расходы на восстановление документов, потерянных в поездке',
-        price: 341,
-    },
-    {
-        id: 'legal',
-        title: 'Юридическая помощь',
-        description: 'Расходы на консультацию юриста во время поездки',
-        price: 341,
-    },
-];

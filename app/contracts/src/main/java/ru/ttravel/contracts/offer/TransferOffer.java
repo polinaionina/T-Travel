@@ -1,12 +1,22 @@
 package ru.ttravel.contracts.offer;
 
-import java.time.LocalDateTime;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
 
 public record TransferOffer(
         String transportType,
+        Long cityId,
         String departureAddress,
         String destinationAddress,
-        LocalDateTime departureDateTime,
+        String fromPointId,
+        String toPointId,
+        LocalDate departureDate,
+        OffsetDateTime departureDateTime,
+        OffsetDateTime arrivalDateTime,
+        Integer durationMinutes,
         Integer passengerCapacity,
-        String luggage
+        String luggage,
+        String image,
+        Double guestRating,
+        Integer reviewCount
 ) {}

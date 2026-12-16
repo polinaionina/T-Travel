@@ -7,7 +7,8 @@ import java.util.Arrays;
 import java.util.List;
 
 public record InsuranceOfferId(Long programId, Long coverageAmount, String activity,
-                               LocalDate start, LocalDate end, List<String> options) {
+                               LocalDate start, LocalDate end, List<String> options,
+                               Integer passengers) {
 
     private static final String PREFIX = "ins";
 
@@ -16,7 +17,7 @@ public record InsuranceOfferId(Long programId, Long coverageAmount, String activ
             return null;
         }
         String[] p = value.split("_", -1);
-        if (p.length != 7 || !PREFIX.equals(p[0]) || p[3].isBlank()) {
+        if (p.length != 8 || !PREFIX.equals(p[0]) || p[3].isBlank()) {
             return null;
         }
         try {
@@ -26,8 +27,9 @@ public record InsuranceOfferId(Long programId, Long coverageAmount, String activ
             if (options.stream().anyMatch(String::isBlank)) {
                 return null;
             }
+            int passengers = p[7].isBlank() ? 1 : Integer.parseInt(p[7]);
             return new InsuranceOfferId(Long.valueOf(p[1]), Long.valueOf(p[2]), p[3],
-                    LocalDate.parse(p[4]), LocalDate.parse(p[5]), options);
+                    LocalDate.parse(p[4]), LocalDate.parse(p[5]), options, passengers);
         } catch (NumberFormatException | DateTimeParseException e) {
             return null;
         }
@@ -35,7 +37,8 @@ public record InsuranceOfferId(Long programId, Long coverageAmount, String activ
 
     public String format() {
         String opts = options.isEmpty() ? "-" : String.join("+", options.stream().sorted().toList());
+        String pass = passengers == null ? "1" : String.valueOf(passengers);
         return String.join("_", PREFIX, String.valueOf(programId), String.valueOf(coverageAmount),
-                activity, start.toString(), end.toString(), opts);
+                activity, start.toString(), end.toString(), opts, pass);
     }
 }

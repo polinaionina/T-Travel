@@ -1,18 +1,30 @@
 import { lazy, Suspense } from 'react';
 import type { ReactElement } from 'react';
-import { Link, Navigate, Route, Routes, useSearchParams } from 'react-router';
+import {
+    Link,
+    Navigate,
+    Route,
+    Routes,
+    useOutletContext,
+    useParams,
+    useSearchParams,
+} from 'react-router';
 
-import { LoginPage, RegisterPage, useAuthStore } from '../../pages/auth';
-import { MyTripsPage } from '../../pages/my-trips';
+import { LoginPage, RegisterPage } from '../../pages/auth';
+import { MyTripsPage, TripDetailsPage } from '../../pages/my-trips';
 import { ProfilePage } from '../../pages/profile';
+import type { Profile } from '../../pages/profile';
+import { useAuthStore } from '../../shared/auth/auth-store';
 import {
     createTripView,
     homePath,
     loginPath,
     profilePath,
     registerPath,
+    tripDetailsRoute,
     tripViewParam,
 } from '../../shared/routes';
+import { LoadingMessage } from '../../shared/ui/LoadingMessage';
 import { AuthLayout } from '../layouts/AuthLayout';
 import { RootLayout } from '../layouts/RootLayout';
 
@@ -22,10 +34,8 @@ const TripParametersPage = lazy(() =>
     })),
 );
 
-const mockEnabled = import.meta.env.DEV && import.meta.env.VITE_ENABLE_MSW === 'true';
-
 function TripsRoute(): ReactElement {
-    const userId = useAuthStore((state) => state.userId);
+    const userId = useAuthStore((state) => state.session?.account.userId);
     const [searchParams] = useSearchParams();
     if (searchParams.get(tripViewParam) !== createTripView) {
         return <MyTripsPage userId={userId} />;
@@ -33,30 +43,39 @@ function TripsRoute(): ReactElement {
     if (!userId) return <Navigate to={loginPath} replace />;
 
     return (
-        <Suspense fallback={<p role="status">Загружаем форму поездки…</p>}>
+        <Suspense fallback={<LoadingMessage>Загружаем форму поездки…</LoadingMessage>}>
             <TripParametersPage key={userId} userId={userId} />
         </Suspense>
     );
 }
 
 function ProfileRoute(): ReactElement {
-    const userId = useAuthStore((state) => state.userId);
-    const email = useAuthStore((state) => state.email);
-    const fullName = useAuthStore((state) => state.fullName);
-    if (!userId) return <Navigate to={loginPath} replace />;
+    const account = useAuthStore((state) => state.session?.account);
+    const profile = useOutletContext<Profile>();
+    if (!account) return <Navigate to={loginPath} replace />;
 
-    return <ProfilePage key={userId} userId={userId} email={email} fullName={fullName} />;
+    return <ProfilePage key={account.userId} profile={profile} />;
+}
+
+function TripDetailsRoute(): ReactElement {
+    const userId = useAuthStore((state) => state.session?.account.userId);
+    const orderId = Number(useParams().orderId);
+    if (!userId) return <Navigate to={loginPath} replace />;
+    if (!Number.isSafeInteger(orderId) || orderId <= 0) return <Navigate to={homePath} replace />;
+
+    return <TripDetailsPage key={`${userId}:${orderId}`} orderId={orderId} />;
 }
 
 export function AppRoutes(): ReactElement {
     return (
         <Routes>
             <Route element={<AuthLayout />}>
-                <Route path={loginPath} element={<LoginPage mockEnabled={mockEnabled} />} />
+                <Route path={loginPath} element={<LoginPage />} />
                 <Route path={registerPath} element={<RegisterPage />} />
             </Route>
             <Route element={<RootLayout />}>
                 <Route index element={<TripsRoute />} />
+                <Route path={tripDetailsRoute} element={<TripDetailsRoute />} />
                 <Route path={profilePath} element={<ProfileRoute />} />
                 <Route
                     path={`${profilePath}/settings`}

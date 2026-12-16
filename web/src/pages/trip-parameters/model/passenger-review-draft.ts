@@ -9,6 +9,7 @@ const reviewDraftSchema = z.object({
     id: z.string(),
     tripKey: z.string(),
     userId: z.string().optional(),
+    orderId: z.number().int().positive().optional(),
     draft: z.object({
         email: z.string(),
         phone: z.string(),
@@ -28,12 +29,17 @@ const reviewDraftSchema = z.object({
     }),
 });
 
+export interface SavedReviewDraft {
+    draft: PassengerDraft;
+    orderId?: number;
+}
+
 export function readReviewDraft(
     id: string | null,
     tripKey: string,
     userId: string | undefined,
     passengerCount: number,
-): PassengerDraft | undefined {
+): SavedReviewDraft | undefined {
     if (!id) return;
 
     try {
@@ -47,7 +53,7 @@ export function readReviewDraft(
             saved.data.userId === userId &&
             saved.data.draft.passengers.length === passengerCount
         ) {
-            return saved.data.draft;
+            return { draft: saved.data.draft, orderId: saved.data.orderId };
         }
     } catch {
         // The form remains available if the tab's storage is disabled or unreadable.
@@ -59,9 +65,13 @@ export function saveReviewDraft(
     tripKey: string,
     userId: string | undefined,
     draft: PassengerDraft,
+    orderId?: number,
 ): void {
     try {
-        sessionStorage.setItem(storageKey, JSON.stringify({ id, tripKey, userId, draft }));
+        sessionStorage.setItem(
+            storageKey,
+            JSON.stringify({ id, tripKey, userId, orderId, draft }),
+        );
     } catch {
         // The current page can still open review with the in-memory draft.
     }

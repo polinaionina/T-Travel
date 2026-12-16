@@ -36,6 +36,18 @@ public class Hotel {
     @Column(name = "status", nullable = false)
     private Boolean status;
 
+    /** URL фотографии отеля. */
+    @Column(name = "image")
+    private String image;
+
+    /** Оценка гостей от 0 до 5. */
+    @Column(name = "guest_rating")
+    private Double guestRating;
+
+    /** Количество отзывов. */
+    @Column(name = "review_count")
+    private Integer reviewCount;
+
     /** Latitude in degrees. Optional, used for maps and transfer distance. */
     @Column(name = "lat", nullable = true)
     private Double lat;
@@ -57,8 +69,14 @@ public class Hotel {
      * @param lat     latitude, may be {@code null}
      * @param lon     longitude, may be {@code null}
      */
-    public Hotel(String name, Long cityId, String address, Integer stars, 
+    public Hotel(String name, Long cityId, String address, Integer stars,
         Boolean status, Double lat, Double lon) {
+            this(name, cityId, address, stars, status, lat, lon, null, null, null);
+    }
+
+    public Hotel(String name, Long cityId, String address, Integer stars,
+        Boolean status, Double lat, Double lon, String image,
+        Double guestRating, Integer reviewCount) {
             this.name = name;
             this.cityId = cityId;
             this.address = address;
@@ -66,6 +84,9 @@ public class Hotel {
             this.status = status;
             this.lat = lat;
             this.lon = lon;
+            this.image = image;
+            this.guestRating = guestRating;
+            this.reviewCount = reviewCount;
     }
 
     public Long getId() {
@@ -115,6 +136,15 @@ public class Hotel {
     public void setStatus(Boolean status) {
         this.status = status;
     }
+
+    public String getImage() { return image; }
+    public void setImage(String image) { this.image = image; }
+
+    public Double getGuestRating() { return guestRating; }
+    public void setGuestRating(Double guestRating) { this.guestRating = guestRating; }
+
+    public Integer getReviewCount() { return reviewCount; }
+    public void setReviewCount(Integer reviewCount) { this.reviewCount = reviewCount; }
 
     public Double getLat() {
         return lat;

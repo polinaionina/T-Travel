@@ -2,6 +2,7 @@ import type { ReactElement } from 'react';
 
 import { createTripPath } from '../../../shared/routes';
 import { Button, ButtonLink } from '../../../shared/ui/button';
+import { LoadingMessage } from '../../../shared/ui/LoadingMessage';
 import { useTrips } from '../model/useTrips';
 import { MyTripsEmptyState } from './MyTripsEmptyState';
 import { MyTripsList } from './MyTripsList';
@@ -37,9 +38,7 @@ function SignedInTrips({ userId }: { userId: string }): ReactElement {
                 )}
             </div>
             {state.status === 'loading' && (
-                <p className={styles.feedbackText} role="status">
-                    Загружаем поездки…
-                </p>
+                <LoadingMessage className={styles.feedbackText}>Загружаем поездки…</LoadingMessage>
             )}
             {state.status === 'error' && (
                 <div className={styles.errorState}>

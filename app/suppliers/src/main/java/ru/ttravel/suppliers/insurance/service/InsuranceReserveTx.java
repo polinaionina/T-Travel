@@ -86,14 +86,17 @@ public class InsuranceReserveTx {
 
         long days = ChronoUnit.DAYS.between(offer.start(), offer.end()) + 1;   // both ends inclusive
         long optionsTotal = options.stream().mapToLong(InsuranceOption::getPrice).sum();
+        int passengers = offer.passengers() != null && offer.passengers() > 0
+                ? offer.passengers()
+                : 1;
         long price = InsurancePricing.price(program.getDailyRate(), days,
-                level.getPriceFactor(), activity.getPriceFactor(), optionsTotal);
+                level.getPriceFactor(), activity.getPriceFactor(), optionsTotal) * passengers;
 
         String optionsText = codes.isEmpty() ? null : String.join(",", codes.stream().sorted().toList());
         Policy policy = policies.saveAndFlush(new Policy(
                 program, level.getAmount(), activity.getCode(), optionsText,
                 offer.start(), offer.end(), request.requestId(),
-                BookingStatus.RESERVED, price, program.getCurrency()));
+                BookingStatus.RESERVED, price, program.getCurrency(), passengers));
 
         return new ReserveResponse(SupplierOperationStatus.SUCCESS, SupplierBookingStatus.RESERVED,
                 String.valueOf(policy.getId()), price, program.getCurrency(), null);

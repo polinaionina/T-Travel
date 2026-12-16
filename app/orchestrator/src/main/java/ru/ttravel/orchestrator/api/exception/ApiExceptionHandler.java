@@ -15,8 +15,13 @@ import ru.ttravel.orchestrator.providers.exceptions.SupplierRejectedException;
 
 import java.time.Instant;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 @RestControllerAdvice
 public class ApiExceptionHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
 
     @ExceptionHandler(OrderNotFoundException.class)
     public ResponseEntity<ApiError> handleOrderNotFound(Exception ex) {
@@ -82,14 +87,22 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiError> handleValidation(MethodArgumentNotValidException ex) {
-        String message = ex.getBindingResult()
+        var fieldError = ex.getBindingResult()
                 .getFieldErrors()
                 .stream()
-                .map(error -> error.getField() + ": " + error.getDefaultMessage())
                 .findFirst()
-                .orElse("Некорректные параметры запроса");
+                .orElse(null);
 
-        return error(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", message);
+        if (fieldError == null) {
+            return error(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "Некорректные параметры запроса", null);
+        }
+
+        return error(
+                HttpStatus.BAD_REQUEST,
+                "VALIDATION_ERROR",
+                fieldError.getDefaultMessage(),
+                fieldError.getField()
+        );
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
@@ -123,6 +136,7 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(OrchestratorException.class)
     public ResponseEntity<ApiError> handleOrchestratorException(Exception ex) {
+        log.error("Orchestrator exception: {}", ex.getMessage(), ex);
         return error(
                 HttpStatus.INTERNAL_SERVER_ERROR,
                 "INTERNAL_ERROR",
@@ -132,6 +146,7 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiError> handleUnexpected(Exception ex) {
+        log.error("Unexpected exception during request processing", ex);
         return error(
                 HttpStatus.INTERNAL_SERVER_ERROR,
                 "INTERNAL_ERROR",
@@ -144,10 +159,20 @@ public class ApiExceptionHandler {
             String code,
             String message
     ) {
+        return error(status, code, message, null);
+    }
+
+    private ResponseEntity<ApiError> error(
+            HttpStatus status,
+            String code,
+            String message,
+            String field
+    ) {
         return ResponseEntity.status(status).body(
                 new ApiError(
                         code,
                         message == null ? status.getReasonPhrase() : message,
+                        field,
                         Instant.now()
                 )
         );
@@ -156,6 +181,7 @@ public class ApiExceptionHandler {
     public record ApiError(
             String code,
             String message,
+            String field,
             Instant timestamp
     ) {}
 }

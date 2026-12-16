@@ -13,14 +13,17 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import ru.ttravel.contracts.booking.PassengerListRequest;
+import ru.ttravel.contracts.booking.PassengerListResponse;
 import ru.ttravel.contracts.order.CancelOrderRequest;
 import ru.ttravel.contracts.order.CreateOrderRequest;
 import ru.ttravel.contracts.order.OrderDto;
+import ru.ttravel.contracts.order.PaymentResponse;
 import ru.ttravel.contracts.order.SelectComponentRequest;
 import ru.ttravel.orchestrator.api.mapper.OrderMapper;
 import ru.ttravel.orchestrator.booking.BookingService;
 import ru.ttravel.orchestrator.booking.CompensationService;
 import ru.ttravel.orchestrator.config.security.CurrentUser;
+import ru.ttravel.orchestrator.payment.PaymentService;
 import ru.ttravel.orchestrator.domain.data.ComponentAttempt;
 import ru.ttravel.orchestrator.domain.data.TripOrder;
 import ru.ttravel.orchestrator.domain.exceptions.InvalidRequestException;
@@ -39,6 +42,7 @@ public class OrderController {
     private final BookingService bookingService;
     private final CompensationService compensationService;
     private final ComponentSelectionService componentSelectionService;
+    private final PaymentService paymentService;
     private final OrderMapper orderMapper;
 
     public OrderController(
@@ -46,30 +50,38 @@ public class OrderController {
             BookingService bookingService,
             CompensationService compensationService,
             ComponentSelectionService componentSelectionService,
+            PaymentService paymentService,
             OrderMapper orderMapper
     ) {
         this.orderService = orderService;
         this.bookingService = bookingService;
         this.compensationService = compensationService;
         this.componentSelectionService = componentSelectionService;
+        this.paymentService = paymentService;
         this.orderMapper = orderMapper;
     }
 
     /**
      * Создать заказ.
-     * Владелец определяется по JWT; повторный запрос с тем же Idempotency-Key
-     * возвращает существующий заказ.
+     * Владелец определяется по JWT; тело необязательно.
+     * На переходный период принимается userId из тела, но он игнорируется.
+     * Повторный запрос с тем же Idempotency-Key возвращает существующий заказ.
      */
     @PostMapping
     public ResponseEntity<OrderDto> createOrder(
             @RequestHeader("Idempotency-Key") String idempotencyKey,
-            @Valid @RequestBody CreateOrderRequest request
+            @Valid @RequestBody(required = false) CreateOrderRequest request
     ) throws OrchestratorException {
 
         Long userId = CurrentUser.id();
 
+        String title = request != null ? request.title() : null;
+        String destination = request != null ? request.destination() : null;
+        java.time.LocalDate dateFrom = request != null ? request.dateFrom() : null;
+        java.time.LocalDate dateTo = request != null ? request.dateTo() : null;
+
         OrderService.CreateOrderResult result =
-                orderService.createOrder(userId, idempotencyKey);
+                orderService.createOrder(userId, idempotencyKey, title, destination, dateFrom, dateTo);
 
         HttpStatus status = result.created()
                 ? HttpStatus.CREATED
@@ -125,7 +137,8 @@ public class OrderController {
                 userId,
                 parseComponentType(type),
                 request.offerId(),
-                request.offer()
+                request.offer(),
+                request.items()
         );
 
         return ResponseEntity.ok(updated);
@@ -136,7 +149,7 @@ public class OrderController {
      * Повторный вызов в CONFIRMING не должен запускать второй процесс.
      */
     @PostMapping("/{orderId}/submit")
-    public ResponseEntity<?> submitOrder(
+    public ResponseEntity<SubmitOrderResponse> submitOrder(
             @PathVariable @Positive Long orderId
     ) throws OrchestratorException {
 
@@ -144,7 +157,10 @@ public class OrderController {
         TripOrder order = orderService.getOrder(orderId, userId);
 
         if (order.getStatus() == OrderStatus.CONFIRMING) {
-            return ResponseEntity.accepted().body(orderMapper.toDto(order));
+            TripOrder updated = orderService.getOrder(orderId, userId);
+            return ResponseEntity.accepted().body(
+                    new SubmitOrderResponse(orderMapper.toDto(updated), null)
+            );
         }
 
         ComponentAttempt attempt =
@@ -158,15 +174,65 @@ public class OrderController {
     }
 
     /**
-     * Сохранить данные пассажиров заказа.
+     * Сохранить данные пассажиров и контакты заказа.
      */
     @PutMapping("/{orderId}/passengers")
     public ResponseEntity<Void> savePassengers(
             @PathVariable @Positive Long orderId,
             @Valid @RequestBody PassengerListRequest request
     ) throws OrchestratorException {
-        orderService.getOrder(orderId, CurrentUser.id());
+        orderService.savePassengers(
+                orderId,
+                CurrentUser.id(),
+                request.passengers(),
+                request.contacts()
+        );
         return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * Получить данные пассажиров и контакты заказа.
+     */
+    @GetMapping("/{orderId}/passengers")
+    public PassengerListResponse getPassengers(
+            @PathVariable @Positive Long orderId
+    ) throws OrchestratorException {
+        OrderService.PassengerData data = orderService.getPassengers(
+                orderId,
+                CurrentUser.id()
+        );
+        return new PassengerListResponse(data.passengers(), data.contacts());
+    }
+
+    /**
+     * Удалить компонент (страховку или трансфер) из заказа.
+     */
+    @DeleteMapping("/{orderId}/components/{componentId}")
+    public ResponseEntity<OrderDto> deleteComponent(
+            @PathVariable @Positive Long orderId,
+            @PathVariable @Positive Long componentId
+    ) throws OrchestratorException {
+        OrderDto updated = componentSelectionService.deleteComponent(
+                orderId,
+                CurrentUser.id(),
+                componentId
+        );
+        return ResponseEntity.ok(updated);
+    }
+
+    /**
+     * Оплатить заказ.
+     */
+    @PostMapping("/{orderId}/payment")
+    public ResponseEntity<PaymentResponse> payOrder(
+            @PathVariable @Positive Long orderId,
+            @RequestHeader("Idempotency-Key") String idempotencyKey
+    ) throws OrchestratorException {
+        PaymentResponse response = paymentService.initiatePayment(
+                orderId,
+                idempotencyKey
+        );
+        return ResponseEntity.ok(response);
     }
 
     /**

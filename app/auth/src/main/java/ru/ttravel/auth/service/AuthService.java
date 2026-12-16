@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import ru.ttravel.auth.domain.User;
+import ru.ttravel.auth.domain.User.Gender;
 import ru.ttravel.auth.domain.UserCredential;
 import ru.ttravel.auth.repository.UserCredentialRepository;
 import ru.ttravel.auth.repository.UserRepository;
@@ -124,11 +125,84 @@ public class AuthService {
         );
     }
 
+    @Transactional(readOnly = true)
+    public UserDto getProfile(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> unauthorized());
+        migrateLegacyName(user);
+        return toDto(user);
+    }
+
+    @Transactional
+    public UserDto updateProfile(Long userId, ProfileUpdateRequest request) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> unauthorized());
+
+        migrateLegacyName(user);
+
+        user.setGivenName(request.givenName());
+        user.setSurname(request.surname());
+
+        if (request.birthDate() != null) {
+            user.setBirthDate(request.birthDate());
+        }
+        if (request.gender() != null) {
+            user.setGender(parseGender(request.gender()));
+        }
+        if (request.contactEmail() != null) {
+            user.setContactEmail(request.contactEmail());
+        }
+        if (request.phone() != null) {
+            user.setPhone(request.phone());
+        }
+
+        return toDto(userRepository.save(user));
+    }
+
+    private Gender parseGender(String value) {
+        if (value == null) {
+            return null;
+        }
+        return switch (value.toLowerCase(Locale.ROOT)) {
+            case "female" -> Gender.FEMALE;
+            case "male" -> Gender.MALE;
+            default -> throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Неверное значение пола: " + value
+            );
+        };
+    }
+
+    /**
+     * Для старых аккаунтов разбивает сохранённое имя на фамилию и имя.
+     */
+    private void migrateLegacyName(User user) {
+        if (user.getGivenName() != null || user.getSurname() != null) {
+            return;
+        }
+        String name = user.getName();
+        if (name == null || name.isBlank()) {
+            return;
+        }
+        String[] parts = name.trim().split("\\s+");
+        if (parts.length == 1) {
+            user.setGivenName(parts[0]);
+        } else {
+            user.setSurname(parts[0]);
+            user.setGivenName(parts[1]);
+        }
+    }
+
     private UserDto toDto(User user) {
         return new UserDto(
                 user.getId(),
                 user.getEmail(),
+                user.getContactEmail(),
                 user.getName(),
+                user.getGivenName(),
+                user.getSurname(),
+                user.getBirthDate(),
+                user.getGender() != null ? user.getGender().name().toLowerCase(Locale.ROOT) : null,
                 user.getPhone()
         );
     }

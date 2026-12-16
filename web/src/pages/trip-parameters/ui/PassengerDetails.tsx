@@ -35,6 +35,77 @@ const documentPatterns = {
 };
 const documentDefinitions = { R: /[IVX]/, L: /[А-ЯЁ]/ };
 
+const serverFieldToFormName: Record<string, string> = {
+    firstName: 'givenName',
+    lastName: 'surname',
+    middleName: 'patronymic',
+    birthDate: 'birthDate',
+    gender: 'gender',
+    citizenship: 'citizenship',
+    documentType: 'documentType',
+    documentNumber: 'documentNumber',
+    documentExpiry: 'documentExpiry',
+    email: 'email',
+    phone: 'phone',
+};
+
+interface FieldError {
+    field?: string;
+    message?: string;
+}
+
+interface PassengerFieldError {
+    message?: string;
+    fieldName?: string;
+}
+
+function parseServerField(
+    field?: string,
+): { type: 'passenger' | 'contact'; index: number; name: string } | undefined {
+    if (!field) return undefined;
+    const passengerMatch = field.match(/^passengers\[(\d+)\]\.(\w+)$/);
+    if (passengerMatch) {
+        return {
+            type: 'passenger',
+            index: Number(passengerMatch[1]),
+            name: passengerMatch[2],
+        };
+    }
+    const contactMatch = field.match(/^contacts\.(\w+)$/);
+    if (contactMatch) {
+        return { type: 'contact', index: -1, name: contactMatch[1] };
+    }
+    return undefined;
+}
+
+function toPassengerError(
+    error: FieldError | undefined,
+    number: number,
+): PassengerFieldError | undefined {
+    const parsed = parseServerField(error?.field);
+    if (!parsed || parsed.type !== 'passenger' || parsed.index !== number - 1) return undefined;
+    const fieldName = serverFieldToFormName[parsed.name];
+    if (!fieldName) return undefined;
+    return { fieldName, message: error?.message };
+}
+
+function toContactError(error: FieldError | undefined): PassengerFieldError | undefined {
+    const parsed = parseServerField(error?.field);
+    if (!parsed || parsed.type !== 'contact') return undefined;
+    const fieldName = serverFieldToFormName[parsed.name];
+    if (!fieldName) return undefined;
+    return { fieldName, message: error?.message };
+}
+
+function FieldErrorMessage({ error }: { error?: PassengerFieldError }): ReactElement | null {
+    if (!error?.message) return null;
+    return (
+        <p className={styles.serverError} role="alert">
+            {error.message}
+        </p>
+    );
+}
+
 function PassengerSelect({
     name,
     label,
@@ -107,11 +178,13 @@ function PassengerFields({
     initial,
     international,
     validationAttempted,
+    serverError,
 }: {
     number: number;
     initial?: Passenger;
     international: boolean;
     validationAttempted: boolean;
+    serverError?: PassengerFieldError;
 }): ReactElement {
     const [noPatronymic, setNoPatronymic] = useState(Boolean(initial && !initial.patronymic));
     const [gender, setGender] = useState(
@@ -125,6 +198,8 @@ function PassengerFields({
         initial ? { [type]: initial.documentNumber } : {},
     );
     const numberLabel = `Серия и № ${documentLabels[type]}`;
+    const fieldError = (name: string): PassengerFieldError | undefined =>
+        serverError?.fieldName === name ? serverError : undefined;
 
     return (
         <section
@@ -143,6 +218,7 @@ function PassengerFields({
                     pattern={String.raw`.*\S.*`}
                     required
                 />
+                <FieldErrorMessage error={fieldError('surname')} />
                 <input
                     aria-label="Имя"
                     placeholder="Имя"
@@ -152,6 +228,7 @@ function PassengerFields({
                     pattern={String.raw`.*\S.*`}
                     required
                 />
+                <FieldErrorMessage error={fieldError('givenName')} />
                 <input
                     aria-label="Отчество"
                     placeholder="Отчество"
@@ -159,6 +236,7 @@ function PassengerFields({
                     defaultValue={initial?.patronymic}
                     disabled={noPatronymic}
                 />
+                <FieldErrorMessage error={fieldError('patronymic')} />
                 <label className={styles.noPatronymic}>
                     <input
                         type="checkbox"
@@ -176,6 +254,7 @@ function PassengerFields({
                         max={todayIso()}
                         required
                     />
+                    <FieldErrorMessage error={fieldError('birthDate')} />
                     <PassengerSelect
                         label="Пол"
                         name={`gender-${number}`}
@@ -184,6 +263,7 @@ function PassengerFields({
                         invalid={genderMissing}
                         onChange={setGender}
                     />
+                    <FieldErrorMessage error={fieldError('gender')} />
                     {genderMissing && (
                         <p className={styles.genderError} role="alert">
                             Выберите пол
@@ -197,6 +277,7 @@ function PassengerFields({
                     options={citizenships}
                     onChange={() => {}}
                 />
+                <FieldErrorMessage error={fieldError('citizenship')} />
                 <PassengerSelect
                     label="Тип документа"
                     name={`documentType-${number}`}
@@ -206,6 +287,7 @@ function PassengerFields({
                         setSelectedType(documentTypes.find((item) => item === value))
                     }
                 />
+                <FieldErrorMessage error={fieldError('documentType')} />
                 <IMaskInput
                     key={type}
                     aria-label={numberLabel}
@@ -220,6 +302,7 @@ function PassengerFields({
                     title="Укажите серию и номер через пробел"
                     required
                 />
+                <FieldErrorMessage error={fieldError('documentNumber')} />
                 <MaskedDateField
                     className={styles.dateField}
                     label="Срок действия"
@@ -229,6 +312,7 @@ function PassengerFields({
                     }
                     disabled={type !== internationalPassport}
                 />
+                <FieldErrorMessage error={fieldError('documentExpiry')} />
             </div>
             <Consent accepted={Boolean(initial)} validationAttempted={validationAttempted} />
         </section>
@@ -239,6 +323,8 @@ interface PassengerDetailsProps {
     count: number;
     international: boolean;
     initial?: PassengerDraft;
+    submitting?: boolean;
+    serverError?: FieldError;
     onComplete: (draft: PassengerDraft) => void;
 }
 
@@ -246,11 +332,17 @@ export function PassengerDetails({
     count,
     international,
     initial,
+    submitting,
+    serverError,
     onComplete,
 }: PassengerDetailsProps): ReactElement {
     const { hash } = useLocation();
     const [validationAttempted, setValidationAttempted] = useState(false);
     const passengerCount = Math.min(count, 30);
+    const contactError = toContactError(serverError);
+    const passengerErrors = Array.from({ length: passengerCount }, (_, index) =>
+        toPassengerError(serverError, index + 1),
+    );
 
     useEffect(() => {
         if (/^#passenger-\d+$/.test(hash)) document.getElementById(hash.slice(1))?.focus();
@@ -258,6 +350,7 @@ export function PassengerDetails({
 
     function submit(event: FormEvent<HTMLFormElement>): void {
         event.preventDefault();
+        if (submitting) return;
         setValidationAttempted(true);
         const fields = new FormData(event.currentTarget);
         const read = (name: string): string => String(fields.get(name) ?? '').trim();
@@ -290,6 +383,7 @@ export function PassengerDetails({
         <form
             id="passenger-details"
             className={styles.form}
+            inert={submitting}
             data-validation-attempted={validationAttempted ? 'true' : undefined}
             onInvalidCapture={() => setValidationAttempted(true)}
             onSubmit={submit}
@@ -301,23 +395,33 @@ export function PassengerDetails({
                     других экстренных ситуациях
                 </p>
                 <div className={styles.contact}>
-                    <input
-                        type="email"
-                        aria-label="Электронная почта"
-                        placeholder="Электронная почта"
-                        autoComplete="email"
-                        autoCapitalize="none"
-                        spellCheck={false}
-                        name="email"
-                        defaultValue={initial?.email}
-                        required
-                    />
-                    <PhoneInput
-                        aria-label="Номер телефона"
-                        name="phone"
-                        defaultValue={initial?.phone}
-                        required
-                    />
+                    <div className={styles.contactField}>
+                        <input
+                            type="email"
+                            aria-label="Электронная почта"
+                            placeholder="Электронная почта"
+                            autoComplete="email"
+                            autoCapitalize="none"
+                            spellCheck={false}
+                            name="email"
+                            defaultValue={initial?.email}
+                            required
+                        />
+                        <FieldErrorMessage
+                            error={contactError?.fieldName === 'email' ? contactError : undefined}
+                        />
+                    </div>
+                    <div className={styles.contactField}>
+                        <PhoneInput
+                            aria-label="Номер телефона"
+                            name="phone"
+                            defaultValue={initial?.phone}
+                            required
+                        />
+                        <FieldErrorMessage
+                            error={contactError?.fieldName === 'phone' ? contactError : undefined}
+                        />
+                    </div>
                 </div>
                 <Consent accepted={Boolean(initial)} validationAttempted={validationAttempted} />
             </section>
@@ -338,6 +442,7 @@ export function PassengerDetails({
                     initial={initial?.passengers[index]}
                     international={international}
                     validationAttempted={validationAttempted}
+                    serverError={passengerErrors[index]}
                 />
             ))}
         </form>

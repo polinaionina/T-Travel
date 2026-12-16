@@ -10,6 +10,7 @@ import ru.ttravel.contracts.offer.OfferType;
 import ru.ttravel.orchestrator.providers.SupplierClient;
 
 import java.time.LocalDate;
+import java.util.List;
 
 @RestController
 @RequestMapping("/offers")
@@ -34,7 +35,9 @@ public class OfferController {
             @RequestParam(required = false) String city,
             @RequestParam(required = false) LocalDate dateFrom,
             @RequestParam(required = false) LocalDate dateTo,
-            @RequestParam(required = false, defaultValue = "1") Integer passengers
+            @RequestParam(required = false, defaultValue = "1") Integer passengers,
+            @RequestParam(required = false) String activityCode,
+            @RequestParam(required = false) List<String> optionCodes
     ) {
         OfferType offerType = OfferType.valueOf(type);
 
@@ -45,7 +48,9 @@ public class OfferController {
                 city,
                 dateFrom,
                 dateTo,
-                passengers
+                passengers,
+                activityCode,
+                optionCodes
         ));
     }
 }

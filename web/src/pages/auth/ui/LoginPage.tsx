@@ -1,22 +1,24 @@
 import { useState } from 'react';
 import type { FormEvent, ReactElement } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { z } from 'zod';
 
+import { AuthError, login } from '../../../shared/auth/auth-api';
 import { homePath, registerPath } from '../../../shared/routes';
 import { TextField } from '../../../shared/ui/text-field';
-import { loginResponseSchema, loginSchema } from '../model/auth-schemas';
-import { useAuthStore } from '../model/auth-store';
+import { loginSchema } from '../model/auth-schemas';
 import { AuthForm } from './AuthForm';
 import styles from './AuthForm.module.css';
 
-export function LoginPage({ mockEnabled }: { mockEnabled: boolean }): ReactElement {
+export function LoginPage(): ReactElement {
     const navigate = useNavigate();
-    const signIn = useAuthStore((state) => state.signIn);
+    const location = useLocation();
     const [errors, setErrors] = useState<
         Partial<Record<keyof z.infer<typeof loginSchema>, string[]>>
     >({});
-    const [signInError, setSignInError] = useState('');
+    const [signInError, setSignInError] = useState<string>();
+    const logoutError =
+        location.state === 'logout-failed' ? 'Не удалось завершить сессию на сервере' : '';
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     function clearError(field: keyof z.infer<typeof loginSchema>): void {
@@ -37,33 +39,17 @@ export function LoginPage({ mockEnabled }: { mockEnabled: boolean }): ReactEleme
 
         setErrors({});
 
-        if (!mockEnabled) {
-            setSignInError('Вход пока недоступен');
-            return;
-        }
-
         setIsSubmitting(true);
 
         try {
-            const response = await fetch('/auth/login', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(result.data),
-            });
-
-            if (response.status === 401) {
-                setSignInError('Неверная почта или пароль');
-                return;
-            }
-
-            if (!response.ok) throw new Error(`Login failed with HTTP ${response.status}`);
-
-            const { userId, fullName } = loginResponseSchema.parse(await response.json());
-
-            signIn(userId, result.data.email, fullName);
+            await login(result.data);
             void navigate(homePath, { replace: true });
-        } catch {
-            setSignInError('Не удалось войти. Попробуйте ещё раз');
+        } catch (error) {
+            setSignInError(
+                error instanceof AuthError && error.status === 401
+                    ? 'Неверная почта или пароль'
+                    : 'Не удалось войти. Попробуйте ещё раз',
+            );
         } finally {
             setIsSubmitting(false);
         }
@@ -105,7 +91,7 @@ export function LoginPage({ mockEnabled }: { mockEnabled: boolean }): ReactEleme
                     type="password"
                     autoComplete="current-password"
                     placeholder="Введите пароль"
-                    error={errors.password?.[0] ?? signInError}
+                    error={errors.password?.[0] ?? signInError ?? logoutError}
                     onChange={() => clearError('password')}
                     required
                 />

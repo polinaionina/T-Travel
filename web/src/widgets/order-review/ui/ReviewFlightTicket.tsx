@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react';
 
+import { flightBaggageLabel } from '../../../entities/flight-offer/flight-offer';
 import { priceLabel } from '../../../shared/lib/price-label';
 import type { ReviewFlight } from '../model/review';
 import { ReviewRouteCard } from './ReviewRouteCard';
@@ -39,12 +40,14 @@ interface ReviewFlightTicketProps {
 }
 
 export function ReviewFlightTicket({
-    leg: { departure, arrival, durationMinutes, baggage },
+    leg,
     carrier,
     price,
     cabin,
     returnLeg,
 }: ReviewFlightTicketProps): ReactElement {
+    const { departure, arrival, durationMinutes } = leg;
+    const fareDetails = [flightBaggageLabel(leg), cabin].filter(Boolean).join(' · ');
     return (
         <ReviewRouteCard
             returnLeg={returnLeg}
@@ -54,7 +57,12 @@ export function ReviewFlightTicket({
                     {priceLabel(price)}
                 </strong>
             }
-            details={`${baggage ? 'Багаж 20 кг × 1' : 'Багаж платный'} · ${cabin}`}
+            details={
+                <>
+                    {fareDetails && <p>{fareDetails}</p>}
+                    {leg.fare?.refundConditions && <p>{leg.fare.refundConditions}</p>}
+                </>
+            }
         >
             <div className={styles.leg}>
                 <div className={styles.flightRoute}>

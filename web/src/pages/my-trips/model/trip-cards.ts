@@ -45,6 +45,16 @@ function formatDates(start: Date | undefined, end: Date | undefined): string {
     return formatted.replace(/\sг\./gu, '');
 }
 
+export function orderStatusLabel(status: string): string {
+    return statusNames.get(status) ?? 'Статус уточняется';
+}
+
+export function tripDatesLabel(order: OrderSummary): string {
+    const start = parseDate(order.dateFrom);
+    const end = parseDate(order.dateTo);
+    return formatDates(start, start && end && end < start ? undefined : end);
+}
+
 export function groupTrips(
     orders: OrderSummary[],
     now = new Date(),
@@ -67,7 +77,7 @@ export function groupTrips(
             status:
                 isPast && end && order.status === 'CONFIRMED'
                     ? 'Завершена'
-                    : (statusNames.get(order.status) ?? 'Статус уточняется'),
+                    : orderStatusLabel(order.status),
         };
 
         if (isPast) {

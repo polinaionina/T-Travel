@@ -95,7 +95,11 @@ public class TransferDataGenerator implements ApplicationRunner {
 
         for (VehicleTemplate vehicle : VEHICLES) {
             long price = roundToTenRubles(vehicle.baseKopecks() + vehicle.perKmKopecks() * distance);
-            TransferFare fare = fares.save(new TransferFare(route, vehicle.code(), vehicle.capacity(), price));
+            TransferFare fare = fares.save(new TransferFare(
+                    route, vehicle.code(), vehicle.capacity(), price,
+                    "https://picsum.photos/seed/transfer" + city.id() + vehicle.code() + "/400/300",
+                    random.nextDouble() < 0.1 ? null : roundRating(3.5 + random.nextDouble() * 1.5),
+                    random.nextInt(150)));
 
             List<TransferAvailability> days = new ArrayList<>(daysAhead);
             for (int day = 0; day < daysAhead; day++) {
@@ -106,6 +110,10 @@ public class TransferDataGenerator implements ApplicationRunner {
         }
     }
 
+    private double roundRating(double rating) {
+        return Math.round(rating * 10.0) / 10.0;
+    }
+
     /** A predictable fare for demos: exactly one vehicle on every date. The second booking gets OFFER_UNAVAILABLE. */
     private void generateDemoRoute(List<CityDto> cities, LocalDate firstDay) {
         CityDto sochi = cities.stream()
@@ -113,7 +121,11 @@ public class TransferDataGenerator implements ApplicationRunner {
                 .findFirst().orElseThrow();
         TransferRoute route = routes.save(new TransferRoute(
                 sochi.id(), "Demo airport", "Demo hotel", 10, 20));
-        TransferFare fare = fares.save(new TransferFare(route, "LAST", 3, 100_000L));
+        TransferFare fare = fares.save(new TransferFare(
+                route, "LAST", 3, 100_000L,
+                "https://picsum.photos/seed/transfer-last/400/300",
+                4.2,
+                42));
 
         List<TransferAvailability> days = new ArrayList<>(daysAhead);
         for (int day = 0; day < daysAhead; day++) {

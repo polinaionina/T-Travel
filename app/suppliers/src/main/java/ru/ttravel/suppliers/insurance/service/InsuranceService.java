@@ -21,12 +21,14 @@ import ru.ttravel.contracts.supplier.response.ConfirmResponse;
 import ru.ttravel.contracts.supplier.response.ReserveResponse;
 import ru.ttravel.suppliers.insurance.domain.InsuranceProgram;
 import ru.ttravel.suppliers.insurance.domain.Policy;
+import ru.ttravel.suppliers.insurance.domain.InsuranceOption;
+import ru.ttravel.suppliers.insurance.domain.InsuranceActivityType;
+import ru.ttravel.suppliers.insurance.domain.InsuranceCoverageLevel;
 import ru.ttravel.suppliers.insurance.repository.InsuranceProgramRepository;
 import ru.ttravel.suppliers.insurance.repository.PolicyRepository;
 import ru.ttravel.suppliers.insurance.repository.InsuranceCoverageLevelRepository;
 import ru.ttravel.suppliers.insurance.repository.InsuranceActivityTypeRepository;
-import ru.ttravel.suppliers.insurance.domain.InsuranceActivityType;
-import ru.ttravel.suppliers.insurance.domain.InsuranceCoverageLevel;
+import ru.ttravel.suppliers.insurance.repository.InsuranceOptionRepository;
 import ru.ttravel.suppliers.models.BookingStatus;
 
 import java.math.BigDecimal;
@@ -45,17 +47,20 @@ public class InsuranceService {
     private final InsuranceProgramRepository programs;
     private final InsuranceCoverageLevelRepository levels;
     private final InsuranceActivityTypeRepository activities;
+    private final InsuranceOptionRepository options;
     private final PolicyRepository policies;
     private final InsuranceReserveTx reserveTx;
 
     public InsuranceService(InsuranceProgramRepository programs,
                             InsuranceCoverageLevelRepository levels,
                             InsuranceActivityTypeRepository activities,
+                            InsuranceOptionRepository options,
                             PolicyRepository policies,
                             InsuranceReserveTx reserveTx) {
         this.programs = programs;
         this.levels = levels;
         this.activities = activities;
+        this.options = options;
         this.policies = policies;
         this.reserveTx = reserveTx;
     }
@@ -70,18 +75,27 @@ public class InsuranceService {
         }
         long days = ChronoUnit.DAYS.between(start, end) + 1;
 
-        InsuranceActivityType activity = activities.findByCode(DEFAULT_ACTIVITY)
+        String activityCode = request.activityCode() != null ? request.activityCode() : DEFAULT_ACTIVITY;
+        InsuranceActivityType activity = activities.findByCode(activityCode)
                 .filter(a -> Boolean.TRUE.equals(a.getActive()))
                 .orElse(null);
         if (activity == null) {
-            return new OfferResponse(List.of());
+            throw new IllegalArgumentException("Недоступный тип отдыха: " + activityCode);
         }
+
+        List<String> optionCodes = request.optionCodes() != null ? request.optionCodes() : List.of();
+        List<InsuranceOption> selectedOptions = validateAndLoadOptions(optionCodes);
+
+        int passengers = request.passengers() != null && request.passengers() > 0
+                ? request.passengers()
+                : 1;
 
         List<OfferDto<?>> offers = new ArrayList<>();
         for (InsuranceProgram program : programs.findByActiveTrue()) {
             for (InsuranceCoverageLevel level : levels.findByProgramIdOrderByAmount(program.getId())) {
+                long optionsTotal = selectedOptions.stream().mapToLong(InsuranceOption::getPrice).sum();
                 long price = InsurancePricing.price(program.getDailyRate(), days,
-                        level.getPriceFactor(), activity.getPriceFactor(), 0);
+                        level.getPriceFactor(), activity.getPriceFactor(), optionsTotal) * passengers;
 
                 InsuranceOffer details = new InsuranceOffer(
                         program.getName(),
@@ -90,18 +104,56 @@ public class InsuranceService {
                         List.of(BASE_RISK),
                         start,
                         end,
-                        "Действует в пределах поездки");
+                        "Действует в пределах поездки",
+                        activity.getCode(),
+                        optionCodes,
+                        passengers);
 
                 offers.add(new OfferDto<>(
                         OfferType.INSURANCE,
                         new InsuranceOfferId(program.getId(), level.getAmount(),
-                                activity.getCode(), start, end, List.of()).format(),
+                                activity.getCode(), start, end, optionCodes, passengers).format(),
                         BigDecimal.valueOf(price).movePointLeft(2),
                         program.getCurrency(),
                         details));
             }
         }
         return new OfferResponse(offers);
+    }
+
+    private List<InsuranceOption> validateAndLoadOptions(List<String> optionCodes) {
+        if (optionCodes == null || optionCodes.isEmpty()) {
+            return List.of();
+        }
+        List<InsuranceOption> loaded = options.findByCodeIn(optionCodes);
+        if (loaded.size() != optionCodes.size()
+                || loaded.stream().anyMatch(o -> !Boolean.TRUE.equals(o.getActive()))) {
+            throw new IllegalArgumentException("Недоступные дополнительные опции");
+        }
+        return loaded;
+    }
+
+    public record CatalogItem(Long id, String title, String description) {
+    }
+
+    public record CatalogResponse(
+            List<CatalogItem> activities,
+            List<CatalogItem> options
+    ) {}
+
+    @Transactional(readOnly = true)
+    public CatalogResponse catalog() {
+        List<CatalogItem> activityItems = this.activities.findAll().stream()
+                .filter(a -> Boolean.TRUE.equals(a.getActive()))
+                .map(a -> new CatalogItem(a.getId(), a.getName(), a.getDescription()))
+                .toList();
+
+        List<CatalogItem> optionItems = this.options.findAll().stream()
+                .filter(o -> Boolean.TRUE.equals(o.getActive()))
+                .map(o -> new CatalogItem(o.getId(), o.getName(), o.getDescription()))
+                .toList();
+
+        return new CatalogResponse(activityItems, optionItems);
     }
 
     public ReserveResponse reserve(ReserveRequest request) {

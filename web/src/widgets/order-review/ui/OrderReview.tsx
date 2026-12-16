@@ -1,11 +1,17 @@
-import { useEffect, useRef } from 'react';
-import type { ReactElement, ReactNode } from 'react';
+import { useState, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import type { Passenger } from '../../../entities/passenger';
 import editIcon from '../../../shared/assets/edit.svg';
-import type { BookingService, ReviewBooking, ReviewServices as Services } from '../model/review';
+import { Button } from '../../../shared/ui/button';
+import type {
+    BookingService,
+    BookingStatus,
+    ReviewBooking,
+    ReviewServices as Services,
+} from '../model/review';
 import { useReviewBooking } from '../model/use-review-booking';
+import { useServerBooking } from '../model/use-server-booking';
 import { ReviewPassengers } from './ReviewPassengers';
 import { ReviewServices } from './ReviewServices';
 import styles from './OrderReview.module.css';
@@ -29,54 +35,132 @@ export function OrderReview({
     passengersPath,
     editOrderPath,
 }: OrderReviewProps): ReactElement {
-    const heading = useRef<HTMLHeadingElement>(null);
-    const status = useReviewBooking(services, booking);
-    const selected = Object.keys(booking.offers) as BookingService[];
-    const failed = selected.filter((service) => status(service) === 'unconfirmed');
-    const servicePrices: Record<BookingService, number> = {
-        flight: services.flight.price,
-        hotel: services.hotel.price,
-        transfer: services.transfer?.legs.reduce((sum, leg) => sum + leg.price, 0) ?? 0,
-        insurance: services.insurance?.price ?? 0,
+    const [removedServices, setRemovedServices] = useState<Set<BookingService>>(new Set());
+    const [removeError, setRemoveError] = useState<string>();
+    const displayedServices: Services = {
+        ...services,
+        transfer: removedServices.has('transfer') ? undefined : services.transfer,
+        insurance: removedServices.has('insurance') ? undefined : services.insurance,
     };
-    const total = selected.reduce(
-        (sum, service) => sum + (status(service) === 'unconfirmed' ? 0 : servicePrices[service]),
+    const demoStatus = useReviewBooking(displayedServices, booking);
+    const server = useServerBooking(booking);
+    const serverStatus = server.order?.status;
+    const serverEditable = serverStatus === 'DRAFT' || serverStatus === 'ACTION_REQUIRED';
+    const live = Boolean(booking.checkout);
+    const canEdit =
+        !live || (!server.loading && !server.submitting && (serverEditable || !serverStatus));
+
+    function status(service: BookingService): BookingStatus {
+        if (!live) return demoStatus(service);
+        const selectedOffer = booking.checkout?.offers.find(
+            ({ type }) => type === service.toUpperCase(),
+        );
+        const selectedOfferIds = selectedOffer?.items?.length
+            ? selectedOffer.items.map((item) => item.offerId)
+            : selectedOffer?.offerId
+              ? [selectedOffer.offerId]
+              : [];
+        const component = server.order?.components.find(
+            ({ type, offerId }) =>
+                type === selectedOffer?.type && selectedOfferIds.includes(offerId ?? ''),
+        );
+        if (component?.status === 'CONFIRMED') return 'confirmed';
+        if (component?.status === 'FAILED' || component?.status === 'CANCELLED')
+            return 'unconfirmed';
+        if (server.loading || server.submitting || serverStatus === 'CONFIRMING') return 'booking';
+        if (component?.status === 'RESERVED') return 'reserved';
+        return 'not-started';
+    }
+    const selected = Object.keys(booking.offers).filter(
+        (service) => !removedServices.has(service as BookingService),
+    ) as BookingService[];
+    const servicePrices: Record<BookingService, number> = {
+        flight: displayedServices.flight.price,
+        hotel: displayedServices.hotel.price,
+        transfer: displayedServices.transfer?.legs.reduce((sum, leg) => sum + leg.price, 0) ?? 0,
+        insurance: displayedServices.insurance?.price ?? 0,
+    };
+    const estimatedTotal = selected.reduce(
+        (sum, service) =>
+            sum + (!live && status(service) === 'unconfirmed' ? 0 : servicePrices[service]),
         0,
     );
-    let paymentHint: string | undefined;
-    if (failed.length === 1 && failed[0] === 'hotel') {
-        paymentHint = 'Оплата станет доступна после замены отеля';
-    } else if (failed.length > 0) {
-        paymentHint = 'Оплата станет доступна после замены неподтверждённых услуг';
-    } else if (selected.some((service) => status(service) === 'booking')) {
-        paymentHint = 'Оплата станет доступна после бронирования всех услуг';
+    const total = server.order ? server.order.totalPrice / 100 : estimatedTotal;
+    const paymentDisabled = live
+        ? serverStatus !== 'PAYMENT_PENDING'
+        : selected.some((service) => status(service) !== 'confirmed');
+    const showPaymentHint =
+        paymentDisabled && serverStatus !== 'CONFIRMED' && serverStatus !== 'CANCELLED';
+    const bookingNotice =
+        booking.checkout?.blocked ??
+        removeError ??
+        server.error ??
+        (serverStatus === 'ACTION_REQUIRED'
+            ? server.order?.failureReason || 'Замените неподтверждённые услуги.'
+            : undefined);
+
+    function reload(): void {
+        setRemovedServices(new Set());
+        setRemoveError(undefined);
+        server.reload();
     }
 
-    useEffect(() => {
-        heading.current?.focus();
-    }, []);
+    async function removeService(service: BookingService): Promise<void> {
+        setRemoveError(undefined);
+        try {
+            await server.removeComponent(service.toUpperCase() as Uppercase<BookingService>);
+            setRemovedServices((current) => new Set([...current, service]));
+        } catch (reason) {
+            setRemoveError(reason instanceof Error ? reason.message : 'Не удалось удалить услугу.');
+        }
+    }
 
     return (
         <section className={styles.page}>
             <header className={styles.reviewHeader}>
-                <h1 ref={heading} tabIndex={-1}>
-                    Проверка заказа
-                </h1>
-                <Link className={styles.editOrder} to={editOrderPath}>
-                    <img src={editIcon} alt="" width={18} height={18} />
-                    Изменить заказ
-                </Link>
+                <h1>Проверка заказа</h1>
+                {canEdit && (
+                    <Link className={styles.editOrder} to={editOrderPath}>
+                        <img src={editIcon} alt="" width={18} height={18} />
+                        Изменить заказ
+                    </Link>
+                )}
             </header>
-            <Link className={styles.back} to={passengersPath}>
-                <span className={styles.backIcon} aria-hidden="true" />К заполнению данных
-            </Link>
+            {canEdit && (
+                <Link className={styles.back} to={passengersPath}>
+                    <span className={styles.backIcon} aria-hidden="true" />К заполнению данных
+                </Link>
+            )}
             <div className={styles.trip}>
                 <h2>{route}</h2>
                 <p>{description}</p>
             </div>
+            {bookingNotice && (
+                <div>
+                    <p role={server.error ? 'alert' : 'status'}>{bookingNotice}</p>
+                    {(server.error || removeError) && (
+                        <Button variant="secondary" onClick={reload}>
+                            Повторить
+                        </Button>
+                    )}
+                </div>
+            )}
             <div className={styles.columns}>
-                <ReviewServices services={services} booking={booking} status={status} />
-                <ReviewPassengers passengers={passengers} total={total} paymentHint={paymentHint} />
+                <ReviewServices
+                    services={displayedServices}
+                    booking={booking}
+                    status={status}
+                    onRemove={canEdit ? removeService : undefined}
+                />
+                <ReviewPassengers
+                    passengers={passengers}
+                    total={total}
+                    paymentDisabled={paymentDisabled}
+                    showPaymentHint={showPaymentHint}
+                    orderStatus={serverStatus}
+                    orderId={server.order?.id}
+                    checkoutKey={booking.checkout?.key}
+                />
             </div>
         </section>
     );

@@ -1,11 +1,19 @@
 package ru.ttravel.contracts.order;
 
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 
+import java.time.LocalDate;
+
 public record CreateOrderRequest(
-        @NotNull
         @Positive
-        Long userId
+        Long userId,
+
+        String title,
+
+        String destination,
+
+        LocalDate dateFrom,
+
+        LocalDate dateTo
 ) {
 }

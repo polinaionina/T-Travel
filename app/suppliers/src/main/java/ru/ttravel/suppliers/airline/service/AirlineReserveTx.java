@@ -61,17 +61,23 @@ public class AirlineReserveTx {
             return failed("OFFER_UNAVAILABLE", "Flight is not on sale");
         }
 
-        if (fares.takeSeats(fareId, 1) == 0) {
+        int passengers = request.passengers() != null && request.passengers() > 0
+                ? request.passengers()
+                : 1;
+
+        if (fares.takeSeats(fareId, passengers) == 0) {
             return failed("OFFER_UNAVAILABLE", "No free seats");
         }
 
         FlightFare managedFare = fares.getReferenceById(fareId);
+        long totalPrice = managedFare.getPrice() * passengers;
         Booking booking = bookings.saveAndFlush(new Booking(
                 managedFare,
                 String.valueOf(fareId),
                 request.requestId(),
                 BookingStatus.RESERVED,
-                managedFare.getPrice()));
+                totalPrice,
+                passengers));
 
         return new ReserveResponse(
                 SupplierOperationStatus.SUCCESS,

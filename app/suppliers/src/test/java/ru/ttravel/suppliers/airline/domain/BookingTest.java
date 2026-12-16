@@ -14,7 +14,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class BookingTest {
 
     private Booking newBooking(BookingStatus status) {
-        return new Booking(null, "1", "req-1", status, 10_000L);
+        return new Booking(null, "1", "req-1", status, 10_000L, 1);
     }
 
     @Nested

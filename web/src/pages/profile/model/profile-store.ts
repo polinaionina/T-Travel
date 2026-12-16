@@ -11,14 +11,14 @@ interface ProfileState {
     setContacts: (key: string, changes: ProfileContacts) => void;
 }
 
-interface PersonalDetails {
+export interface PersonalDetails {
     givenName: string;
     surname: string;
     birthDate: string;
-    gender: 'female' | 'male';
+    gender?: 'female' | 'male';
 }
 
-interface ProfileContacts {
+export interface ProfileContacts {
     email?: string;
     phone?: string;
     marketing?: boolean;
@@ -29,13 +29,15 @@ const useProfileStore = create<ProfileState>()(
         (set) => ({
             names: {},
             personal: {},
-            setPersonal: (key, details) =>
-                set(({ personal }) => ({ personal: { ...personal, [key]: details } })),
+            setPersonal: (key, details): void => {
+                set(({ personal }) => ({ personal: { ...personal, [key]: details } }));
+            },
             contacts: {},
-            setContacts: (key, changes) =>
+            setContacts: (key, changes): void => {
                 set(({ contacts }) => ({
                     contacts: { ...contacts, [key]: { ...contacts[key], ...changes } },
-                })),
+                }));
+            },
         }),
         {
             name: 't-travel:profile',
@@ -44,27 +46,47 @@ const useProfileStore = create<ProfileState>()(
     ),
 );
 
-export function useProfile(userId?: string, accountEmail?: string, fullName?: string) {
+export function useLocalMarketing(key: string): {
+    marketing: boolean;
+    setMarketing: (value: boolean) => void;
+} {
+    const marketing = useProfileStore((state) => state.contacts[key]?.marketing ?? false);
+    const setContacts = useProfileStore((state) => state.setContacts);
+    return {
+        marketing,
+        setMarketing: (value) => setContacts(key, { marketing: value }),
+    };
+}
+
+export interface ProfileDetails {
+    name: string;
+    email: string;
+    phone: string;
+    personal: PersonalDetails;
+}
+
+export function useDemoProfile(
+    userId?: string,
+    accountEmail?: string,
+    fullName?: string,
+): ProfileDetails & {
+    marketing: boolean;
+    updatePersonal: (details: PersonalDetails) => void;
+    updateContacts: (changes: ProfileContacts) => void;
+} {
     const key = userId ? `user:${userId}` : 'guest';
-    const legacyName = useProfileStore((state) => state.names[key] ?? fullName);
+    const legacyName = useProfileStore((state) => state.names[key]);
     const personal = useProfileStore((state) => state.personal[key]);
     const setPersonal = useProfileStore((state) => state.setPersonal);
     const contacts = useProfileStore((state) => state.contacts[key]);
     const setContacts = useProfileStore((state) => state.setContacts);
-    const [givenName = '', ...surname] = (legacyName ?? '').trim().split(/\s+/);
+    const savedName = legacyName ?? fullName;
+    const [givenName = '', ...surname] = (savedName ?? '').trim().split(/\s+/);
     const name = personal
-        ? `${personal.givenName} ${personal.surname}`
-        : (legacyName ?? defaultName);
-    const initials = name
-        .split(/\s+/)
-        .slice(0, 2)
-        .map((word) => Array.from(word)[0])
-        .join('')
-        .toLocaleUpperCase('ru-RU');
-
+        ? `${personal.givenName} ${personal.surname}`.trim()
+        : (savedName ?? accountEmail ?? defaultName);
     return {
         name,
-        initials,
         email: contacts?.email ?? accountEmail ?? '',
         phone: contacts?.phone ?? '',
         marketing: contacts?.marketing ?? false,
@@ -74,7 +96,7 @@ export function useProfile(userId?: string, accountEmail?: string, fullName?: st
             birthDate: '',
             gender: undefined,
         },
-        updatePersonal: (value: PersonalDetails) => setPersonal(key, value),
-        updateContacts: (changes: ProfileContacts) => setContacts(key, changes),
+        updatePersonal: (value) => setPersonal(key, value),
+        updateContacts: (changes) => setContacts(key, changes),
     };
 }

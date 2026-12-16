@@ -36,8 +36,16 @@ t-travel/
 ├── infra/
 │   ├── docker-compose.yml
 │   └── seed/
+├── data/                                 # интеграционные чек-листы и инструкции
+│   ├── frontend-integration-checklist.md
+│   ├── backend-contract-gaps.md
+│   └── frontend-run-instructions.md      # как запустить и потестировать сайт
 ├── docs/
 ├── .gitignore
-├── .env.example                          # Потом добавлю
+├── .env.example
 └── README.md
 ```
+
+## Запуск
+
+См. [data/frontend-run-instructions.md](data/frontend-run-instructions.md) — инструкция по запуску фронтенда и бэкенда локально, а также сценарии тестирования.

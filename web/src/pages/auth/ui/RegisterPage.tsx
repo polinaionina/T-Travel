@@ -3,7 +3,9 @@ import type { FormEvent, ReactElement } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { z } from 'zod';
 
-import { loginPath } from '../../../shared/routes';
+import { AuthError, register } from '../../../shared/auth/auth-api';
+import { mockAuthEnabled } from '../../../shared/auth/auth-store';
+import { homePath, loginPath } from '../../../shared/routes';
 import { TextField } from '../../../shared/ui/text-field';
 import { registerSchema } from '../model/auth-schemas';
 import { AuthForm } from './AuthForm';
@@ -14,6 +16,8 @@ type RegistrationField = keyof z.infer<typeof registerSchema>;
 export function RegisterPage(): ReactElement {
     const navigate = useNavigate();
     const [errors, setErrors] = useState<Partial<Record<RegistrationField, string[]>>>({});
+    const [registrationError, setRegistrationError] = useState('');
+    const [isSubmitting, setIsSubmitting] = useState(false);
 
     function clearError(field: RegistrationField): void {
         setErrors((previous) => ({
@@ -21,10 +25,12 @@ export function RegisterPage(): ReactElement {
             [field]: undefined,
             ...(field === 'password' ? { passwordConfirmation: undefined } : {}),
         }));
+        setRegistrationError('');
     }
 
-    function handleSubmit(event: FormEvent<HTMLFormElement>): void {
+    async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
         event.preventDefault();
+        setRegistrationError('');
         const fields = Object.fromEntries(new FormData(event.currentTarget));
         const result = registerSchema.safeParse(fields);
 
@@ -33,14 +39,34 @@ export function RegisterPage(): ReactElement {
             return;
         }
 
-        void navigate(loginPath, { replace: true });
+        setErrors({});
+        if (mockAuthEnabled) {
+            setRegistrationError('Регистрация доступна при подключении к серверу');
+            return;
+        }
+
+        const { fullName, email, password } = result.data;
+        setIsSubmitting(true);
+        try {
+            await register({ name: fullName, email, password });
+            void navigate(homePath, { replace: true });
+        } catch (error) {
+            if (error instanceof AuthError && error.status === 409) {
+                setErrors({ email: ['Аккаунт с такой почтой уже существует'] });
+            } else {
+                setRegistrationError('Не удалось зарегистрироваться. Попробуйте ещё раз');
+            }
+        } finally {
+            setIsSubmitting(false);
+        }
     }
 
     return (
         <AuthForm
             title="Регистрация"
             description="Создайте аккаунт, чтобы планировать путешествия и управлять своими поездками"
-            submitLabel="Зарегистрироваться"
+            submitLabel={isSubmitting ? 'Регистрируем…' : 'Зарегистрироваться'}
+            isSubmitting={isSubmitting}
             alternative={
                 <>
                     Уже есть аккаунт?
@@ -86,7 +112,7 @@ export function RegisterPage(): ReactElement {
                     type="password"
                     autoComplete="new-password"
                     placeholder="Введите пароль ещё раз"
-                    error={errors.passwordConfirmation?.[0]}
+                    error={errors.passwordConfirmation?.[0] ?? registrationError}
                     onChange={() => clearError('passwordConfirmation')}
                     required
                 />

@@ -87,6 +87,7 @@ public class BookingService {
         }
 
         if (status != OrderStatus.CONFIRMING) {
+            order.clearActionRequired();
             transitionService.transition(
                     order,
                     OrderStatus.CONFIRMING,
@@ -161,6 +162,18 @@ public class BookingService {
                     componentId,
                     reason
             );
+
+            OrderComponent failedComponent = order.activeComponents().stream()
+                    .filter(component -> component.getId().equals(componentId))
+                    .findFirst()
+                    .orElse(null);
+
+            order.setFailureReason(reason);
+            if (failedComponent != null) {
+                order.setActionRequiredFor(failedComponent.getType().name());
+                order.setActionRequiredComponentId(failedComponent.getId());
+            }
+
             transitionService.transition(
                     order,
                     OrderStatus.ACTION_REQUIRED,
@@ -241,7 +254,8 @@ public class BookingService {
     }
 
     /**
-     * Находит следующий компонент и запускает его подтверждение.
+     * Находит следующий неподтверждённый компонент и запускает его подтверждение.
+     * Уже подтверждённые компоненты пропускаются.
      */
     private ComponentAttempt startNextConfirmation(TripOrder order)
             throws OrchestratorException {
@@ -249,6 +263,14 @@ public class BookingService {
         for (OrderComponent component : order.activeComponents().stream()
                 .sorted(java.util.Comparator.comparingLong(OrderComponent::getStepNo))
                 .toList()) {
+
+            if (component.getStatus() == ComponentStatus.CONFIRMED) {
+                log.debug("Component already confirmed, skipping: orderId={}, componentId={}",
+                        order.getId(),
+                        component.getId()
+                );
+                continue;
+            }
 
             if (hasPendingConfirmation(component.getId())) {
                 log.debug("Confirmation already pending: orderId={}, componentId={}",

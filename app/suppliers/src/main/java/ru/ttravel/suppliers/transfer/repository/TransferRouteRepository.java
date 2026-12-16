@@ -11,4 +11,6 @@ public interface TransferRouteRepository extends JpaRepository<TransferRoute, Lo
             String fromPoint,
             String toPoint
     );
+
+    List<TransferRoute> findByCityId(Long cityId);
 }

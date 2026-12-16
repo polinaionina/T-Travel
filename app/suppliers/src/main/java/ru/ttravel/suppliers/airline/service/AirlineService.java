@@ -155,9 +155,10 @@ public class AirlineService {
         }
 
         Long fareId = booking.getFare().getId();
+        int passengers = booking.getPassengers() != null ? booking.getPassengers() : 1;
         booking.cancel();
         bookings.saveAndFlush(booking);
-        fares.releaseSeats(fareId, 1);
+        fares.releaseSeats(fareId, passengers);
 
         return new CancelResponse(SupplierOperationStatus.SUCCESS,
                 SupplierBookingStatus.CANCELLED, null);

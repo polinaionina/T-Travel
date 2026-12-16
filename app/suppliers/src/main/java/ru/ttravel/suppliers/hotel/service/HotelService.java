@@ -71,9 +71,14 @@ public class HotelService {
         List<Hotel> activeHotels = hotels.findByCityIdAndStatusTrue(cityId);
         List<OfferDto<?>> offers = new ArrayList<>();
 
+        Integer passengers = request.passengers();
+
         for (Hotel hotel : activeHotels) {
             List<RoomType> types = roomTypes.findByHotelId(hotel.getId());
             for (RoomType type : types) {
+                if (passengers != null && type.getCapacity() < passengers) {
+                    continue;
+                }
                 List<RoomAvailability> nights = availability.findNights(
                         type.getId(), checkIn, checkOut
                 );
@@ -97,6 +102,10 @@ public class HotelService {
                         hotel.getName(),
                         hotel.getAddress(),
                         hotel.getStars() != null ? hotel.getStars().doubleValue() : null,
+                        hotel.getStars(),
+                        hotel.getImage(),
+                        hotel.getGuestRating(),
+                        hotel.getReviewCount(),
                         type.getName(),
                         type.getCapacity(),
                         checkIn,

@@ -101,7 +101,10 @@ public class HotelDataGenerator implements ApplicationRunner {
                 stars,
                 true,
                 city.lat() + (random.nextDouble() - 0.5) * 0.05,
-                city.lon() + (random.nextDouble() - 0.5) * 0.05));
+                city.lon() + (random.nextDouble() - 0.5) * 0.05,
+                "https://picsum.photos/seed/hotel" + city.id() + random.nextInt(1000) + "/400/300",
+                random.nextDouble() < 0.1 ? null : roundRating(3.5 + random.nextDouble() * 1.5),
+                random.nextInt(250)));
 
         long basePrice = basePricePerNight(stars);
 
@@ -116,6 +119,10 @@ public class HotelDataGenerator implements ApplicationRunner {
 
             availability.saveAll(buildNights(roomType, (int) roomsTotal, typeBasePrice, random, firstNight));
         }
+    }
+
+    private double roundRating(double rating) {
+        return Math.round(rating * 10.0) / 10.0;
     }
 
     private long basePricePerNight(int stars) {

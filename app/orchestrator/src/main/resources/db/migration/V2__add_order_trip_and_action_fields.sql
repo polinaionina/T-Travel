@@ -1,0 +1,7 @@
+ALTER TABLE trip_order
+    ADD COLUMN IF NOT EXISTS action_required_for VARCHAR(255),
+    ADD COLUMN IF NOT EXISTS action_required_component_id BIGINT,
+    ADD COLUMN IF NOT EXISTS title VARCHAR(255),
+    ADD COLUMN IF NOT EXISTS destination VARCHAR(255),
+    ADD COLUMN IF NOT EXISTS date_from DATE,
+    ADD COLUMN IF NOT EXISTS date_to DATE;

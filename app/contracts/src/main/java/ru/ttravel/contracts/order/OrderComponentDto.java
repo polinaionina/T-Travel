@@ -3,6 +3,7 @@ package ru.ttravel.contracts.order;
 import ru.ttravel.contracts.offer.OfferType;
 
 import java.time.OffsetDateTime;
+import java.util.List;
 
 public record OrderComponentDto(
         Long id,
@@ -16,5 +17,6 @@ public record OrderComponentDto(
         OffsetDateTime deadlineAt,
         Object offer,
         Integer attemptsCount,
-        String lastError
+        String lastError,
+        List<ComponentItemDto> items
 ) {}

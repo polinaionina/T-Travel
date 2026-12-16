@@ -5,6 +5,10 @@ public record ReserveRequest(
         Long orderId,
         Long componentId,
         String offerId,
-        String requestId
+        String requestId,
+        Integer passengers
 ) {
+    public ReserveRequest(Long orderId, Long componentId, String offerId, String requestId) {
+        this(orderId, componentId, offerId, requestId, 1);
+    }
 }

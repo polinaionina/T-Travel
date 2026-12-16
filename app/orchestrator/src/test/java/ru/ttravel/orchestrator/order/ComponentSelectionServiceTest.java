@@ -117,7 +117,7 @@ class ComponentSelectionServiceTest {
                 )
         );
 
-        OrderDto result = service.selectComponent(10L, 1L, ComponentType.FLIGHT, "1001", offer);
+        OrderDto result = service.selectComponent(10L, 1L, ComponentType.FLIGHT, "1001", offer, null);
 
         assertEquals(OrderStatus.DRAFT.name(), result.status());
         assertEquals(1, result.components().size());
