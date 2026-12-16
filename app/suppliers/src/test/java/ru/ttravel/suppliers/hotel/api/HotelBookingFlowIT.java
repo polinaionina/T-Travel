@@ -93,6 +93,7 @@ class HotelBookingFlowIT extends AbstractIntegrationTest {
                 .getContentAsString();
 
         CancelResponse cancel = objectMapper.readValue(cancelResponse, CancelResponse.class);
-        assertThat(cancel.status().name()).isEqualTo("CANCELLED");
+        assertThat(cancel.status().name()).isEqualTo("SUCCESS");
+        assertThat(cancel.bookingStatus().name()).isEqualTo("CANCELLED");
     }
 }

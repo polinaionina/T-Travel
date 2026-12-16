@@ -19,29 +19,31 @@ class AuthControllerIT extends AbstractIntegrationTest {
 
     @Test
     void registerCreatesUserAndReturnsTokens() throws Exception {
+        String email = "user-" + java.util.UUID.randomUUID() + "@example.com";
         RegisterRequest request = new RegisterRequest(
-                "user@example.com",
+                email,
                 "password123",
                 "John Doe",
-                "+79990000000"
+                "+7999" + (int) (Math.random() * 1_000_000)
         );
 
         mockMvc.perform(post("/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.user.email").value("user@example.com"))
+                .andExpect(jsonPath("$.user.email").value(email))
                 .andExpect(jsonPath("$.tokens.accessToken").exists())
                 .andExpect(jsonPath("$.tokens.refreshToken").exists());
     }
 
     @Test
     void loginReturnsTokensForExistingUser() throws Exception {
+        String email = "login-" + java.util.UUID.randomUUID() + "@example.com";
         RegisterRequest register = new RegisterRequest(
-                "login@example.com",
+                email,
                 "password123",
                 "Jane Doe",
-                "+79990000001"
+                "+7999" + (int) (Math.random() * 1_000_000)
         );
 
         mockMvc.perform(post("/auth/register")
@@ -49,7 +51,7 @@ class AuthControllerIT extends AbstractIntegrationTest {
                         .content(objectMapper.writeValueAsString(register)))
                 .andExpect(status().isCreated());
 
-        LoginRequest login = new LoginRequest("login@example.com", "password123");
+        LoginRequest login = new LoginRequest(email, "password123");
 
         mockMvc.perform(post("/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -61,11 +63,12 @@ class AuthControllerIT extends AbstractIntegrationTest {
 
     @Test
     void loginRejectsWrongPassword() throws Exception {
+        String email = "wrong-" + java.util.UUID.randomUUID() + "@example.com";
         RegisterRequest register = new RegisterRequest(
-                "wrong@example.com",
+                email,
                 "password123",
                 "Wrong Password",
-                "+79990000002"
+                "+7999" + (int) (Math.random() * 1_000_000)
         );
 
         mockMvc.perform(post("/auth/register")
@@ -73,7 +76,7 @@ class AuthControllerIT extends AbstractIntegrationTest {
                         .content(objectMapper.writeValueAsString(register)))
                 .andExpect(status().isCreated());
 
-        LoginRequest login = new LoginRequest("wrong@example.com", "wrongpassword");
+        LoginRequest login = new LoginRequest(email, "wrongpassword");
 
         mockMvc.perform(post("/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)

@@ -10,6 +10,7 @@ import ru.ttravel.contracts.auth.AuthResponse;
 import ru.ttravel.contracts.auth.LoginRequest;
 import ru.ttravel.contracts.auth.LogoutRequest;
 import ru.ttravel.contracts.auth.RefreshRequest;
+import ru.ttravel.contracts.auth.RegisterRequest;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -21,8 +22,14 @@ class AuthFlowIT extends AbstractIntegrationTest {
 
     @Test
     void fullAuthFlow() throws Exception {
-        String email = "flow@example.com";
+        String email = "flow-" + java.util.UUID.randomUUID() + "@example.com";
         String password = "password123";
+
+        RegisterRequest register = new RegisterRequest(email, password, "Flow User", "+79990000003");
+        mockMvc.perform(post("/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(register)))
+                .andExpect(status().isCreated());
 
         LoginRequest login = new LoginRequest(email, password);
         MvcResult loginResult = mockMvc.perform(post("/auth/login")
