@@ -22,6 +22,8 @@ import ru.ttravel.suppliers.hotel.domain.RoomType;
 import ru.ttravel.suppliers.hotel.repository.HotelRepository;
 import ru.ttravel.suppliers.hotel.repository.RoomAvailabilityRepository;
 import ru.ttravel.suppliers.hotel.repository.RoomTypeRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Fills the hotel simulator with deterministic test data on startup.
@@ -31,6 +33,8 @@ import ru.ttravel.suppliers.hotel.repository.RoomTypeRepository;
  */
 @Component
 public class HotelDataGenerator implements ApplicationRunner {
+
+    private static final Logger log = LoggerFactory.getLogger(HotelDataGenerator.class);
 
     private record TypeTemplate(String code, String name, int capacity,
                                 double priceFactor, int minRooms, int maxRooms) {}
@@ -75,8 +79,10 @@ public class HotelDataGenerator implements ApplicationRunner {
     @Transactional
     public void run(ApplicationArguments args) {
         if (hotels.count() > 0) {
+            log.info("Hotel data already exists, generation skipped");
             return;
         }
+        log.info("Hotel generation started: daysAhead={}, seed={}", daysAhead, seed);
         Random random = new Random(seed);
         LocalDate firstNight = LocalDate.now(ZoneOffset.UTC).plusDays(1);
         List<CityDto> cities = referenceClient.loadCities().stream()
@@ -87,6 +93,7 @@ public class HotelDataGenerator implements ApplicationRunner {
                 generateHotel(city, random, firstNight);
             }
         }
+        log.info("Hotel generation finished: hotels={}, daysAhead={}", hotels.count(), daysAhead);
     }
 
 

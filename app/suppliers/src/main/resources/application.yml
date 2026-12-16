@@ -37,3 +37,7 @@ simulator:
   transfer:
     seed: 67
     days-ahead: 30
+
+logging:
+  level:
+    ru.ttravel: INFO

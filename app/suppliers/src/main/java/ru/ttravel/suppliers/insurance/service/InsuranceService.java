@@ -38,6 +38,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.time.ZoneOffset;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 @Service
 public class InsuranceService {
 
@@ -50,6 +53,7 @@ public class InsuranceService {
     private final InsuranceOptionRepository options;
     private final PolicyRepository policies;
     private final InsuranceReserveTx reserveTx;
+    private static final Logger log = LoggerFactory.getLogger(InsuranceService.class);
 
     public InsuranceService(InsuranceProgramRepository programs,
                             InsuranceCoverageLevelRepository levels,
@@ -118,6 +122,7 @@ public class InsuranceService {
                         details));
             }
         }
+        log.debug("Insurance offers: dateFrom={}, dateTo={}, found={}", start, end, offers.size());
         return new OfferResponse(offers);
     }
 
@@ -157,48 +162,77 @@ public class InsuranceService {
     }
 
     public ReserveResponse reserve(ReserveRequest request) {
+        log.info("Insurance reserve: requestId={}, offerId={}", request.requestId(), request.offerId());
+
+        ReserveResponse response;
         try {
-            return reserveTx.reserve(request);
+            response = reserveTx.reserve(request);
         } catch (DataIntegrityViolationException e) {
-            return reserveTx.replay(request.requestId()).orElseThrow(() -> e);
+            log.warn("Insurance reserve: concurrent duplicate, returning existing policy: requestId={}",
+                    request.requestId());
+            response = reserveTx.replay(request.requestId()).orElseThrow(() -> e);
         }
+
+        if (response.error() == null) {
+            log.info("Insurance reserve done: requestId={}, policyId={}, bookingStatus={}, price={}",
+                    request.requestId(), response.externalBookingId(),
+                    response.bookingStatus(), response.price());
+        } else {
+            log.warn("Insurance reserve rejected: requestId={}, code={}, message={}",
+                    request.requestId(), response.error().code(), response.error().message());
+        }
+        return response;
     }
 
     @Transactional
     public ConfirmResponse confirm(ConfirmRequest request) {
+        log.info("Insurance confirm: requestId={}, policyId={}",
+                request.requestId(), request.externalBookingId());
+
         Policy policy = find(request.externalBookingId());
         if (policy == null) {
+            log.warn("Insurance confirm: policy not found: policyId={}", request.externalBookingId());
             return confirmFailed(request.externalBookingId(),
                     "BOOKING_NOT_FOUND", "Policy not found: " + request.externalBookingId());
         }
         if (policy.getStatus() == BookingStatus.CANCELLED) {
+            log.warn("Insurance confirm: policy is cancelled: policyId={}", policy.getId());
             return confirmFailed(request.externalBookingId(),
                     "INVALID_STATE", "Policy is cancelled and cannot be confirmed");
         }
         policy.confirm();
         policies.saveAndFlush(policy);
+        log.info("Insurance confirm done: policyId={}, status={}", policy.getId(), policy.getStatus());
         return new ConfirmResponse(SupplierOperationStatus.SUCCESS,
                 String.valueOf(policy.getId()), null);
     }
 
     @Transactional
     public CancelResponse cancel(CancelRequest request) {
+        log.info("Insurance cancel: requestId={}, policyId={}",
+                request.requestId(), request.externalBookingId());
+
         Policy policy = find(request.externalBookingId());
         if (policy == null) {
+            log.warn("Insurance cancel: policy not found: policyId={}", request.externalBookingId());
             return new CancelResponse(SupplierOperationStatus.FAILED, SupplierBookingStatus.NOT_FOUND,
                     new SupplierError("BOOKING_NOT_FOUND",
                             "Policy not found: " + request.externalBookingId()));
         }
         if (policy.getStatus() == BookingStatus.CANCELLED) {
+            log.info("Insurance cancel: already cancelled: policyId={}", policy.getId());
             return new CancelResponse(SupplierOperationStatus.SUCCESS, SupplierBookingStatus.CANCELLED, null);
         }
         boolean started = !LocalDate.now(ZoneOffset.UTC).isBefore(policy.getStartDate());
         if (policy.getStatus() == BookingStatus.CONFIRMED && started) {
+            log.warn("Insurance cancel rejected: policy has already started: policyId={}, startDate={}",
+                    policy.getId(), policy.getStartDate());
             return new CancelResponse(SupplierOperationStatus.FAILED, SupplierBookingStatus.CONFIRMED,
                     new SupplierError("INVALID_STATE", "Policy has already started and cannot be cancelled"));
         }
         policy.cancel(policy.getTotalPrice());
         policies.saveAndFlush(policy);
+        log.info("Insurance cancel done: policyId={}, refund={}", policy.getId(), policy.getRefundAmount());
         return new CancelResponse(SupplierOperationStatus.SUCCESS, SupplierBookingStatus.CANCELLED, null);
     }
 
@@ -206,9 +240,11 @@ public class InsuranceService {
     public BookingStatusResponse status(BookingStatusRequest request) {
         Policy policy = find(request.externalBookingId());
         if (policy == null) {
+            log.info("Insurance status: policy not found: policyId={}", request.externalBookingId());
             return new BookingStatusResponse(SupplierBookingStatus.NOT_FOUND,
                     request.externalBookingId(), null);
         }
+        log.debug("Insurance status: policyId={}, status={}", policy.getId(), policy.getStatus());
         return new BookingStatusResponse(SupplierBookingStatus.valueOf(policy.getStatus().name()),
                 String.valueOf(policy.getId()), null);
     }
