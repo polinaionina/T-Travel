@@ -4,8 +4,9 @@ import type { ReactElement } from 'react';
 import { internationalPassport } from '../../../entities/passenger';
 import type { Passenger } from '../../../entities/passenger';
 import { initiatePayment } from '../../../entities/order';
+import { homePath } from '../../../shared/routes';
 import { priceLabel } from '../../../shared/lib/price-label';
-import { Button } from '../../../shared/ui/button';
+import { Button, ButtonLink } from '../../../shared/ui/button';
 import styles from './OrderReview.module.css';
 import { ReviewSection } from './ReviewSection';
 
@@ -69,6 +70,7 @@ export function ReviewPassengers({
     total,
     paymentDisabled,
     showPaymentHint,
+    orderStatus,
     orderId,
     checkoutKey,
 }: {
@@ -76,6 +78,7 @@ export function ReviewPassengers({
     total: number;
     paymentDisabled: boolean;
     showPaymentHint: boolean;
+    orderStatus?: string;
     orderId?: number;
     checkoutKey?: string;
 }): ReactElement {
@@ -112,14 +115,22 @@ export function ReviewPassengers({
                     </p>
                 )}
                 <div className={styles.paymentAction}>
-                    <Button
-                        className={styles.paymentButton}
-                        disabled={paymentDisabled || paymentState === 'starting'}
-                        aria-describedby={showPaymentHint ? hintId : undefined}
-                        onClick={() => void startPayment()}
-                    >
-                        {paymentState === 'starting' ? 'Переходим к оплате…' : 'Перейти к оплате'}
-                    </Button>
+                    {orderStatus === 'CONFIRMED' ? (
+                        <ButtonLink className={styles.paymentButton} to={homePath}>
+                            Мои поездки
+                        </ButtonLink>
+                    ) : (
+                        <Button
+                            className={styles.paymentButton}
+                            disabled={paymentDisabled || paymentState === 'starting'}
+                            aria-describedby={showPaymentHint ? hintId : undefined}
+                            onClick={() => void startPayment()}
+                        >
+                            {paymentState === 'starting'
+                                ? 'Переходим к оплате…'
+                                : 'Перейти к оплате'}
+                        </Button>
+                    )}
                     {showPaymentHint && (
                         <p className={styles.paymentHint} id={hintId}>
                             Оплата станет доступна после подтверждения всех компонентов
