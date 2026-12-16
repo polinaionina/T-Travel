@@ -103,6 +103,68 @@ VITE_ENABLE_MSW=true
 - поиск предложений и бронирование работают на моках;
 - оплата, удаление компонентов, SSE и серверные профили недоступны.
 
+## Сброс ресурсов и чистое тестирование
+
+Чтобы начать тестирование с чистого листа — удалить все заказы, пользователей и бронирования — есть два способа.
+
+### Способ 1. Полный сброс через Docker Compose
+
+Остановить контейнеры и удалить volume с данными PostgreSQL:
+
+```bash
+docker compose down -v
+```
+
+Затем поднять всё заново:
+
+```bash
+docker compose up --build
+```
+
+Все схемы (`auth`, `orchestrator`, `suppliers`, `reference`) будут созданы заново через Flyway.
+
+### Способ 2. Выборочная очистка через pgAdmin / psql
+
+Подключиться к базе можно на `localhost:5433`, БД `reference`, пользователь `postgres`, пароль из `.env` (`DB_PASSWORD`).
+
+**Через psql (PowerShell/Git Bash):**
+
+```bash
+docker exec -it ttravel-postgres psql -U postgres -d reference
+```
+
+В psql переключиться на схему оркестратора и удалить заказы:
+
+```sql
+SET search_path TO orchestrator;
+TRUNCATE TABLE trip_order CASCADE;
+TRUNCATE TABLE order_component CASCADE;
+TRUNCATE TABLE component_attempt CASCADE;
+```
+
+Удалить пользователей (схема `auth`):
+
+```sql
+SET search_path TO auth;
+TRUNCATE TABLE app_user CASCADE;
+TRUNCATE TABLE user_credential CASCADE;
+TRUNCATE TABLE refresh_token CASCADE;
+```
+
+> `CASCADE` нужен, чтобы вместе с родительскими таблицами очистились зависимые записи.
+
+### Настройка pgAdmin
+
+1. Установите pgAdmin (или используйте pgAdmin из Docker: `docker run -p 5050:80 -e PGADMIN_DEFAULT_EMAIL=admin@admin.com -e PGADMIN_DEFAULT_PASSWORD=admin dpage/pgadmin4`).
+2. Зарегистрируйте сервер:
+   - **Host**: `localhost`
+   - **Port**: `5433`
+   - **Database**: `reference`
+   - **Username**: `postgres`
+   - **Password**: пароль из `.env`
+3. После подключения откройте `Databases → reference → Schemas` — там будут схемы `auth`, `orchestrator`, `suppliers`, `reference`.
+4. Через контекстное меню схемы → `Query Tool` можно выполнять SQL-запросы.
+
 ## Сборка production-версии
 
 ```bash
@@ -164,6 +226,7 @@ npm run preview
 - **Ошибка 401**: токен мог истечь; обновите страницу и войдите снова. Фронтенд автоматически обновляет access-токен через `POST /auth/refresh`.
 - **SSE не приходит**: современные браузеры поддерживают `fetch` + `ReadableStream` для SSE. Если поток недоступен, фронтенд автоматически переходит на опрос `GET /orders/{id}`.
 - **MSW в dev-режиме**: моки включаются только при `VITE_ENABLE_MSW=true` в `web/.env.local`. По умолчанию `npm run dev` подключается к реальному бэкенду на стандартных портах.
+- **403 при ручных запросах в Git Bash**: `curl` в Git Bash может отправлять русские буквы не в UTF-8. Сохраняйте JSON в файл и используйте `--data-binary @file.json`, либо используйте `Invoke-RestMethod` в PowerShell.
 
 ## Команды для разработки
 
