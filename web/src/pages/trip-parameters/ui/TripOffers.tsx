@@ -3,7 +3,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import { useHotelOffers } from '../../../entities/hotel-offer';
-import { sendOrderPassengers } from '../../../entities/order';
+import { getOrderPassengers, PassengerError, sendOrderPassengers } from '../../../entities/order';
 import type { CheckoutOffer } from '../../../entities/order';
 import type { PassengerDraft } from '../../../entities/passenger';
 import { mockAuthEnabled } from '../../../shared/auth/auth-store';
@@ -170,11 +170,16 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
     const passengers = passengerCount(trip);
     const tripKey = tripParametersQuery(trip).toString();
     const draftId = query.get(reviewDraftParam);
-    const [savedDraft, setSavedDraft] = useState(() => ({
-        id: draftId,
-        draft: readReviewDraft(draftId, tripKey, userId, Math.min(passengers, 30)),
-    }));
+    const [savedDraft, setSavedDraft] = useState(() => {
+        const saved = readReviewDraft(draftId, tripKey, userId, Math.min(passengers, 30));
+        return {
+            id: draftId,
+            draft: saved?.draft,
+            orderId: saved?.orderId,
+        };
+    });
     const passengerDraft = savedDraft.id === draftId ? savedDraft.draft : undefined;
+    const passengerOrderId = savedDraft.id === draftId ? savedDraft.orderId : undefined;
     const passengerRequest = useRef<AbortController | null>(null);
     const [passengerSubmission, setPassengerSubmission] = useState<'sending' | 'error'>();
     const roundTrip = trip.dates.kind === 'round-trip';
@@ -286,6 +291,26 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
         insurance: Boolean(chosenFlight && chosenHotel),
         passengers: Boolean(chosenFlight && chosenHotel),
     };
+    useEffect(() => {
+        if (!passengerOrderId || requested !== 'passengers' || passengerDraft) return;
+        const controller = new AbortController();
+        const { signal } = controller;
+
+        void getOrderPassengers(passengerOrderId, signal).then(
+            (draft) => {
+                if (!signal.aborted) {
+                    setSavedDraft((current) =>
+                        current.id === draftId ? { ...current, draft } : current,
+                    );
+                }
+            },
+            () => {
+                // Keep the local draft if the server copy is unavailable.
+            },
+        );
+        return (): void => controller.abort();
+    }, [passengerOrderId, requested, passengerDraft, draftId]);
+
     useEffect(() => {
         return (): void => {
             passengerRequest.current?.abort();
@@ -472,6 +497,7 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
         if (passengerRequest.current) return;
 
         let checkout = query.get(checkoutParam);
+        let orderId: number | undefined = passengerOrderId;
         if (!mockAuthEnabled) {
             if (!userId) return;
             const controller = new AbortController();
@@ -486,11 +512,17 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
             }
 
             try {
-                await sendOrderPassengers(userId, checkout, draft.passengers, controller.signal);
+                orderId = await sendOrderPassengers(userId, checkout, draft, controller.signal);
                 if (controller.signal.aborted) return;
                 setPassengerSubmission(undefined);
-            } catch {
-                if (!controller.signal.aborted) setPassengerSubmission('error');
+            } catch (error) {
+                if (!controller.signal.aborted) {
+                    setPassengerSubmission(
+                        error instanceof PassengerError && error.field
+                            ? 'error'
+                            : 'error',
+                    );
+                }
                 return;
             } finally {
                 if (passengerRequest.current === controller) passengerRequest.current = null;
@@ -501,8 +533,8 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
             draftId && JSON.stringify(passengerDraft) === JSON.stringify(draft)
                 ? draftId
                 : crypto.getRandomValues(new Uint32Array(4)).join('-');
-        saveReviewDraft(id, tripKey, userId, draft);
-        setSavedDraft({ id, draft });
+        saveReviewDraft(id, tripKey, userId, draft, orderId);
+        setSavedDraft({ id, draft, orderId });
         const next = stepQuery('review');
         next.set(reviewDraftParam, id);
         if (checkout) next.set(checkoutParam, checkout);
