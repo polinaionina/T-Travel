@@ -182,7 +182,7 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
     const passengerOrderId = savedDraft.id === draftId ? savedDraft.orderId : undefined;
     const passengerRequest = useRef<AbortController | null>(null);
     const [passengerSubmission, setPassengerSubmission] = useState<
-        { status: 'sending' } | { status: 'error'; message?: string }
+        { status: 'sending' } | { status: 'error'; message?: string; field?: string }
     >();
     const roundTrip = trip.dates.kind === 'round-trip';
     const { state: flightSearch, retry: retryFlights } = useFlightOffers(trip, passengers);
@@ -544,6 +544,7 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                                 : error instanceof Error
                                   ? error.message
                                   : undefined,
+                        field: error instanceof PassengerError ? error.field : undefined,
                     });
                 }
                 return;
@@ -1014,6 +1015,14 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                             }
                             initial={passengerDraft}
                             submitting={passengerSending}
+                            serverError={
+                                passengerSubmission?.status === 'error'
+                                    ? {
+                                          field: passengerSubmission.field,
+                                          message: passengerSubmission.message,
+                                      }
+                                    : undefined
+                            }
                             onComplete={(draft) => void reviewTrip(draft)}
                         />
                     )}
