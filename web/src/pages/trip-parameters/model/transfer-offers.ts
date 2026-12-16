@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import type { FlightEndpoint } from '../../../entities/flight-offer/flight-offer';
 import { fetchOrchestrator } from '../../../shared/auth/auth-api';
 import { offerPresentation, offerPresentationSchema } from '../../../shared/lib/offer-presentation';
 import type { TransferOffer } from './offer-options';
@@ -14,6 +15,7 @@ const transferResponseSchema = z.object({
             offer: z.object({
                 ...offerPresentationSchema.shape,
                 transportType: z.string().min(1),
+                cityId: z.number().int().positive(),
                 departureAddress: z.string().min(1),
                 destinationAddress: z.string().min(1),
                 departureDateTime: z.iso.datetime({ local: true, offset: true }).nullish(),
@@ -35,8 +37,25 @@ const vehicleNames = new Map([
 
 const routeNames = new Map([
     ['Airport', 'Аэропорт'],
-    ['City centre', 'Отель'],
+    ['City centre', 'Центр города'],
+    ['Railway station', 'Железнодорожный вокзал'],
 ]);
+
+interface TransferEndpoint {
+    date: string;
+    code: string;
+    airport: string;
+}
+
+function isAirport(address: string, endpoint: TransferEndpoint): boolean {
+    const point = address.trim().toLowerCase();
+    return [
+        'airport',
+        'аэропорт',
+        endpoint.code.toLowerCase(),
+        endpoint.airport.toLowerCase(),
+    ].includes(point);
+}
 
 const luggageCounts = new Map([
     ['одного', 1],
@@ -65,18 +84,19 @@ function luggageLabel(luggage: string | null | undefined): string | undefined {
 }
 
 async function fetchDirection(
-    from: string,
-    to: string,
-    date: string,
+    cityId: number,
+    endpoint: TransferEndpoint,
+    returning: boolean,
     passengers: number,
     signal: AbortSignal,
 ): Promise<Map<string, TransferFare>> {
     const query = new URLSearchParams({
         type: 'TRANSFER',
-        from,
-        to,
-        dateFrom: date,
-        dateTo: date,
+        city: String(cityId),
+        from: returning ? 'City centre' : 'Airport',
+        to: returning ? 'Airport' : 'City centre',
+        dateFrom: endpoint.date,
+        dateTo: endpoint.date,
         passengers: String(passengers),
     });
     const response = await fetchOrchestrator(`/offers?${query}`, {
@@ -86,7 +106,12 @@ async function fetchDirection(
     if (!response.ok) throw new Error(`Transfer search failed with HTTP ${response.status}`);
 
     const { availableOffers } = transferResponseSchema.parse(await response.json());
-    const fares = availableOffers.filter(({ offer }) => offer.passengerCapacity >= passengers);
+    const fares = availableOffers.filter(({ offer }) => {
+        if (offer.cityId !== cityId || offer.passengerCapacity < passengers) return false;
+        const fromAirport = isAirport(offer.departureAddress, endpoint);
+        const toAirport = isAirport(offer.destinationAddress, endpoint);
+        return returning ? toAirport && !fromAirport : fromAirport && !toAirport;
+    });
     const cheapest = new Map<string, TransferFare>();
     for (const fare of fares) {
         const type = fare.offer.transportType;
@@ -103,16 +128,15 @@ async function fetchDirection(
 }
 
 export async function fetchTransferOffers(
-    arrivalDate: string,
-    returnDate: string | undefined,
+    cityId: number,
+    arrival: Pick<FlightEndpoint, 'date' | 'code' | 'airport'>,
+    departure: Pick<FlightEndpoint, 'date' | 'code' | 'airport'> | undefined,
     passengers: number,
     signal: AbortSignal,
 ): Promise<TransferOffer[]> {
     const [outbound, inbound] = await Promise.all([
-        fetchDirection('Airport', 'City centre', arrivalDate, passengers, signal),
-        returnDate
-            ? fetchDirection('City centre', 'Airport', returnDate, passengers, signal)
-            : null,
+        fetchDirection(cityId, arrival, false, passengers, signal),
+        departure ? fetchDirection(cityId, departure, true, passengers, signal) : null,
     ]);
 
     return Array.from(outbound).flatMap(([type, fare]) => {
@@ -130,7 +154,7 @@ export async function fetchTransferOffers(
                     departure:
                         offer.departureDateTime ??
                         offer.departureDate ??
-                        (index === 0 ? arrivalDate : (returnDate ?? arrivalDate)),
+                        (index === 0 ? arrival.date : (departure?.date ?? arrival.date)),
                     from: routeNames.get(offer.departureAddress) ?? offer.departureAddress,
                     to: routeNames.get(offer.destinationAddress) ?? offer.destinationAddress,
                     price,

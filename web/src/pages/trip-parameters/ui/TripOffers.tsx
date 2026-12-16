@@ -22,6 +22,7 @@ import insuranceActive from '../assets/offers/insurance-active.svg?no-inline';
 import noFlights from '../assets/offers/no-flights.svg?no-inline';
 import transfer from '../assets/offers/transfer.svg?no-inline';
 import transferActive from '../assets/offers/transfer-active.svg?no-inline';
+import { cityLabel } from '../model/cities';
 import { insuranceActivities, insuranceCatalog } from '../model/insurance-catalog';
 import {
     insuranceAmounts,
@@ -42,11 +43,9 @@ import {
 } from '../model/passenger-review-draft';
 import {
     cabins,
-    cities,
     dateLabel,
     isoDate,
     readDate,
-    russianCities,
     todayIso,
     tripParametersQuery,
 } from '../model/trip-parameters';
@@ -159,6 +158,8 @@ function readHotelStay(query: URLSearchParams, flightDate: string): TripDates {
 }
 
 export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): ReactElement {
+    const origin = cityLabel(trip.origin);
+    const destination = cityLabel(trip.destination);
     const passengers = passengerCount(trip);
     const tripKey = tripParametersQuery(trip).toString();
     const draftId = query.get(reviewDraftParam);
@@ -185,8 +186,8 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
     const { state: hotelOffers, retry: retryHotels } = useHotelOffers(
         stay.end && (chosenFlight || query.has('hotel'))
             ? {
-                  city: trip.to,
-                  cityName: cities[trip.to],
+                  city: mockAuthEnabled ? trip.destination.code : String(trip.destination.id),
+                  cityName: destination,
                   dateFrom: stay.start,
                   dateTo: stay.end,
                   passengers,
@@ -202,6 +203,7 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
         chosenHotel && !rejected.hotel?.includes(chosenHotel.id) ? chosenHotel : undefined;
     const wantsTransfer = query.get('step') === 'transfer' || query.has('transfer');
     const { state: transferSearch, retry: retryTransfers } = useTransferOffers(
+        trip.destination.id,
         wantsTransfer && chosenHotel ? transferFlight : undefined,
         passengers,
     );
@@ -359,13 +361,7 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
         flight: selectedFlight && {
             price: selectedFlight.price,
             title: [...new Set(selectedFlight.carriers.map(({ name }) => name))].join(' | '),
-            details: (
-                <RouteDirection
-                    from={cities[trip.from]}
-                    to={cities[trip.to]}
-                    roundTrip={roundTrip}
-                />
-            ),
+            details: <RouteDirection from={origin} to={destination} roundTrip={roundTrip} />,
         },
         hotel: selectedHotel && {
             price: hotelPrice,
@@ -582,7 +578,7 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
             {
                 type: 'FLIGHT',
                 offerId: chosenFlight.id,
-                offer: { to: cities[trip.to], departure: trip.dates.start },
+                offer: { to: destination, departure: trip.dates.start },
             },
             {
                 type: 'HOTEL',
@@ -623,13 +619,7 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                     },
                 }}
                 description={reviewTripLabel(trip)}
-                route={
-                    <RouteDirection
-                        from={cities[trip.from]}
-                        to={cities[trip.to]}
-                        roundTrip={roundTrip}
-                    />
-                }
+                route={<RouteDirection from={origin} to={destination} roundTrip={roundTrip} />}
                 services={{
                     flight: { ...chosenFlight, cabin: cabins[trip.cabin], travelers: passengers },
                     hotel: {
@@ -855,7 +845,10 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                     {step === 'passengers' && (
                         <PassengerDetails
                             count={passengers}
-                            international={!russianCities.has(trip.to)}
+                            international={
+                                trip.origin.countryCode !== 'RU' ||
+                                trip.destination.countryCode !== 'RU'
+                            }
                             initial={passengerDraft}
                             submitting={passengerSubmission === 'sending'}
                             onComplete={(draft) => void reviewTrip(draft)}
@@ -866,7 +859,7 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                     <div className={styles.summaryHeading}>
                         <h2>Ваша поездка</h2>
                         <p>
-                            {cities[trip.to]} · {date} · {passengerLabel(passengers)}
+                            {destination} · {date} · {passengerLabel(passengers)}
                         </p>
                     </div>
                     <ul className={styles.services}>

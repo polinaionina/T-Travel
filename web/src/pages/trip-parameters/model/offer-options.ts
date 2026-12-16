@@ -3,19 +3,28 @@ import type { OfferPresentation } from '../../../shared/lib/offer-presentation';
 import aeroflot from '../assets/offers/aeroflot.png';
 import pobeda from '../assets/offers/pobeda.png';
 import ural from '../assets/offers/ural.png';
-import { cities, isoDate } from './trip-parameters';
-import type { City, TripParameters } from './trip-parameters';
+import { cityLabel } from './cities';
+import type { TripCity } from './cities';
+import { isoDate } from './trip-parameters';
+import type { TripParameters } from './trip-parameters';
 
-export type PlannedTrip = TripParameters & { from: City; to: City };
+export type PlannedTrip = TripParameters & { origin: TripCity; destination: TripCity };
 
-export function isPlannedTrip(trip: TripParameters): trip is PlannedTrip {
-    return Boolean(
-        trip.from &&
-        trip.to &&
-        trip.from !== trip.to &&
-        trip.dates.start &&
-        (trip.dates.kind === 'one-way' || trip.dates.end),
-    );
+export function planTrip(
+    trip: TripParameters,
+    cities: readonly TripCity[],
+): PlannedTrip | undefined {
+    const origin = cities.find(({ code }) => code === trip.from);
+    const destination = cities.find(({ code }) => code === trip.to);
+    if (
+        !origin?.airports.length ||
+        !destination?.airports.length ||
+        trip.from === trip.to ||
+        !trip.dates.start ||
+        (trip.dates.kind === 'round-trip' && !trip.dates.end)
+    )
+        return;
+    return { ...trip, origin, destination };
 }
 
 export function passengerCount({ passengers }: TripParameters): number {
@@ -85,12 +94,10 @@ export function nightLabel(nights: number): string {
     return `${nights} ${form === 'one' ? 'ночь' : form === 'few' ? 'ночи' : 'ночей'}`;
 }
 
-const moscowAirports = { DME: 'Домодедово', VKO: 'Внуково', SVO: 'Шереметьево' };
-
 function flightLeg(
-    from: City,
-    to: City,
-    moscowCode: keyof typeof moscowAirports,
+    from: TripCity,
+    to: TripCity,
+    preferredAirport: string,
     details: {
         departureTime: string;
         arrivalTime: string;
@@ -100,13 +107,17 @@ function flightLeg(
         baggage: boolean;
     },
 ): FlightLeg {
-    const endpoint = (city: City, date: string, time: string): FlightLeg['departure'] => ({
-        code: city === 'MOW' ? moscowCode : city,
-        city: cities[city],
-        airport: city === 'MOW' ? moscowAirports[moscowCode] : cities[city],
-        date,
-        time,
-    });
+    const endpoint = (city: TripCity, date: string, time: string): FlightLeg['departure'] => {
+        const airport =
+            city.airports.find(({ code }) => code === preferredAirport) ?? city.airports[0];
+        return {
+            code: airport.code,
+            city: cityLabel(city),
+            airport: airport.name,
+            date,
+            time,
+        };
+    };
     const arrivalDate = new Date(details.date);
     if (details.overnight) arrivalDate.setUTCDate(arrivalDate.getUTCDate() + 1);
     const { durationMinutes } = details;
@@ -125,7 +136,7 @@ function flightLeg(
 }
 
 export function flightOffers(trip: PlannedTrip): FlightOffer[] {
-    const { from, to, dates } = trip;
+    const { origin: from, destination: to, dates } = trip;
     const outbound = flightLeg(from, to, 'DME', {
         departureTime: '12:25',
         arrivalTime: '16:10',

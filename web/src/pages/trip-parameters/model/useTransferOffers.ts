@@ -10,21 +10,22 @@ type TransferOffersState =
     { status: 'loading' } | { status: 'ready'; offers: TransferOffer[] } | { status: 'error' };
 
 export function useTransferOffers(
+    cityId: number,
     flight: FlightOffer | undefined,
     passengers: number,
 ): { state: TransferOffersState; retry: () => void } {
-    const arrivalDate = flight?.legs[0]?.arrival.date;
-    const returnDate = flight?.legs[1]?.departure.date;
-    const key = JSON.stringify([arrivalDate, returnDate, passengers]);
+    const arrival = flight?.legs[0]?.arrival;
+    const departure = flight?.legs[1]?.departure;
+    const key = JSON.stringify([cityId, arrival, departure, passengers]);
     const [result, setResult] = useState<{ key: string; state: TransferOffersState }>();
     const [attempt, setAttempt] = useState(0);
 
     useEffect(() => {
-        if (mockAuthEnabled || !arrivalDate) return;
+        if (mockAuthEnabled || !arrival) return;
         const controller = new AbortController();
         const { signal } = controller;
 
-        void fetchTransferOffers(arrivalDate, returnDate, passengers, signal).then(
+        void fetchTransferOffers(cityId, arrival, departure, passengers, signal).then(
             (offers) => {
                 if (!signal.aborted) setResult({ key, state: { status: 'ready', offers } });
             },
@@ -33,7 +34,7 @@ export function useTransferOffers(
             },
         );
         return (): void => controller.abort();
-    }, [arrivalDate, returnDate, passengers, key, attempt]);
+    }, [cityId, arrival, departure, passengers, key, attempt]);
 
     function retry(): void {
         setResult(undefined);

@@ -13,7 +13,7 @@ export function useFlightOffers(
     trip: PlannedTrip,
     passengers: number,
 ): { state: FlightOffersState; retry: () => void } {
-    const { from, to, dates, cabin } = trip;
+    const { origin, destination, dates, cabin } = trip;
     const { start, end } = dates;
     const [result, setResult] = useState<FlightOffersState>();
     const [attempt, setAttempt] = useState(0);
@@ -23,7 +23,7 @@ export function useFlightOffers(
         const controller = new AbortController();
         const { signal } = controller;
 
-        void fetchFlightOffers(from, to, start, end, cabin, passengers, signal).then(
+        void fetchFlightOffers(origin, destination, start, end, cabin, passengers, signal).then(
             (offers) => {
                 if (!signal.aborted) setResult({ status: 'ready', offers });
             },
@@ -33,7 +33,7 @@ export function useFlightOffers(
         );
 
         return (): void => controller.abort();
-    }, [from, to, start, end, cabin, passengers, attempt]);
+    }, [origin, destination, start, end, cabin, passengers, attempt]);
 
     function retry(): void {
         setResult(undefined);

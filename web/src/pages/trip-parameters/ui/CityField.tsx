@@ -2,24 +2,30 @@ import Autocomplete, { createFilterOptions } from '@mui/material/Autocomplete';
 import { useId, useState } from 'react';
 import type { ReactElement } from 'react';
 
-import { cities } from '../model/trip-parameters';
-import type { City } from '../model/trip-parameters';
+import { cityLabel } from '../model/cities';
+import type { TripCity } from '../model/cities';
 import styles from './TripParametersPage.module.css';
 
-const options = Object.keys(cities) as City[];
-const filterCities = createFilterOptions<City>({
-    stringify: (city) => `${cities[city]} ${city}`,
+const filterCities = createFilterOptions<TripCity>({
+    stringify: (city) =>
+        [
+            cityLabel(city),
+            city.name,
+            city.code,
+            ...city.airports.map(({ code, name }) => `${code} ${name}`),
+        ].join(' '),
     trim: true,
 });
 
 interface CityFieldProps {
     label: string;
     icon: string;
-    value: City | '';
-    onChange: (value: City | '') => void;
+    value: string;
+    cities: readonly TripCity[];
+    onChange: (value: string) => void;
 }
 
-export function CityField({ label, icon, value, onChange }: CityFieldProps): ReactElement {
+export function CityField({ label, icon, value, cities, onChange }: CityFieldProps): ReactElement {
     const id = useId();
     const [open, setOpen] = useState(false);
 
@@ -28,13 +34,14 @@ export function CityField({ label, icon, value, onChange }: CityFieldProps): Rea
             <label htmlFor={id}>{label}</label>
             <Autocomplete
                 id={id}
-                value={value || null}
+                value={cities.find(({ code }) => code === value) ?? null}
                 open={open}
-                options={options}
+                options={cities}
                 autoHighlight
-                getOptionLabel={(city) => cities[city]}
+                getOptionLabel={cityLabel}
+                getOptionKey={(city) => city.code}
                 filterOptions={filterCities}
-                onChange={(_, city) => onChange(city ?? '')}
+                onChange={(_, city) => onChange(city?.code ?? '')}
                 onInputChange={(_, text, reason) => {
                     if (reason === 'input') setOpen(text.trim().length > 0);
                 }}
@@ -49,8 +56,8 @@ export function CityField({ label, icon, value, onChange }: CityFieldProps): Rea
                 slotProps={{ paper: { className: styles.citySuggestions } }}
                 renderOption={({ key, ...props }, city) => (
                     <li key={key} {...props}>
-                        {cities[city]}
-                        <span className={styles.code}>{city}</span>
+                        {cityLabel(city)}
+                        <span className={styles.code}>{city.code}</span>
                     </li>
                 )}
                 renderInput={({ slotProps }) => (

@@ -6,8 +6,9 @@ import type {
 } from '../../../entities/flight-offer/flight-offer';
 import { fetchOrchestrator } from '../../../shared/auth/auth-api';
 import aeroflot from '../assets/offers/aeroflot.png';
-import { cities } from './trip-parameters';
-import type { Cabin, City } from './trip-parameters';
+import { cityLabel } from './cities';
+import type { TripCity } from './cities';
+import type { Cabin } from './trip-parameters';
 
 const flightResponseSchema = z.object({
     availableOffers: z.array(
@@ -19,8 +20,8 @@ const flightResponseSchema = z.object({
             offer: z.object({
                 departureAirport: z.string().min(1),
                 arrivalAirport: z.string().min(1),
-                departureDateTime: z.iso.datetime({ local: true }),
-                arrivalDateTime: z.iso.datetime({ local: true }),
+                departureDateTime: z.iso.datetime({ local: true, offset: true }),
+                arrivalDateTime: z.iso.datetime({ local: true, offset: true }),
                 airline: z.string().min(1),
                 flightNumber: z.string().min(1),
                 fare: z.string().min(1),
@@ -34,19 +35,6 @@ const flightResponseSchema = z.object({
 
 type FlightQuote = z.infer<typeof flightResponseSchema>['availableOffers'][number];
 
-const airportCodes: Record<City, string> = { MOW: 'SVO', AER: 'AER', SVX: 'SVX', IST: 'IST' };
-const airportNames: Record<City, string> = {
-    MOW: 'Шереметьево',
-    AER: 'Сочи',
-    SVX: 'Кольцово',
-    IST: 'Стамбул',
-};
-const airportTimezones: Record<City, string> = {
-    MOW: 'Europe/Moscow',
-    AER: 'Europe/Moscow',
-    SVX: 'Asia/Yekaterinburg',
-    IST: 'Europe/Istanbul',
-};
 const dateLabel = new Intl.DateTimeFormat('ru-RU', {
     day: 'numeric',
     month: 'long',
@@ -54,9 +42,9 @@ const dateLabel = new Intl.DateTimeFormat('ru-RU', {
     timeZone: 'UTC',
 });
 
-function endpoint(city: City, code: string, timestamp: number): FlightEndpoint {
+function endpoint(city: TripCity, code: string, timestamp: number): FlightEndpoint {
     const parts = new Intl.DateTimeFormat('en-GB', {
-        timeZone: airportTimezones[city],
+        timeZone: city.timezone,
         year: 'numeric',
         month: '2-digit',
         day: '2-digit',
@@ -68,9 +56,9 @@ function endpoint(city: City, code: string, timestamp: number): FlightEndpoint {
         parts.map(({ type, value }) => [type, value]),
     );
     return {
-        city: cities[city],
+        city: cityLabel(city),
         code,
-        airport: code === airportCodes[city] ? airportNames[city] : code,
+        airport: city.airports.find((airport) => airport.code === code)?.name ?? code,
         date: `${year}-${month}-${day}`,
         time: `${hour}:${minute}`,
     };
@@ -85,17 +73,15 @@ interface FlightSegment {
     price: number;
 }
 
-function readSegment(quote: FlightQuote, from: City, to: City): FlightSegment {
+function flightTimestamp(value: string): number {
+    // Older supplier responses omit the UTC offset.
+    return Date.parse(/(?:Z|[+-]\d{2}:\d{2})$/u.test(value) ? value : `${value}Z`);
+}
+
+function readSegment(quote: FlightQuote, from: TripCity, to: TripCity): FlightSegment {
     const { offer, offerId, price } = quote;
-    // The local supplier serializes persisted UTC timestamps without an offset.
-    const departureAt = Date.parse(
-        offer.departureDateTime.endsWith('Z')
-            ? offer.departureDateTime
-            : `${offer.departureDateTime}Z`,
-    );
-    const arrivalAt = Date.parse(
-        offer.arrivalDateTime.endsWith('Z') ? offer.arrivalDateTime : `${offer.arrivalDateTime}Z`,
-    );
+    const departureAt = flightTimestamp(offer.departureDateTime);
+    const arrivalAt = flightTimestamp(offer.arrivalDateTime);
     const departure = endpoint(from, offer.departureAirport, departureAt);
     const arrival = endpoint(to, offer.arrivalAirport, arrivalAt);
     const durationMinutes = Math.round((arrivalAt - departureAt) / 60_000);
@@ -129,24 +115,10 @@ function readSegment(quote: FlightQuote, from: City, to: City): FlightSegment {
     };
 }
 
-async function fetchSegments(
-    from: City,
-    to: City,
-    day: string,
-    cabin: Cabin,
-    passengers: number,
+async function fetchFlightQuotes(
+    params: URLSearchParams,
     signal: AbortSignal,
-): Promise<FlightSegment[]> {
-    // The supplier searches UTC days; all supported airports are east of UTC.
-    const utcStart = new Date(Date.parse(day) - 86_400_000).toISOString().slice(0, 10);
-    const params = new URLSearchParams({
-        type: 'FLIGHT',
-        from: airportCodes[from],
-        to: airportCodes[to],
-        dateFrom: utcStart,
-        dateTo: day,
-        passengers: String(passengers),
-    });
+): Promise<FlightQuote[]> {
     const response = await fetchOrchestrator(`/offers?${params}`, {
         headers: { Accept: 'application/json' },
         signal,
@@ -154,11 +126,45 @@ async function fetchSegments(
     if (!response.ok) throw new Error(`Flight search failed with HTTP ${response.status}`);
 
     const { availableOffers } = flightResponseSchema.parse(await response.json());
+    return availableOffers;
+}
+
+async function fetchSegments(
+    from: TripCity,
+    to: TripCity,
+    day: string,
+    cabin: Cabin,
+    passengers: number,
+    signal: AbortSignal,
+): Promise<FlightSegment[]> {
+    // The supplier searches UTC days, while the selected day is local to the departure city.
+    const dayInUtc = Date.parse(day);
+    const dateFrom = new Date(dayInUtc - 86_400_000).toISOString().slice(0, 10);
+    const dateTo = new Date(dayInUtc + 86_400_000).toISOString().slice(0, 10);
+    const quotes = await Promise.all(
+        from.airports.flatMap(({ code: origin }) =>
+            to.airports.map(({ code: destination }) =>
+                fetchFlightQuotes(
+                    new URLSearchParams({
+                        type: 'FLIGHT',
+                        from: origin,
+                        to: destination,
+                        dateFrom,
+                        dateTo,
+                        passengers: String(passengers),
+                    }),
+                    signal,
+                ),
+            ),
+        ),
+    );
     const fareClass = cabin.toUpperCase();
-    return availableOffers
+    return quotes
+        .flat()
         .filter(({ offer }) => offer.fare === fareClass)
         .map((quote) => readSegment(quote, from, to))
-        .filter(({ leg }) => leg.departure.date === day);
+        .filter(({ leg }) => leg.departure.date === day)
+        .sort((left, right) => left.departureAt - right.departureAt);
 }
 
 function itinerary(segments: FlightSegment[], passengers: number): Itinerary {
@@ -174,8 +180,8 @@ function itinerary(segments: FlightSegment[], passengers: number): Itinerary {
 }
 
 export async function fetchFlightOffers(
-    from: City,
-    to: City,
+    from: TripCity,
+    to: TripCity,
     start: string,
     end: string,
     cabin: Cabin,

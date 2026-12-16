@@ -20,7 +20,6 @@ const demoHotelOffersSchema = z.array(
     }),
 );
 
-const citiesSchema = z.array(z.object({ id: z.number().int().positive(), code: z.string() }));
 const starCount = z.number().int().min(0).max(5).nullish().catch(undefined);
 
 const hotelResponseSchema = z.object({
@@ -82,17 +81,6 @@ export async function fetchHotelOffers(
     const init = { headers: { Accept: 'application/json' }, signal };
     const params = new URLSearchParams(query);
     const passengers = Number(params.get('passengers'));
-
-    if (!mockAuthEnabled) {
-        const reference = await fetch('/cities', init);
-        if (!reference.ok) throw new Error(`GET /cities failed with HTTP ${reference.status}`);
-
-        const cities = citiesSchema.parse(await reference.json());
-        const city = cities.find(({ code }) => code === params.get('city'));
-        if (!city) return [];
-
-        params.set('city', String(city.id));
-    }
 
     const response = await fetchOrchestrator(`/offers?${params}`, init);
 

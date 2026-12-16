@@ -1,11 +1,5 @@
 import { isoDate } from '../../../shared/lib/iso-date';
-
-export const cities = {
-    MOW: 'Москва',
-    IST: 'Стамбул',
-    SVX: 'Екатеринбург',
-    AER: 'Сочи',
-};
+import type { TripCity } from './cities';
 
 export const cabins = {
     economy: 'Эконом',
@@ -14,8 +8,6 @@ export const cabins = {
     first: 'Первый',
 };
 
-export type City = keyof typeof cities;
-export const russianCities: ReadonlySet<City> = new Set(['MOW', 'SVX', 'AER']);
 export type Cabin = keyof typeof cabins;
 export type Passenger = 'adults' | 'children' | 'infants';
 export type Passengers = Record<Passenger, number>;
@@ -27,8 +19,8 @@ export interface TripDates {
 }
 
 export interface TripParameters {
-    from: City | '';
-    to: City | '';
+    from: string;
+    to: string;
     dates: TripDates;
     passengers: Passengers;
     cabin: Cabin;
@@ -61,9 +53,12 @@ function count(value: string | null, fallback: number): number {
     return Number.isSafeInteger(number) && number >= 0 ? number : fallback;
 }
 
-export function readTripParameters(query: URLSearchParams): TripParameters {
-    const from = query.get('from') as City;
-    const to = query.get('to') as City;
+export function readTripParameters(
+    query: URLSearchParams,
+    cities: readonly TripCity[],
+): TripParameters {
+    const from = query.get('from');
+    const to = query.get('to');
     const cabin = query.get('cabin') as Cabin;
     const adults = Math.max(1, count(query.get('adults'), 2));
     const kind = query.get('kind') === 'one-way' ? 'one-way' : 'round-trip';
@@ -71,8 +66,8 @@ export function readTripParameters(query: URLSearchParams): TripParameters {
     const end = readDate(query.get('dateTo'));
 
     return {
-        from: Object.hasOwn(cities, from) ? from : '',
-        to: Object.hasOwn(cities, to) ? to : '',
+        from: cities.find(({ code }) => code === from)?.code ?? '',
+        to: cities.find(({ code }) => code === to)?.code ?? '',
         dates: { kind, start, end: kind === 'round-trip' && start && end >= start ? end : '' },
         passengers: {
             adults,
