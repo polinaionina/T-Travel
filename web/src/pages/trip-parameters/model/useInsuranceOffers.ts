@@ -1,26 +1,31 @@
 import { useEffect, useState } from 'react';
 
-import { fetchInsuranceOffers } from './insurance-offers';
+import { fetchInsuranceOffers, insuranceOfferQuery } from './insurance-offers';
 import type { InsuranceOffer } from './insurance-offers';
 
 type InsuranceState =
     { status: 'loading' } | { status: 'ready'; offers: InsuranceOffer[] } | { status: 'error' };
 
+interface InsuranceResult {
+    query: string;
+    attempt: number;
+    state: Exclude<InsuranceState, { status: 'loading' }>;
+}
+
 export function useInsuranceOffers(
     dateFrom: string,
     dateTo: string,
     passengers: number,
-): { state: InsuranceState; retry: () => void } {
+    activityCode: string,
+    optionCodes: readonly string[],
+): { state: InsuranceState; displayOffers: InsuranceOffer[]; retry: () => void } {
     const query =
-        dateFrom &&
-        dateTo &&
-        new URLSearchParams({
-            type: 'INSURANCE',
-            dateFrom,
-            dateTo,
-            passengers: String(passengers),
-        }).toString();
-    const [result, setResult] = useState<{ query: string; state: InsuranceState }>();
+        dateFrom && dateTo && activityCode
+            ? insuranceOfferQuery(dateFrom, dateTo, passengers, activityCode, optionCodes)
+            : '';
+    const trip = JSON.stringify([dateFrom, dateTo, passengers]);
+    const [result, setResult] = useState<InsuranceResult>();
+    const [lastQuote, setLastQuote] = useState<{ trip: string; offers: InsuranceOffer[] }>();
     const [attempt, setAttempt] = useState(0);
 
     useEffect(() => {
@@ -30,19 +35,35 @@ export function useInsuranceOffers(
 
         void fetchInsuranceOffers(query, signal).then(
             (offers) => {
-                if (!signal.aborted) setResult({ query, state: { status: 'ready', offers } });
+                if (!signal.aborted) {
+                    setResult({ query, attempt, state: { status: 'ready', offers } });
+                    setLastQuote({ trip, offers });
+                }
             },
             () => {
-                if (!signal.aborted) setResult({ query, state: { status: 'error' } });
+                if (!signal.aborted) setResult({ query, attempt, state: { status: 'error' } });
             },
         );
         return (): void => controller.abort();
-    }, [query, attempt]);
+    }, [query, trip, attempt]);
 
     function retry(): void {
-        setResult(undefined);
         setAttempt((value) => value + 1);
     }
 
-    return { state: result?.query === query ? result.state : { status: 'loading' }, retry };
+    const state =
+        result?.query === query && result.attempt === attempt
+            ? result.state
+            : { status: 'loading' as const };
+
+    return {
+        state,
+        displayOffers:
+            state.status === 'ready'
+                ? state.offers
+                : query && lastQuote?.trip === trip
+                  ? lastQuote.offers
+                  : [],
+        retry,
+    };
 }

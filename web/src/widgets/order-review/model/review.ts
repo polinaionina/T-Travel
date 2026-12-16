@@ -34,8 +34,9 @@ export interface ReviewInsurance {
     price: number;
     title: string;
     coverage: string;
+    activity?: string;
     basePrice?: number;
-    options?: readonly { id: string; title: string; price: number }[];
+    options?: readonly { id: string; title: string; price?: number }[];
 }
 
 export interface ReviewServices {

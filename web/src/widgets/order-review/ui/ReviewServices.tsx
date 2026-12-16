@@ -175,18 +175,39 @@ export function ReviewServices({
                                 <dt>Страховое покрытие</dt>
                                 <dd>{insurance.coverage}</dd>
                             </div>
+                            {insurance.activity && (
+                                <div>
+                                    <dt>Тип отдыха</dt>
+                                    <dd>{insurance.activity}</dd>
+                                </div>
+                            )}
                             {insurance.basePrice !== undefined && (
                                 <div>
                                     <dt>Базовый полис</dt>
                                     <dd>{priceLabel(insurance.basePrice)}</dd>
                                 </div>
                             )}
-                            {insurance.options?.map((option) => (
-                                <div key={option.id}>
-                                    <dt>{option.title}</dt>
-                                    <dd>+{priceLabel(option.price)}</dd>
+                            {insurance.options
+                                ?.filter(({ price }) => price !== undefined)
+                                .map((option) => (
+                                    <div key={option.id}>
+                                        <dt>{option.title}</dt>
+                                        {option.price !== undefined && (
+                                            <dd>+{priceLabel(option.price)}</dd>
+                                        )}
+                                    </div>
+                                ))}
+                            {insurance.options?.some(({ price }) => price === undefined) && (
+                                <div>
+                                    <dt>Дополнительные опции</dt>
+                                    <dd>
+                                        {insurance.options
+                                            .filter(({ price }) => price === undefined)
+                                            .map(({ title }) => title)
+                                            .join(', ')}
+                                    </dd>
                                 </div>
-                            ))}
+                            )}
                         </dl>
                     </div>
                 </ReviewSection>

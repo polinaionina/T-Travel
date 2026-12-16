@@ -7,6 +7,7 @@ import { insuranceActivities, insuranceCatalog } from '../model/insurance-catalo
 import type { InsuranceCatalog } from '../model/insurance-catalog';
 import type { InsuranceOffer } from '../model/insurance-offers';
 import { insuranceAmounts, tripDateLabel } from '../model/offer-options';
+import { useInsuranceOptionPrices } from '../model/useInsuranceOptionPrices';
 import styles from './TripOffers.module.css';
 
 interface InsuranceProps {
@@ -21,102 +22,151 @@ export function LiveInsuranceOptions({
     catalog,
     offers,
     selected,
-    onChange,
+    activityCode,
+    extras,
+    onCoverage,
+    onActivity,
+    onToggle,
 }: {
     catalog: InsuranceCatalog;
     offers: readonly InsuranceOffer[];
-    selected: InsuranceOffer;
-    onChange: (id: string) => void;
+    selected?: InsuranceOffer;
+    activityCode: string;
+    extras: readonly string[];
+    onCoverage: (id: string) => void;
+    onActivity: (id: string) => void;
+    onToggle: (id: string) => void;
 }): ReactElement {
-    const multiplePrograms = offers.some(({ program }) => program !== selected.program);
-    const options = offers.map(({ id, coverage, program }) => ({
-        id,
+    const multiplePrograms = new Set(offers.map(({ program }) => program)).size > 1;
+    const options = offers.map(({ coverageKey, coverage, program }) => ({
+        id: coverageKey,
         label: multiplePrograms ? `${coverage} · ${program}` : coverage,
     }));
-    const activity = catalog.activities.find(({ id }) => id === 'CALM')?.title ?? '';
+    const activity = catalog.activities.find(({ id }) => id === activityCode);
     const activities = catalog.activities.map(({ title }) => title);
+    const optionPrices = useInsuranceOptionPrices(
+        selected,
+        activityCode,
+        catalog.options.map(({ id }) => id),
+    );
 
     return (
         <>
             <section className={styles.insuranceCard}>
                 <h2>Параметры страховки</h2>
                 <div className={styles.insuranceSelects}>
-                    <OptionSelect
-                        label="Страховая сумма"
-                        value={options.find(({ id }) => id === selected.id)?.label ?? ''}
-                        options={options.map(({ label }) => label)}
-                        onChange={(value) => {
-                            const option = options.find(({ label }) => label === value);
-                            if (option) onChange(option.id);
-                        }}
-                    />
+                    {options.length > 0 && (
+                        <OptionSelect
+                            label="Страховая сумма"
+                            value={
+                                options.find(({ id }) => id === selected?.coverageKey)?.label ?? ''
+                            }
+                            options={options.map(({ label }) => label)}
+                            onChange={(value) => {
+                                const option = options.find(({ label }) => label === value);
+                                if (option) onCoverage(option.id);
+                            }}
+                        />
+                    )}
                     <OptionSelect
                         label="Тип отдыха"
-                        value={activity}
+                        value={activity?.title ?? ''}
                         options={activities}
-                        disabledOptions={activities.filter((title) => title !== activity)}
+                        onChange={(title) => {
+                            const option = catalog.activities.find((item) => item.title === title);
+                            if (option) onActivity(option.id);
+                        }}
                     />
                 </div>
-                <div>
-                    <h3>Страховое покрытие</h3>
-                    <p className={styles.insuranceDescription}>{selected.program}</p>
-                    {selected.risks.length > 0 && (
-                        <p className={styles.insuranceDescription}>{selected.risks.join(', ')}</p>
-                    )}
-                    <p className={styles.insuranceDescription}>
-                        Срок действия{' '}
-                        {tripDateLabel({
-                            kind: 'round-trip',
-                            start: selected.validFrom,
-                            end: selected.validUntil,
-                        })}
-                    </p>
-                    {selected.conditions && (
-                        <p className={styles.insuranceDescription}>{selected.conditions}</p>
-                    )}
-                </div>
+                {activity?.description && (
+                    <p className={styles.insuranceDescription}>{activity.description}</p>
+                )}
+                {selected && (
+                    <div>
+                        <h3>Страховое покрытие</h3>
+                        <p className={styles.insuranceDescription}>{selected.program}</p>
+                        {selected.risks.length > 0 && (
+                            <p className={styles.insuranceDescription}>
+                                {selected.risks.join(', ')}
+                            </p>
+                        )}
+                        <p className={styles.insuranceDescription}>
+                            Срок действия{' '}
+                            {tripDateLabel({
+                                kind: 'round-trip',
+                                start: selected.validFrom,
+                                end: selected.validUntil,
+                            })}
+                        </p>
+                        {selected.conditions && (
+                            <p className={styles.insuranceDescription}>{selected.conditions}</p>
+                        )}
+                    </div>
+                )}
             </section>
-            <InsuranceAddOns options={catalog.options} />
+            {catalog.options.length > 0 && (
+                <InsuranceAddOns
+                    options={catalog.options}
+                    extras={extras}
+                    onToggle={onToggle}
+                    prices={optionPrices.prices}
+                    loadingPrices={optionPrices.loading}
+                />
+            )}
         </>
     );
 }
 
 function InsuranceAddOns({
     options,
-    extras = [],
+    extras,
     onToggle,
+    prices,
+    loadingPrices,
 }: {
     options: InsuranceCatalog['options'];
-    extras?: readonly string[];
-    onToggle?: (id: string) => void;
+    extras: readonly string[];
+    onToggle: (id: string) => void;
+    prices?: Readonly<Record<string, number>>;
+    loadingPrices?: boolean;
 }): ReactElement {
     return (
         <section className={styles.insuranceCard}>
             <h2>Дополнительные опции</h2>
-            {!onToggle && (
-                <p className={styles.insuranceDescription}>Допопции пока недоступны для выбора</p>
-            )}
             <div className={styles.extras}>
-                {options.map((option) => (
-                    <label className={styles.extra} key={option.id}>
-                        <input
-                            type="checkbox"
-                            disabled={!onToggle}
-                            checked={extras.includes(option.id)}
-                            onChange={onToggle && ((): void => onToggle(option.id))}
-                        />
-                        <span className={styles.checkbox} aria-hidden="true">
-                            <img src={check} alt="" width={14} height={14} />
-                        </span>
-                        <span>
+                {options.map((option) => {
+                    const price = option.price ?? prices?.[option.id];
+                    return (
+                        <label className={styles.extra} key={option.id}>
+                            <input
+                                type="checkbox"
+                                checked={extras.includes(option.id)}
+                                onChange={() => onToggle(option.id)}
+                            />
+                            <span className={styles.checkbox} aria-hidden="true">
+                                <img src={check} alt="" width={14} height={14} />
+                            </span>
                             <strong>{option.title}</strong>
-                            <span className={styles.muted}>{option.description}</span>
-                        </span>
-                        {onToggle && option.price !== undefined && (
-                            <span className={styles.extraPrice}>+{priceLabel(option.price)}</span>
-                        )}
-                    </label>
-                ))}
+                            <span className={styles.extraPrice}>
+                                {price !== undefined ? (
+                                    `+${priceLabel(price)}`
+                                ) : (
+                                    <>
+                                        <span aria-hidden="true">{loadingPrices ? '…' : '—'}</span>
+                                        <span className={styles.visuallyHidden}>
+                                            {loadingPrices
+                                                ? 'Рассчитываем доплату'
+                                                : 'Доплата недоступна'}
+                                        </span>
+                                    </>
+                                )}
+                            </span>
+                            <span className={`${styles.extraDescription} ${styles.muted}`}>
+                                {option.description}
+                            </span>
+                        </label>
+                    );
+                })}
             </div>
         </section>
     );

@@ -51,6 +51,7 @@ import {
 } from '../model/trip-parameters';
 import type { TripDates } from '../model/trip-parameters';
 import { useFlightOffers } from '../model/useFlightOffers';
+import { useInsuranceCatalog } from '../model/useInsuranceCatalog';
 import { useInsuranceOffers } from '../model/useInsuranceOffers';
 import { useTransferOffers } from '../model/useTransferOffers';
 import { InsuranceOptions, LiveInsuranceOptions } from './InsuranceOptions';
@@ -64,6 +65,8 @@ export type TripStep = 'flight' | 'hotel' | 'transfer' | 'insurance' | 'passenge
 
 const serviceEditParam = 'editService';
 const checkoutParam = 'checkout';
+const insuranceActivityParam = 'insuranceActivity';
+const insuranceOptionParam = 'insuranceOption';
 const transferFlightParam = 'transferFlight';
 const hotelNightsParam = 'hotelNights';
 const hotelDateFromParam = 'hotelDateFrom';
@@ -112,7 +115,10 @@ interface TripOffersProps {
     trip: PlannedTrip;
     userId?: string;
     query: URLSearchParams;
-    onChange: (query: URLSearchParams, options?: { replace?: boolean }) => void;
+    onChange: (
+        query: URLSearchParams,
+        options?: { replace?: boolean; preventScrollReset?: boolean },
+    ) => void;
 }
 
 function RouteDirection({
@@ -239,15 +245,35 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
     const insurancePrice =
         insuranceBasePrice + insuranceAddOns.reduce((sum, option) => sum + option.price, 0);
     const savedInsuranceId = query.get('insurance');
-    const wantsInsurance = query.get('step') === 'insurance' || Boolean(savedInsuranceId);
-    const { state: insuranceSearch, retry: retryInsurance } = useInsuranceOffers(
-        !mockAuthEnabled && wantsInsurance && chosenHotel ? trip.dates.start : '',
+    const requested = query.get('step');
+    const choosingInsurance = requested === 'insurance';
+    const wantsInsurance =
+        !mockAuthEnabled &&
+        Boolean(chosenHotel) &&
+        (choosingInsurance || Boolean(savedInsuranceId));
+    const { state: catalogSearch, retry: retryCatalog } = useInsuranceCatalog(wantsInsurance);
+    const catalog = catalogSearch.status === 'ready' ? catalogSearch.catalog : undefined;
+    const activityCode =
+        catalog?.activities.find(({ id }) => id === query.get('activity'))?.id ??
+        catalog?.activities.find(({ id }) => id === 'CALM')?.id ??
+        catalog?.activities[0]?.id ??
+        '';
+    const optionCodes =
+        catalog?.options.filter(({ id }) => extras.includes(id)).map(({ id }) => id) ?? [];
+    const {
+        state: insuranceSearch,
+        displayOffers: insuranceDisplayOffers,
+        retry: retryInsurance,
+    } = useInsuranceOffers(
+        wantsInsurance ? trip.dates.start : '',
         roundTrip ? (chosenFlight?.legs.at(-1)?.arrival.date ?? trip.dates.end) : stay.end,
         passengers,
+        choosingInsurance ? activityCode : (query.get(insuranceActivityParam) ?? 'CALM'),
+        choosingInsurance ? optionCodes : query.getAll(insuranceOptionParam),
     );
     const availableInsurance = insuranceSearch.status === 'ready' ? insuranceSearch.offers : [];
     const savedInsurance = availableInsurance.find(({ id }) => id === savedInsuranceId);
-    const offeredInsurance = availableInsurance.filter(
+    const offeredInsurance = insuranceDisplayOffers.filter(
         ({ id }) => !rejected.insurance?.includes(id),
     );
     const demoInsuranceId = JSON.stringify([amount, activity, insuranceAddOns.map(({ id }) => id)]);
@@ -259,7 +285,6 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
         insurance: Boolean(chosenFlight && chosenHotel),
         passengers: Boolean(chosenFlight && chosenHotel),
     };
-    const requested = query.get('step');
     useEffect(() => {
         return (): void => {
             passengerRequest.current?.abort();
@@ -278,16 +303,27 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
             : (steps.find(({ id }) => id === requested && canOpen[id])?.id ??
               (chosenFlight ? 'hotel' : 'flight')));
     const position = steps.findIndex(({ id }) => id === step);
+    const coverageChoice = query.get('coverage');
+    const displayedInsurance =
+        offeredInsurance.find(
+            ({ id, coverageKey }) =>
+                coverageKey === coverageChoice || id === (coverageChoice ?? savedInsuranceId),
+        ) ?? offeredInsurance[0];
     const selectedInsurance =
         step === 'insurance'
-            ? (offeredInsurance.find(
-                  ({ id }) => id === (query.get('coverage') ?? savedInsuranceId),
-              ) ?? offeredInsurance[0])
+            ? insuranceSearch.status === 'ready'
+                ? displayedInsurance
+                : undefined
             : savedInsurance;
     const insuranceIncluded = mockAuthEnabled
         ? savedInsuranceId === 'yes'
         : Boolean(savedInsurance);
     const insuranceOfferId = mockAuthEnabled ? demoInsuranceId : selectedInsurance?.id;
+    const waitingForInsurancePrice =
+        !mockAuthEnabled &&
+        step === 'insurance' &&
+        !selectedInsurance &&
+        insuranceSearch.status === 'loading';
 
     function stepQuery(destination?: TripStep | 'review'): URLSearchParams {
         const next = new URLSearchParams(query);
@@ -304,6 +340,8 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                 'activity',
                 'extra',
                 'insurance',
+                insuranceActivityParam,
+                insuranceOptionParam,
                 transferFlightParam,
                 hotelNightsParam,
                 hotelDateFromParam,
@@ -340,20 +378,24 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
     function changeInsuranceOption(field: 'coverage' | 'activity', value: string): void {
         const next = new URLSearchParams(query);
         next.set(field, value);
-        onChange(next);
+        onChange(next, { preventScrollReset: true });
     }
 
     function toggleExtra(id: string): void {
         const next = new URLSearchParams(query);
         if (extras.includes(id)) next.delete('extra', id);
         else next.append('extra', id);
-        onChange(next);
+        onChange(next, { preventScrollReset: true });
     }
 
     function continueWithout(service: 'transfer' | 'insurance'): void {
         const next = stepQuery(service === 'transfer' ? 'insurance' : 'passengers');
         next.delete(service);
-        if (service === 'insurance' && !mockAuthEnabled) next.delete('coverage');
+        if (service === 'insurance' && !mockAuthEnabled) {
+            next.delete('coverage');
+            next.delete(insuranceActivityParam);
+            next.delete(insuranceOptionParam);
+        }
         onChange(next);
     }
 
@@ -414,7 +456,13 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
         if (step === 'insurance') {
             if (!insuranceOfferId) return;
             next.set('insurance', mockAuthEnabled ? 'yes' : insuranceOfferId);
-            if (!mockAuthEnabled) next.delete('coverage');
+            if (!mockAuthEnabled && selectedInsurance) {
+                next.set('coverage', selectedInsurance.coverageKey);
+                next.set(insuranceActivityParam, selectedInsurance.activityCode);
+                next.delete(insuranceOptionParam);
+                for (const code of selectedInsurance.optionCodes)
+                    next.append(insuranceOptionParam, code);
+            }
         }
         onChange(next);
     }
@@ -559,6 +607,12 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
             // Changing the flight should not change an existing transfer reservation's times.
             if (service === 'flight' && chosenTransfer)
                 next.set(transferFlightParam, bookedTransferFlight.id);
+            if (service === 'insurance' && savedInsurance) {
+                next.set('coverage', savedInsurance.coverageKey);
+                next.set('activity', savedInsurance.activityCode);
+                next.delete('extra');
+                for (const code of savedInsurance.optionCodes) next.append('extra', code);
+            }
             return `?${next}`;
         }
 
@@ -586,7 +640,19 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                 offer: { name: chosenHotel.title, city: chosenHotel.city },
             },
         ];
-        if (savedInsurance) checkoutOffers.push({ type: 'INSURANCE', offerId: savedInsurance.id });
+        if (savedInsurance) {
+            checkoutOffers.push({
+                type: 'INSURANCE',
+                offerId: savedInsurance.id,
+                offer: {
+                    programName: savedInsurance.program,
+                    coverage: savedInsurance.coverage,
+                    activityCode: savedInsurance.activityCode,
+                    optionCodes: savedInsurance.optionCodes,
+                    insuredPassengers: savedInsurance.insuredPassengers,
+                },
+            });
+        }
         if (chosenTransfer) checkoutOffers.push({ type: 'TRANSFER', offerId: chosenTransfer.id });
         const blockedCheckout =
             !checkoutKey || !userId
@@ -639,6 +705,12 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                               price: savedInsurance.price,
                               title: savedInsurance.program,
                               coverage: savedInsurance.coverage,
+                              activity: catalog?.activities.find(
+                                  ({ id }) => id === savedInsurance.activityCode,
+                              )?.title,
+                              options: catalog?.options.filter(({ id }) =>
+                                  savedInsurance.optionCodes.includes(id),
+                              ),
                           }
                         : insuranceIncluded
                           ? {
@@ -820,25 +892,38 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                     )}
                     {step === 'insurance' && !mockAuthEnabled && (
                         <>
-                            {insuranceSearch.status === 'loading' && (
-                                <p role="status">Загружаем предложения страховки…</p>
+                            {catalogSearch.status === 'loading' && (
+                                <p role="status">Загружаем каталог страховки…</p>
                             )}
-                            {insuranceSearch.status === 'error' && (
+                            {catalogSearch.status === 'error' && (
                                 <div>
-                                    <p role="alert">Не удалось загрузить страховку.</p>
+                                    <p role="alert">Не удалось загрузить каталог страховки.</p>
+                                    <Button onClick={retryCatalog}>Повторить</Button>
+                                </div>
+                            )}
+                            {catalog && !activityCode && (
+                                <p role="status">В каталоге пока нет доступных типов отдыха.</p>
+                            )}
+                            {catalog && activityCode && (
+                                <LiveInsuranceOptions
+                                    catalog={catalog}
+                                    offers={offeredInsurance}
+                                    selected={displayedInsurance}
+                                    activityCode={activityCode}
+                                    extras={optionCodes}
+                                    onCoverage={(id) => changeInsuranceOption('coverage', id)}
+                                    onActivity={(id) => changeInsuranceOption('activity', id)}
+                                    onToggle={toggleExtra}
+                                />
+                            )}
+                            {activityCode && insuranceSearch.status === 'error' && (
+                                <div>
+                                    <p role="alert">Не удалось рассчитать стоимость страховки.</p>
                                     <Button onClick={retryInsurance}>Повторить</Button>
                                 </div>
                             )}
                             {insuranceSearch.status === 'ready' && !selectedInsurance && (
                                 <p role="status">Нет доступных страховок на выбранные даты.</p>
-                            )}
-                            {selectedInsurance && (
-                                <LiveInsuranceOptions
-                                    catalog={insuranceCatalog}
-                                    offers={offeredInsurance}
-                                    selected={selectedInsurance}
-                                    onChange={(id) => changeInsuranceOption('coverage', id)}
-                                />
                             )}
                         </>
                     )}
@@ -865,6 +950,12 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                     <ul className={styles.services}>
                         {steps.map(({ id, label, icon }) => {
                             const service = selected[id];
+                            const pendingInsurance = id === 'insurance' && waitingForInsurancePrice;
+                            const displayedQuote = pendingInsurance
+                                ? displayedInsurance
+                                : undefined;
+                            const title = service?.title ?? displayedQuote?.program;
+                            const details = service?.details ?? displayedQuote?.coverage;
                             return (
                                 <li key={id}>
                                     <div className={styles.serviceHeader}>
@@ -872,23 +963,36 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                                             <img src={icon} width={17} height={17} alt="" />
                                             {label}
                                         </span>
-                                        <strong>{priceLabel(service?.price ?? 0)}</strong>
+                                        <strong
+                                            aria-live={id === 'insurance' ? 'polite' : undefined}
+                                        >
+                                            {pendingInsurance
+                                                ? '—'
+                                                : priceLabel(service?.price ?? 0)}
+                                            {pendingInsurance && (
+                                                <span className={styles.visuallyHidden}>
+                                                    Рассчитываем стоимость страховки
+                                                </span>
+                                            )}
+                                        </strong>
                                     </div>
-                                    {service ? (
-                                        <p>{service.title}</p>
+                                    {title ? (
+                                        <p>{title}</p>
                                     ) : (
-                                        <p className={styles.muted}>Не выбрано</p>
+                                        <p className={styles.muted}>
+                                            {pendingInsurance
+                                                ? 'Рассчитываем стоимость…'
+                                                : 'Не выбрано'}
+                                        </p>
                                     )}
-                                    {service?.details && (
-                                        <p className={styles.muted}>{service.details}</p>
-                                    )}
+                                    {details && <p className={styles.muted}>{details}</p>}
                                 </li>
                             );
                         })}
                     </ul>
                     <div className={styles.total}>
                         <span>Итого</span>
-                        <strong>{priceLabel(total)}</strong>
+                        <strong>{waitingForInsurancePrice ? '—' : priceLabel(total)}</strong>
                     </div>
                     <div className={styles.actions}>
                         {step === 'passengers' ? (
