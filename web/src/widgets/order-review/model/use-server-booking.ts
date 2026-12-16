@@ -158,9 +158,8 @@ export function useServerBooking(booking: ReviewBooking): {
             const updated = await deleteOrderComponent(order.id, component.id, controller.signal);
             setOrder(updated);
         } catch (reason) {
-            throw new Error(
-                reason instanceof Error ? reason.message : 'Не удалось удалить услугу.',
-            );
+            const message = reason instanceof Error ? reason.message : 'Не удалось удалить услугу.';
+            throw new Error(message, { cause: reason });
         }
     }
 
