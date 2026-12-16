@@ -3,22 +3,16 @@ import { defineConfig, loadEnv } from 'vite';
 
 // https://vite.dev/config/
 export default defineConfig(({ command, isPreview, mode }) => {
-    const { AUTH_URL, ORCHESTRATOR_URL, REFERENCE_URL, SUPPLIERS_URL } = loadEnv(
+    const { AUTH_URL, ORCHESTRATOR_URL, REFERENCE_URL, SUPPLIERS_URL, VITE_ENABLE_MSW } = loadEnv(
         mode,
         process.cwd(),
-        ['AUTH_URL', 'ORCHESTRATOR_URL', 'REFERENCE_URL', 'SUPPLIERS_URL'],
+        ['AUTH_URL', 'ORCHESTRATOR_URL', 'REFERENCE_URL', 'SUPPLIERS_URL', 'VITE_ENABLE_MSW'],
     );
     const authUrl = AUTH_URL?.trim() || undefined;
     const orchestratorUrl = ORCHESTRATOR_URL?.trim() || undefined;
     const referenceUrl = REFERENCE_URL?.trim() || undefined;
     const suppliersUrl = SUPPLIERS_URL?.trim() || undefined;
-    const useDemo =
-        command === 'serve' &&
-        !isPreview &&
-        !authUrl &&
-        !orchestratorUrl &&
-        !referenceUrl &&
-        !suppliersUrl;
+    const useDemo = command === 'serve' && !isPreview && VITE_ENABLE_MSW?.trim() === 'true';
 
     return {
         plugins: [react()],

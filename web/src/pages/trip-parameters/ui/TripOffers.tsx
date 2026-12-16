@@ -181,7 +181,9 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
     const passengerDraft = savedDraft.id === draftId ? savedDraft.draft : undefined;
     const passengerOrderId = savedDraft.id === draftId ? savedDraft.orderId : undefined;
     const passengerRequest = useRef<AbortController | null>(null);
-    const [passengerSubmission, setPassengerSubmission] = useState<'sending' | 'error'>();
+    const [passengerSubmission, setPassengerSubmission] = useState<
+        { status: 'sending' } | { status: 'error'; message?: string }
+    >();
     const roundTrip = trip.dates.kind === 'round-trip';
     const { state: flightSearch, retry: retryFlights } = useFlightOffers(trip, passengers);
     const allFlights = flightSearch.status === 'ready' ? flightSearch.offers : [];
@@ -318,6 +320,10 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
             setPassengerSubmission(undefined);
         };
     }, [requested]);
+
+    const passengerSending = passengerSubmission?.status === 'sending';
+    const passengerError =
+        passengerSubmission?.status === 'error' ? passengerSubmission.message : undefined;
     const editedStep = passengerDraft
         ? steps.find(({ id }) => id === requested && id === query.get(serviceEditParam))
         : undefined;
@@ -509,7 +515,7 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
             if (!userId) return;
             const controller = new AbortController();
             passengerRequest.current = controller;
-            setPassengerSubmission('sending');
+            setPassengerSubmission({ status: 'sending' });
 
             if (!checkout || !/^\d{1,10}(?:-\d{1,10}){3}$/.test(checkout)) {
                 checkout = crypto.getRandomValues(new Uint32Array(4)).join('-');
@@ -530,11 +536,15 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                 setPassengerSubmission(undefined);
             } catch (error) {
                 if (!controller.signal.aborted) {
-                    setPassengerSubmission(
-                        error instanceof PassengerError && error.field
-                            ? 'error'
-                            : 'error',
-                    );
+                    setPassengerSubmission({
+                        status: 'error',
+                        message:
+                            error instanceof PassengerError
+                                ? error.message
+                                : error instanceof Error
+                                  ? error.message
+                                  : undefined,
+                    });
                 }
                 return;
             } finally {
@@ -1003,7 +1013,7 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                                 trip.destination.countryCode !== 'RU'
                             }
                             initial={passengerDraft}
-                            submitting={passengerSubmission === 'sending'}
+                            submitting={passengerSending}
                             onComplete={(draft) => void reviewTrip(draft)}
                         />
                     )}
@@ -1068,15 +1078,15 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                                 <Button
                                     type="submit"
                                     form="passenger-details"
-                                    disabled={passengerSubmission === 'sending'}
+                                    disabled={passengerSending}
                                 >
-                                    {passengerSubmission === 'sending'
-                                        ? 'Отправляем…'
-                                        : 'Продолжить'}
+                                    {passengerSending ? 'Отправляем…' : 'Продолжить'}
                                 </Button>
-                                {passengerSubmission === 'error' && (
+                                {passengerError && (
                                     <p role="alert">
-                                        Не удалось отправить данные пассажиров. Попробуйте ещё раз.
+                                        {passengerError}
+                                        {!passengerError.endsWith('.') && '.'}
+                                        {' Попробуйте ещё раз.'}
                                     </p>
                                 )}
                             </>
