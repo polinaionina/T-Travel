@@ -11,10 +11,17 @@ const orderSchema = z.object({
     totalPrice: z.number().nonnegative(),
     currency: z.literal('RUB'),
     failureReason: z.string().nullish(),
+    title: z.string().nullish(),
+    destination: z.string().nullish(),
+    dateFrom: z.string().nullish(),
+    dateTo: z.string().nullish(),
     components: z.array(
         z.object({
+            id: z.number().int().positive().optional(),
             type: componentType,
             status: z.string(),
+            price: z.number().nonnegative().optional(),
+            offer: z.unknown(),
             offerId: z.string().nullish(),
             deadlineAt: z.string().nullish(),
         }),
@@ -61,6 +68,17 @@ export async function resolveOrderDraft(
 
 export async function readCheckoutOrder(id: number, signal: AbortSignal): Promise<CheckoutOrder> {
     return readOrder(await fetchOrchestrator(`/orders/${id}`, { signal }));
+}
+
+export async function cancelOrder(id: number, signal: AbortSignal): Promise<CheckoutOrder> {
+    return readOrder(
+        await fetchOrchestrator(`/orders/${id}/cancel`, {
+            method: 'POST',
+            headers: jsonHeaders,
+            body: JSON.stringify({ reason: 'Пользователь отменил поездку' }),
+            signal,
+        }),
+    );
 }
 
 export async function confirmCheckoutOrder(

@@ -125,4 +125,21 @@ export const handlers = [
         const content = orders.slice(page * size, (page + 1) * size);
         return HttpResponse.json({ content, totalPages: Math.ceil(orders.length / size) });
     }),
+    http.get('/orders/:orderId', ({ params }) => {
+        const order = demoOrders.find(({ id }) => String(id) === params.orderId);
+        if (!order) {
+            return HttpResponse.json({ message: 'Поездка не найдена' }, { status: 404 });
+        }
+
+        return HttpResponse.json({
+            ...order,
+            currency: 'RUB',
+            totalPrice: 3_900_000,
+            components: [
+                { id: 1, type: 'FLIGHT', price: 2_500_000, status: 'CONFIRMED' },
+                { id: 2, type: 'HOTEL', price: 1_400_000, status: 'CONFIRMED' },
+            ],
+        });
+    }),
+    http.get('/notifications', () => HttpResponse.json([])),
 ];

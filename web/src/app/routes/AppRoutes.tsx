@@ -1,9 +1,9 @@
 import { lazy, Suspense } from 'react';
 import type { ReactElement } from 'react';
-import { Link, Navigate, Route, Routes, useSearchParams } from 'react-router';
+import { Link, Navigate, Route, Routes, useParams, useSearchParams } from 'react-router';
 
 import { LoginPage, RegisterPage } from '../../pages/auth';
-import { MyTripsPage } from '../../pages/my-trips';
+import { MyTripsPage, TripDetailsPage } from '../../pages/my-trips';
 import { ProfilePage } from '../../pages/profile';
 import { useAuthStore } from '../../shared/auth/auth-store';
 import {
@@ -12,6 +12,7 @@ import {
     loginPath,
     profilePath,
     registerPath,
+    tripDetailsRoute,
     tripViewParam,
 } from '../../shared/routes';
 import { AuthLayout } from '../layouts/AuthLayout';
@@ -45,6 +46,15 @@ function ProfileRoute(): ReactElement {
     return <ProfilePage key={account.userId} {...account} />;
 }
 
+function TripDetailsRoute(): ReactElement {
+    const userId = useAuthStore((state) => state.session?.account.userId);
+    const orderId = Number(useParams().orderId);
+    if (!userId) return <Navigate to={loginPath} replace />;
+    if (!Number.isSafeInteger(orderId) || orderId <= 0) return <Navigate to={homePath} replace />;
+
+    return <TripDetailsPage key={`${userId}:${orderId}`} orderId={orderId} />;
+}
+
 export function AppRoutes(): ReactElement {
     return (
         <Routes>
@@ -54,6 +64,7 @@ export function AppRoutes(): ReactElement {
             </Route>
             <Route element={<RootLayout />}>
                 <Route index element={<TripsRoute />} />
+                <Route path={tripDetailsRoute} element={<TripDetailsRoute />} />
                 <Route path={profilePath} element={<ProfileRoute />} />
                 <Route
                     path={`${profilePath}/settings`}

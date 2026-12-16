@@ -30,7 +30,7 @@ function findOffer(components: unknown, type: string): Record<string, unknown> |
     if (isRecord(component) && isRecord(component.offer)) return component.offer;
 }
 
-function parseOrder(value: unknown): OrderSummary {
+export function parseOrderSummary(value: unknown): OrderSummary {
     if (!isRecord(value)) throw new Error('Invalid order in the orders response');
 
     const { id, status } = value;
@@ -74,7 +74,7 @@ function parseOrdersPage(value: unknown): OrdersPage {
         throw new Error('Invalid pagination in the orders response');
     }
 
-    return { orders: value.content.map(parseOrder), totalPages };
+    return { orders: value.content.map(parseOrderSummary), totalPages };
 }
 
 export async function getUserOrders(userId: string, signal: AbortSignal): Promise<OrderSummary[]> {

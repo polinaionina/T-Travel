@@ -38,8 +38,19 @@
     padding: 26px 28px;
     border-radius: 16px;
     background-color: #fff;
+    color: inherit;
     line-height: normal;
+    text-decoration: none;
     overflow-wrap: anywhere;
+}
+
+.card:hover .title {
+    color: var(--color-accent);
+}
+
+.card:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 3px;
 }
 
 .title,

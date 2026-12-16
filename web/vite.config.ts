@@ -24,7 +24,8 @@ export default defineConfig(({ command, isPreview, mode }) => {
                 ? undefined
                 : {
                       '^/auth/': authUrl ?? 'http://127.0.0.1:8083',
-                      '^/(orders|offers)(?:[/?]|$)': orchestratorUrl ?? 'http://127.0.0.1:8082',
+                      '^/(orders|offers|notifications)(?:[/?]|$)':
+                          orchestratorUrl ?? 'http://127.0.0.1:8082',
                       '^/cities(?:[/?]|$)': referenceUrl ?? 'http://127.0.0.1:8085',
                   },
         },

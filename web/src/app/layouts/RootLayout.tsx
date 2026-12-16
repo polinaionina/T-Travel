@@ -32,7 +32,10 @@ export function RootLayout(): ReactElement {
         <div className={styles.layout}>
             <Sidebar signedIn={Boolean(userId)} />
             <div>
-                <Header profile={userId ? { name, initials, email, onSignOut: exit } : undefined} />
+                <Header
+                    key={userId}
+                    profile={userId ? { name, initials, email, onSignOut: exit } : undefined}
+                />
                 <main className={styles.content}>
                     <Outlet />
                 </main>

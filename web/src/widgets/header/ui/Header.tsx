@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 
 import { loginPath } from '../../../shared/routes';
 import chevronDownIcon from '../assets/chevron-down.svg?no-inline';
+import { useNotifications } from '../model/useNotifications';
 import styles from './Header.module.css';
 
 const ProfileMenu = lazy(() => import('./ProfileMenu'));
@@ -15,6 +16,7 @@ interface HeaderProps {
 
 export function Header({ profile }: HeaderProps): ReactElement {
     const id = useId();
+    const notifications = useNotifications(Boolean(profile));
     const [popup, setPopup] = useState<{
         type: 'notifications' | 'profile';
         anchor: HTMLButtonElement;
@@ -28,15 +30,23 @@ export function Header({ profile }: HeaderProps): ReactElement {
             <button
                 type="button"
                 className={`${styles.control} ${styles.notifications}`}
-                aria-label="Уведомления"
+                aria-label={
+                    notifications.unreadCount
+                        ? `Уведомления, непрочитанных: ${notifications.unreadCount}`
+                        : 'Уведомления'
+                }
                 aria-haspopup="dialog"
                 aria-expanded={notificationsOpen}
                 aria-controls={notificationsOpen ? `${id}-notifications` : undefined}
-                onClick={(event) =>
-                    setPopup({ type: 'notifications', anchor: event.currentTarget })
-                }
+                onClick={(event) => {
+                    notifications.refresh();
+                    setPopup({ type: 'notifications', anchor: event.currentTarget });
+                }}
             >
                 <span className={styles.bell} aria-hidden="true" />
+                {notifications.unreadCount > 0 && (
+                    <span className={styles.bellUnread} aria-hidden="true" />
+                )}
             </button>
             <span className={styles.divider} aria-hidden="true" />
             {profile ? (
@@ -78,6 +88,8 @@ export function Header({ profile }: HeaderProps): ReactElement {
                         id={`${id}-notifications`}
                         anchor={popup.anchor}
                         onClose={close}
+                        signedIn={Boolean(profile)}
+                        state={notifications}
                     />
                 </Suspense>
             )}
