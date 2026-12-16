@@ -14,8 +14,6 @@ import ru.ttravel.reference.domain.City;
 import ru.ttravel.reference.repository.AirportRepository;
 import ru.ttravel.reference.repository.CityRepository;
 
-import java.util.List;
-
 @RestController
 @RequestMapping("/cities")
 public class CityController {

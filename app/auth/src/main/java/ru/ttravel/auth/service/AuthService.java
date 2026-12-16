@@ -15,7 +15,6 @@ import ru.ttravel.auth.repository.UserRepository;
 
 import ru.ttravel.contracts.auth.*;
 
-import java.time.LocalDate;
 import java.util.Locale;
 
 @Service

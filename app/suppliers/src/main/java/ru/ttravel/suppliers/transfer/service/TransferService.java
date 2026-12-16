@@ -31,7 +31,6 @@ import ru.ttravel.suppliers.transfer.repository.TransferFareRepository;
 import ru.ttravel.suppliers.transfer.repository.TransferRouteRepository;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
