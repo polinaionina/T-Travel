@@ -15,8 +15,13 @@ import ru.ttravel.orchestrator.providers.exceptions.SupplierRejectedException;
 
 import java.time.Instant;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 @RestControllerAdvice
 public class ApiExceptionHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
 
     @ExceptionHandler(OrderNotFoundException.class)
     public ResponseEntity<ApiError> handleOrderNotFound(Exception ex) {
@@ -131,6 +136,7 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(OrchestratorException.class)
     public ResponseEntity<ApiError> handleOrchestratorException(Exception ex) {
+        log.error("Orchestrator exception: {}", ex.getMessage(), ex);
         return error(
                 HttpStatus.INTERNAL_SERVER_ERROR,
                 "INTERNAL_ERROR",
@@ -140,6 +146,7 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiError> handleUnexpected(Exception ex) {
+        log.error("Unexpected exception during request processing", ex);
         return error(
                 HttpStatus.INTERNAL_SERVER_ERROR,
                 "INTERNAL_ERROR",
