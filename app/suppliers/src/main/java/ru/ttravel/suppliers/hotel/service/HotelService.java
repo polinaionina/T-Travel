@@ -35,6 +35,8 @@ import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @Service
 public class HotelService {
@@ -44,6 +46,7 @@ public class HotelService {
     private final HotelRepository hotels;
     private final RoomTypeRepository roomTypes;
     private final HotelReserveTx reserveTx;
+    private static final Logger log = LoggerFactory.getLogger(HotelService.class);
 
     public HotelService(HotelBookingRepository bookings,
                         RoomAvailabilityRepository availability,
@@ -116,6 +119,8 @@ public class HotelService {
             }
         }
 
+        log.debug("Hotel offers: cityId={}, checkIn={}, checkOut={}, found={}",
+                cityId, checkIn, checkOut, offers.size());
         return new OfferResponse(offers);
     }
 
@@ -132,13 +137,18 @@ public class HotelService {
 
     // no transaction here on purpose: the unique request_id conflict surfaces after the commit
     public ReserveResponse reserve(ReserveRequest request) {
+        log.info("Hotel reserve: requestId={}, offerId={}", request.requestId(), request.offerId());
+
+        ReserveResponse response;
         try {
-            return reserveTx.reserve(request);
+            response = reserveTx.reserve(request);
         } catch (DataIntegrityViolationException e) {
-            return reserveTx.replay(request.requestId()).orElseThrow(() -> e);
+            log.warn("Hotel reserve: concurrent duplicate, returning existing booking: requestId={}",
+                    request.requestId());
+            response = reserveTx.replay(request.requestId()).orElseThrow(() -> e);
         } catch (HotelReserveRollbackException e) {
-            // транзакция резервирования откатилась: на часть ночей не хватило мест
-            return new ReserveResponse(
+            log.warn("Hotel reserve rolled back, nights are restored: requestId={}", request.requestId());
+            response = new ReserveResponse(
                     SupplierOperationStatus.FAILED,
                     null,
                     null,
@@ -146,31 +156,51 @@ public class HotelService {
                     null,
                     new SupplierError("OFFER_UNAVAILABLE", "No free rooms for some night"));
         }
+
+        if (response.error() == null) {
+            log.info("Hotel reserve done: requestId={}, bookingId={}, bookingStatus={}, price={}",
+                    request.requestId(), response.externalBookingId(),
+                    response.bookingStatus(), response.price());
+        } else {
+            log.warn("Hotel reserve rejected: requestId={}, code={}, message={}",
+                    request.requestId(), response.error().code(), response.error().message());
+        }
+        return response;
     }
 
     @Transactional
     public ConfirmResponse confirm(ConfirmRequest request) {
+        log.info("Hotel confirm: requestId={}, bookingId={}",
+                request.requestId(), request.externalBookingId());
+
         Booking booking = find(request.externalBookingId());
         if (booking == null) {
+            log.warn("Hotel confirm: booking not found: bookingId={}", request.externalBookingId());
             return confirmFailed(request.externalBookingId(),
                     "BOOKING_NOT_FOUND",
                     "Booking not found: " + request.externalBookingId());
         }
         if (booking.getStatus() == BookingStatus.CANCELLED) {
+            log.warn("Hotel confirm: booking is cancelled: bookingId={}", booking.getId());
             return confirmFailed(request.externalBookingId(),
                     "INVALID_STATE",
                     "Booking is cancelled and cannot be confirmed");
         }
 
         booking.confirm();
+        log.info("Hotel confirm done: bookingId={}, status={}", booking.getId(), booking.getStatus());
         return new ConfirmResponse(SupplierOperationStatus.SUCCESS,
                 String.valueOf(booking.getId()), null);
     }
 
     @Transactional
     public CancelResponse cancel(CancelRequest request) {
+        log.info("Hotel cancel: requestId={}, bookingId={}",
+                request.requestId(), request.externalBookingId());
+
         Booking booking = find(request.externalBookingId());
         if (booking == null) {
+            log.warn("Hotel cancel: booking not found: bookingId={}", request.externalBookingId());
             return new CancelResponse(
                     SupplierOperationStatus.FAILED,
                     SupplierBookingStatus.NOT_FOUND,
@@ -178,7 +208,8 @@ public class HotelService {
                             "Booking not found: " + request.externalBookingId()));
         }
         if (booking.getStatus() == BookingStatus.CANCELLED) {
-            // repeated cancellation: success, rooms are not released twice
+            log.info("Hotel cancel: already cancelled, rooms are not released again: bookingId={}",
+                    booking.getId());
             return new CancelResponse(SupplierOperationStatus.SUCCESS,
                     SupplierBookingStatus.CANCELLED, null);
         }
@@ -190,6 +221,8 @@ public class HotelService {
         booking.cancel();
         bookings.saveAndFlush(booking);
         availability.releaseRooms(typeId, checkIn, checkOut);
+        log.info("Hotel cancel done: bookingId={}, roomTypeId={}, nights {}..{} released (check-out excluded)",
+                booking.getId(), typeId, checkIn, checkOut);
 
         return new CancelResponse(SupplierOperationStatus.SUCCESS,
                 SupplierBookingStatus.CANCELLED, null);
@@ -199,10 +232,11 @@ public class HotelService {
     public BookingStatusResponse status(BookingStatusRequest request) {
         Booking booking = find(request.externalBookingId());
         if (booking == null) {
-            // NOT_FOUND is a normal answer, not an error: error stays null
+            log.info("Hotel status: booking not found: bookingId={}", request.externalBookingId());
             return new BookingStatusResponse(SupplierBookingStatus.NOT_FOUND,
                     request.externalBookingId(), null);
         }
+        log.debug("Hotel status: bookingId={}, status={}", booking.getId(), booking.getStatus());
         return new BookingStatusResponse(
                 SupplierBookingStatus.valueOf(booking.getStatus().name()),
                 String.valueOf(booking.getId()),
