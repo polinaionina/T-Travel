@@ -34,7 +34,7 @@ export class ProfileError extends Error {
     }
 }
 
-type ProfilePatch = Pick<PersonalDetails, 'givenName' | 'surname'> & {
+type ProfilePatch = Partial<Pick<PersonalDetails, 'givenName' | 'surname'>> & {
     birthDate?: string;
     gender?: PersonalDetails['gender'];
     contactEmail?: string;

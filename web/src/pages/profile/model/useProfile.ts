@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { mockAuthEnabled } from '../../../shared/auth/auth-store';
 import type { Account } from '../../../shared/auth/auth-store';
 import { patchProfile, ProfileError, readProfile } from './profile-api';
-import { useDemoProfile } from './profile-store';
+import { useDemoProfile, useLocalMarketing } from './profile-store';
 import type { PersonalDetails, ProfileDetails } from './profile-store';
 
 export interface Profile extends ProfileDetails {
@@ -23,6 +23,7 @@ export function useProfile(account?: Account): Profile {
         account?.email,
         account?.fullName,
     );
+    const marketing = useLocalMarketing(`user:${account?.userId ?? 'guest'}`);
     const [result, setResult] = useState<{
         account: Account;
         attempt: number;
@@ -109,18 +110,9 @@ export function useProfile(account?: Account): Profile {
                 return;
             }
 
-            const givenName = details?.personal.givenName;
-            const surname = details?.personal.surname;
-            if (!givenName || !surname) {
-                throw new ProfileError('Сначала укажите и сохраните имя и фамилию');
-            }
-            await save({
-                givenName,
-                surname,
-                ...(field === 'email' ? { contactEmail: value } : { phone: value }),
-            });
+            await save(field === 'email' ? { contactEmail: value } : { phone: value });
         },
-        marketing: mockAuthEnabled ? demo.marketing : undefined,
-        setMarketing: (value) => demo.updateContacts({ marketing: value }),
+        marketing: marketing.marketing,
+        setMarketing: marketing.setMarketing,
     };
 }

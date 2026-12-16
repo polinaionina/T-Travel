@@ -46,6 +46,18 @@ const useProfileStore = create<ProfileState>()(
     ),
 );
 
+export function useLocalMarketing(key: string): {
+    marketing: boolean;
+    setMarketing: (value: boolean) => void;
+} {
+    const marketing = useProfileStore((state) => state.contacts[key]?.marketing ?? false);
+    const setContacts = useProfileStore((state) => state.setContacts);
+    return {
+        marketing,
+        setMarketing: (value) => setContacts(key, { marketing: value }),
+    };
+}
+
 export interface ProfileDetails {
     name: string;
     email: string;
