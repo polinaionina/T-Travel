@@ -205,6 +205,7 @@ export interface TransferLeg {
     to: string;
     price: number;
     luggage?: string;
+    offerId?: string;
 }
 
 interface LiveTransferOffer extends OfferPresentation {

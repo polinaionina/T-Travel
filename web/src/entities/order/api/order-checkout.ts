@@ -5,6 +5,13 @@ import { fetchOrchestrator } from '../../../shared/auth/auth-api';
 const componentType = z.enum(['FLIGHT', 'HOTEL', 'INSURANCE', 'TRANSFER']);
 export type OrderComponentType = z.infer<typeof componentType>;
 
+const componentItemSchema = z.object({
+    id: z.number().int().positive().optional(),
+    direction: z.string(),
+    offerId: z.string().min(1),
+    passengers: z.number().int().positive(),
+});
+
 const orderSchema = z.object({
     id: z.number().int().positive(),
     status: z.string(),
@@ -24,6 +31,7 @@ const orderSchema = z.object({
             offer: z.unknown(),
             offerId: z.string().nullish(),
             deadlineAt: z.string().nullish(),
+            items: z.array(componentItemSchema).nullish(),
         }),
     ),
 });
@@ -34,6 +42,7 @@ export interface CheckoutOffer {
     type: OrderComponentType;
     offerId: string;
     offer?: object;
+    items?: readonly { direction: string; offerId: string; passengers: number }[];
 }
 
 const jsonHeaders = { Accept: 'application/json', 'Content-Type': 'application/json' };
@@ -111,11 +120,15 @@ export async function confirmCheckoutOrder(
         );
     }
 
-    for (const { type, offerId, offer } of offers) {
+    for (const { type, offerId, offer, items } of offers) {
         const existing = order.components.find((component) => component.type === type);
+        const matches = items
+            ? existing?.items &&
+              existing.items.length === items.length &&
+              existing.items.every((item, index) => item.offerId === items[index]?.offerId)
+            : existing?.offerId === offerId;
         if (existing?.status === 'CONFIRMED') {
-            if (existing.offerId !== offerId)
-                throw new Error('Подтверждённую услугу нельзя заменить в этом заказе.');
+            if (!matches) throw new Error('Подтверждённую услугу нельзя заменить в этом заказе.');
             continue;
         }
         if (existing && ['RESERVING', 'UNKNOWN', 'COMPENSATING'].includes(existing.status)) {
@@ -123,16 +136,18 @@ export async function confirmCheckoutOrder(
         }
         if (
             existing?.status === 'RESERVED' &&
-            existing.offerId === offerId &&
+            matches &&
             (!existing.deadlineAt || Date.parse(existing.deadlineAt) > Date.now())
         )
             continue;
 
+        const body: Record<string, unknown> = { offerId, offer };
+        if (items) body.items = items;
         order = await readOrder(
             await fetchOrchestrator(`/orders/${id}/components/${type}`, {
                 method: 'PUT',
                 headers: jsonHeaders,
-                body: JSON.stringify({ offerId, offer }),
+                body: JSON.stringify(body),
                 signal,
             }),
         );

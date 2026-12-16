@@ -674,11 +674,28 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
             ...(insuranceIncluded && { insurance: insuranceOfferId }),
         };
         const checkoutKey = query.get(checkoutParam) ?? '';
+        const flightItems =
+            roundTrip || passengers > 1
+                ? chosenFlight.legs.map((leg, index) => ({
+                      direction: index === 0 ? 'OUTBOUND' : 'RETURN',
+                      offerId: leg.fare?.offerId ?? chosenFlight.id,
+                      passengers,
+                  }))
+                : undefined;
+        const transferItems =
+            chosenTransfer?.legs && (roundTrip || passengers > 1)
+                ? chosenTransfer.legs.map((leg, index) => ({
+                      direction: index === 0 ? 'OUTBOUND' : 'RETURN',
+                      offerId: leg.offerId ?? chosenTransfer.id,
+                      passengers,
+                  }))
+                : undefined;
         const checkoutOffers: CheckoutOffer[] = [
             {
                 type: 'FLIGHT',
                 offerId: chosenFlight.id,
                 offer: { to: destination, departure: trip.dates.start },
+                items: flightItems,
             },
             {
                 type: 'HOTEL',
@@ -699,13 +716,17 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                 },
             });
         }
-        if (chosenTransfer) checkoutOffers.push({ type: 'TRANSFER', offerId: chosenTransfer.id });
+        if (chosenTransfer) {
+            checkoutOffers.push({
+                type: 'TRANSFER',
+                offerId: chosenTransfer.id,
+                items: transferItems,
+            });
+        }
         const blockedCheckout =
             !checkoutKey || !userId
                 ? 'Вернитесь к заполнению данных пассажиров, чтобы создать черновик заказа.'
-                : roundTrip || passengers !== 1
-                  ? 'Сейчас можно подтвердить только поездку одного пассажира в одну сторону.'
-                  : undefined;
+                : undefined;
 
         return (
             <OrderReview

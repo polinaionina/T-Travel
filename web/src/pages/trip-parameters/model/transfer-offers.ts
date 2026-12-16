@@ -150,7 +150,7 @@ export async function fetchTransferOffers(
                 title: vehicleNames.get(type) ?? type,
                 ...offerPresentation(fare.offer),
                 seats: Math.min(...legs.map(({ offer }) => offer.passengerCapacity)),
-                legs: legs.map(({ offer, price }, index) => ({
+                legs: legs.map(({ offer, offerId, price }, index) => ({
                     departure:
                         offer.departureDateTime ??
                         offer.departureDate ??
@@ -159,6 +159,7 @@ export async function fetchTransferOffers(
                     to: routeNames.get(offer.destinationAddress) ?? offer.destinationAddress,
                     price,
                     luggage: luggageLabel(offer.luggage),
+                    offerId,
                 })),
             },
         ];
