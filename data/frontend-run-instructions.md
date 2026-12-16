@@ -38,6 +38,8 @@ docker compose up --build
 
 3. Дождитесь, пока все сервисы станут здоровыми. Orchestrator доступен на `http://localhost:8082`, auth — `http://localhost:8083`.
 
+> После изменений в Java-коде пересоберите образы: `docker compose up --build`.
+
 ## Вариант 2. Бэкенд локально через Maven
 
 1. Запустите PostgreSQL (порт `5433`, БД `reference`, пользователь `postgres`, пароль из `DB_PASSWORD`).
