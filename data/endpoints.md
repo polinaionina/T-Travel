@@ -251,7 +251,40 @@ Idempotency-Key: 550e8400-e29b-41d4-a716-446655440000
 - `404 ORDER_NOT_FOUND`
 - `404 COMPONENT_NOT_FOUND`
 
-## 10. Сохранить данные пассажиров (заглушка MVP)
+## 10. Оплатить заказ
+
+`POST /orders/{orderId}/payment`
+
+Тело отсутствует. Обязательный заголовок:
+
+```http
+Idempotency-Key: 550e8400-e29b-41d4-a716-446655440000
+```
+
+Поведение:
+- Доступен только в статусе `PAYMENT_PENDING`.
+- В текущей реализации оплата — заглушка: заказ сразу переходит в `CONFIRMED`.
+- Возвращает `PaymentResponse` с `paymentUrl`.
+
+Ответы:
+- `200 OK` — оплата инициирована.
+- `401 Unauthorized`
+- `404 ORDER_NOT_FOUND`
+- `409 INVALID_STATUS_TRANSITION` / `VALIDATION_ERROR` — оплата недоступна в текущем статусе.
+
+## 11. Удалить опциональный компонент
+
+`DELETE /orders/{orderId}/components/{componentId}`
+
+Удаляет страховку или трансфер из заказа, отменяя бронь у поставщика.
+
+Ответы:
+- `200 OK` — компонент удалён, возвращается обновлённый заказ.
+- `401 Unauthorized`
+- `404 ORDER_NOT_FOUND` / `COMPONENT_NOT_FOUND`
+- `409 INVALID_STATUS_TRANSITION` — удаление недоступно в текущем статусе.
+
+## 12. Сохранить данные пассажиров и контакты
 
 `PUT /orders/{orderId}/passengers`
 
@@ -265,16 +298,22 @@ Idempotency-Key: 550e8400-e29b-41d4-a716-446655440000
       "lastName": "Андреева",
       "middleName": "Сергеевна",
       "birthDate": "2001-07-29",
+      "citizenship": "RU",
       "documentType": "PASSPORT",
       "documentNumber": "000123456",
+      "documentExpiry": "2030-12-31",
       "gender": "FEMALE",
       "comment": null
     }
-  ]
+  ],
+  "contacts": {
+    "email": "user@example.com",
+    "phone": "+79001234567"
+  }
 }
 ```
 
-> В текущей реализации данные не сохраняются. Эндпоинт возвращает `204 No Content`.
+Поле `contacts` опционально. Данные сохраняются в заказе и возвращаются через `GET /orders/{orderId}/passengers`.
 
 Ответы:
 - `204 No Content`
@@ -282,7 +321,7 @@ Idempotency-Key: 550e8400-e29b-41d4-a716-446655440000
 - `404 ORDER_NOT_FOUND`
 - `400 VALIDATION_ERROR`
 
-## 11. Получить уведомления
+## 13. Получить уведомления
 
 `GET /notifications?unread=true`
 
@@ -298,7 +337,7 @@ Idempotency-Key: 550e8400-e29b-41d4-a716-446655440000
 - `401 Unauthorized`
 - `400 VALIDATION_ERROR`
 
-## 12. Отметить уведомление прочитанным
+## 14. Отметить уведомление прочитанным
 
 `POST /notifications/{notificationId}/read`
 
@@ -308,6 +347,34 @@ Idempotency-Key: 550e8400-e29b-41d4-a716-446655440000
 - `204 No Content`
 - `401 Unauthorized`
 - `404 NOTIFICATION_NOT_FOUND`
+
+## 15. Получить профиль пользователя
+
+`GET /auth/profile`
+
+Возвращает данные текущего пользователя (`UserDto`).
+
+Ответы:
+- `200 OK`
+- `401 Unauthorized`
+
+## 16. Обновить профиль пользователя
+
+`PATCH /auth/profile`
+
+Тело:
+
+```json
+{
+  "name": "Иван",
+  "phone": "+79001234567"
+}
+```
+
+Ответы:
+- `200 OK` — обновлённый `UserDto`.
+- `401 Unauthorized`
+- `400 VALIDATION_ERROR`
 
 ## Статусы заказа
 

@@ -29,6 +29,7 @@ import ru.ttravel.suppliers.hotel.repository.HotelBookingRepository;
 import ru.ttravel.suppliers.hotel.repository.HotelRepository;
 import ru.ttravel.suppliers.hotel.repository.RoomAvailabilityRepository;
 import ru.ttravel.suppliers.hotel.repository.RoomTypeRepository;
+import ru.ttravel.suppliers.sim.FaultSimulator;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -46,18 +47,21 @@ public class HotelService {
     private final HotelRepository hotels;
     private final RoomTypeRepository roomTypes;
     private final HotelReserveTx reserveTx;
+    private final FaultSimulator faultSimulator;
     private static final Logger log = LoggerFactory.getLogger(HotelService.class);
 
     public HotelService(HotelBookingRepository bookings,
                         RoomAvailabilityRepository availability,
                         HotelRepository hotels,
                         RoomTypeRepository roomTypes,
-                        HotelReserveTx reserveTx) {
+                        HotelReserveTx reserveTx,
+                        FaultSimulator faultSimulator) {
         this.bookings = bookings;
         this.availability = availability;
         this.hotels = hotels;
         this.roomTypes = roomTypes;
         this.reserveTx = reserveTx;
+        this.faultSimulator = faultSimulator;
     }
 
     @Transactional(readOnly = true)
@@ -196,6 +200,14 @@ public class HotelService {
                     "Booking is cancelled and cannot be confirmed");
         }
 
+        var changedPrice = faultSimulator.getChangedPrice("hotel", booking.getTotalPrice());
+        if (changedPrice.isPresent()) {
+            log.info("Hotel confirm: simulated price change: bookingId={}, oldPrice={}, newPrice={}",
+                    booking.getId(), booking.getTotalPrice(), changedPrice.get());
+            return new ConfirmResponse(SupplierOperationStatus.SUCCESS,
+                    String.valueOf(booking.getId()), changedPrice.get(), "RUB", null);
+        }
+
         booking.confirm();
         log.info("Hotel confirm done: bookingId={}, status={}", booking.getId(), booking.getStatus());
         return new ConfirmResponse(SupplierOperationStatus.SUCCESS,
@@ -246,6 +258,20 @@ public class HotelService {
                     request.externalBookingId(), null);
         }
         log.debug("Hotel status: bookingId={}, status={}", booking.getId(), booking.getStatus());
+        return new BookingStatusResponse(
+                SupplierBookingStatus.valueOf(booking.getStatus().name()),
+                String.valueOf(booking.getId()),
+                null);
+    }
+
+    @Transactional(readOnly = true)
+    public BookingStatusResponse statusByRequestId(String requestId) {
+        Booking booking = bookings.findByRequestId(requestId).orElse(null);
+        if (booking == null) {
+            log.info("Hotel status by requestId: booking not found: requestId={}", requestId);
+            return new BookingStatusResponse(SupplierBookingStatus.NOT_FOUND, null, null);
+        }
+        log.debug("Hotel status by requestId: bookingId={}, status={}", booking.getId(), booking.getStatus());
         return new BookingStatusResponse(
                 SupplierBookingStatus.valueOf(booking.getStatus().name()),
                 String.valueOf(booking.getId()),

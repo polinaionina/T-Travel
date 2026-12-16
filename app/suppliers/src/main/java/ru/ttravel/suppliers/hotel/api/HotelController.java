@@ -95,6 +95,12 @@ public class HotelController {
         return service.status(new BookingStatusRequest(null, null, id, null));
     }
 
+    @GetMapping("/status")
+    public BookingStatusResponse statusByRequestId(@RequestParam String requestId) {
+        faultSimulator.check(SUPPLIER);
+        return service.statusByRequestId(requestId);
+    }
+
     @ExceptionHandler(SupplierFaultException.class)
     public ResponseEntity<SupplierError> handleFault(SupplierFaultException e) {
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)

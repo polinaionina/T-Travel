@@ -30,6 +30,7 @@ import ru.ttravel.suppliers.insurance.repository.InsuranceCoverageLevelRepositor
 import ru.ttravel.suppliers.insurance.repository.InsuranceActivityTypeRepository;
 import ru.ttravel.suppliers.insurance.repository.InsuranceOptionRepository;
 import ru.ttravel.suppliers.models.BookingStatus;
+import ru.ttravel.suppliers.sim.FaultSimulator;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -53,6 +54,7 @@ public class InsuranceService {
     private final InsuranceOptionRepository options;
     private final PolicyRepository policies;
     private final InsuranceReserveTx reserveTx;
+    private final FaultSimulator faultSimulator;
     private static final Logger log = LoggerFactory.getLogger(InsuranceService.class);
 
     public InsuranceService(InsuranceProgramRepository programs,
@@ -60,13 +62,15 @@ public class InsuranceService {
                             InsuranceActivityTypeRepository activities,
                             InsuranceOptionRepository options,
                             PolicyRepository policies,
-                            InsuranceReserveTx reserveTx) {
+                            InsuranceReserveTx reserveTx,
+                            FaultSimulator faultSimulator) {
         this.programs = programs;
         this.levels = levels;
         this.activities = activities;
         this.options = options;
         this.policies = policies;
         this.reserveTx = reserveTx;
+        this.faultSimulator = faultSimulator;
     }
 
     @Transactional(readOnly = true)
@@ -200,6 +204,14 @@ public class InsuranceService {
             return confirmFailed(request.externalBookingId(),
                     "INVALID_STATE", "Policy is cancelled and cannot be confirmed");
         }
+        var changedPrice = faultSimulator.getChangedPrice("insurance", policy.getTotalPrice());
+        if (changedPrice.isPresent()) {
+            log.info("Insurance confirm: simulated price change: policyId={}, oldPrice={}, newPrice={}",
+                    policy.getId(), policy.getTotalPrice(), changedPrice.get());
+            return new ConfirmResponse(SupplierOperationStatus.SUCCESS,
+                    String.valueOf(policy.getId()), changedPrice.get(), policy.getCurrency(), null);
+        }
+
         policy.confirm();
         policies.saveAndFlush(policy);
         log.info("Insurance confirm done: policyId={}, status={}", policy.getId(), policy.getStatus());
@@ -245,6 +257,18 @@ public class InsuranceService {
                     request.externalBookingId(), null);
         }
         log.debug("Insurance status: policyId={}, status={}", policy.getId(), policy.getStatus());
+        return new BookingStatusResponse(SupplierBookingStatus.valueOf(policy.getStatus().name()),
+                String.valueOf(policy.getId()), null);
+    }
+
+    @Transactional(readOnly = true)
+    public BookingStatusResponse statusByRequestId(String requestId) {
+        Policy policy = policies.findByRequestId(requestId).orElse(null);
+        if (policy == null) {
+            log.info("Insurance status by requestId: policy not found: requestId={}", requestId);
+            return new BookingStatusResponse(SupplierBookingStatus.NOT_FOUND, null, null);
+        }
+        log.debug("Insurance status by requestId: policyId={}, status={}", policy.getId(), policy.getStatus());
         return new BookingStatusResponse(SupplierBookingStatus.valueOf(policy.getStatus().name()),
                 String.valueOf(policy.getId()), null);
     }

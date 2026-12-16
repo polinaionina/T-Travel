@@ -25,7 +25,7 @@ public abstract class AbstractIntegrationTest {
 
     @Container
     @ServiceConnection
-    static final PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:18")
+    static final PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:17")
             .withDatabaseName("reference")
             .withUsername("postgres")
             .withPassword("postgres");
@@ -47,8 +47,8 @@ public abstract class AbstractIntegrationTest {
 
     protected void stubCities() {
         when(referenceClient.loadCities()).thenReturn(List.of(
-                new CityDto(1L, "MOW", "Moscow", "RU", "Europe/Moscow", 55.7558, 37.6173),
-                new CityDto(2L, "LED", "Saint Petersburg", "RU", "Europe/Moscow", 59.9343, 30.3351)
+                new CityDto(1L, "MOW", "Moscow", "RU", "Europe/Moscow", 55.7558, 37.6173, List.of()),
+                new CityDto(2L, "LED", "Saint Petersburg", "RU", "Europe/Moscow", 59.9343, 30.3351, List.of())
         ));
     }
 }

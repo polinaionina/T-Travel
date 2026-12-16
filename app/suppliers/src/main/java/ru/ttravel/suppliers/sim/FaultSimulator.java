@@ -40,30 +40,52 @@ public class FaultSimulator {
     public void check(String supplier) throws SupplierFaultException {
         FaultSettings fault = getFault(supplier);
 
-        if (fault.mode() == Mode.OK) {
+        if (fault.mode() == Mode.OK || fault.mode() == Mode.PRICE_CHANGE) {
             return;
         }
 
-        if (fault.rate() < 1.0 && Math.random() > fault.rate()) {
+        if (!shouldApply(fault)) {
             return;
         }
 
-        if (fault.mode() == Mode.LATENCY && fault.delayMs() > 0) {
-            try {
-                Thread.sleep(fault.delayMs());
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
+        if (fault.mode() == Mode.LATENCY || fault.mode() == Mode.SUCCESS_BUT_TIMEOUT) {
+            sleep(fault.delayMs());
             return;
         }
 
-        if (fault.mode() == Mode.FAIL
-                || fault.mode() == Mode.PRICE_CHANGE
-                || fault.mode() == Mode.SUCCESS_BUT_TIMEOUT) {
+        if (fault.mode() == Mode.FAIL) {
             throw new SupplierFaultException(
                     "Fault simulation enabled for supplier: " + supplier
                             + " mode=" + fault.mode()
             );
+        }
+    }
+
+    /**
+     * Возвращает новую цену, если активен режим PRICE_CHANGE.
+     * Цена повышается на 10% (минимум на 1 копейку).
+     */
+    public java.util.Optional<Long> getChangedPrice(String supplier, long originalPrice) {
+        FaultSettings fault = getFault(supplier);
+        if (fault.mode() != Mode.PRICE_CHANGE || !shouldApply(fault)) {
+            return java.util.Optional.empty();
+        }
+        long delta = Math.max(1, originalPrice / 10);
+        return java.util.Optional.of(originalPrice + delta);
+    }
+
+    private boolean shouldApply(FaultSettings fault) {
+        return fault.rate() >= 1.0 || Math.random() <= fault.rate();
+    }
+
+    private void sleep(long delayMs) {
+        if (delayMs <= 0) {
+            return;
+        }
+        try {
+            Thread.sleep(delayMs);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         }
     }
 }

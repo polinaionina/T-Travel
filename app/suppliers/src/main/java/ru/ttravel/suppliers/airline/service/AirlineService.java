@@ -26,6 +26,7 @@ import ru.ttravel.suppliers.airline.domain.FlightFare;
 import ru.ttravel.suppliers.models.BookingStatus;
 import ru.ttravel.suppliers.airline.repository.AirlineBookingRepository;
 import ru.ttravel.suppliers.airline.repository.FlightFareRepository;
+import ru.ttravel.suppliers.sim.FaultSimulator;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -41,14 +42,17 @@ public class AirlineService {
     private final FlightFareRepository fares;
     private final AirlineBookingRepository bookings;
     private final AirlineReserveTx reserveTx;
+    private final FaultSimulator faultSimulator;
     private static final Logger log = LoggerFactory.getLogger(AirlineService.class);
 
     public AirlineService(FlightFareRepository fares,
                           AirlineBookingRepository bookings,
-                          AirlineReserveTx reserveTx) {
+                          AirlineReserveTx reserveTx,
+                          FaultSimulator faultSimulator) {
         this.fares = fares;
         this.bookings = bookings;
         this.reserveTx = reserveTx;
+        this.faultSimulator = faultSimulator;
     }
 
     // ---------- offers (OffersRequest / OfferResponse are provisional) ----------
@@ -154,6 +158,14 @@ public class AirlineService {
                     "Booking is cancelled and cannot be confirmed");
         }
 
+        var changedPrice = faultSimulator.getChangedPrice("airline", booking.getPrice());
+        if (changedPrice.isPresent()) {
+            log.info("Airline confirm: simulated price change: bookingId={}, oldPrice={}, newPrice={}",
+                    booking.getId(), booking.getPrice(), changedPrice.get());
+            return new ConfirmResponse(SupplierOperationStatus.SUCCESS,
+                    String.valueOf(booking.getId()), changedPrice.get(), "RUB", null);
+        }
+
         booking.confirm();
         log.info("Airline confirm done: bookingId={}, status={}", booking.getId(), booking.getStatus());
         return new ConfirmResponse(SupplierOperationStatus.SUCCESS,
@@ -206,6 +218,20 @@ public class AirlineService {
                     request.externalBookingId(), null);
         }
         log.debug("Airline status: bookingId={}, status={}", booking.getId(), booking.getStatus());
+        return new BookingStatusResponse(
+                SupplierBookingStatus.valueOf(booking.getStatus().name()),
+                String.valueOf(booking.getId()),
+                null);
+    }
+
+    @Transactional(readOnly = true)
+    public BookingStatusResponse statusByRequestId(String requestId) {
+        Booking booking = bookings.findByRequestId(requestId).orElse(null);
+        if (booking == null) {
+            log.info("Airline status by requestId: booking not found: requestId={}", requestId);
+            return new BookingStatusResponse(SupplierBookingStatus.NOT_FOUND, null, null);
+        }
+        log.debug("Airline status by requestId: bookingId={}, status={}", booking.getId(), booking.getStatus());
         return new BookingStatusResponse(
                 SupplierBookingStatus.valueOf(booking.getStatus().name()),
                 String.valueOf(booking.getId()),

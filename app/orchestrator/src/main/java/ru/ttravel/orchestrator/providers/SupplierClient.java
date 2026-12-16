@@ -22,4 +22,6 @@ public interface SupplierClient {
     CancelResponse cancel(String componentType, CancelRequest request);
 
     BookingStatusResponse status(String componentType, BookingStatusRequest request);
+
+    BookingStatusResponse statusByRequestId(String componentType, String requestId);
 }
