@@ -1,6 +1,7 @@
 export {
     cancelOrder,
     confirmCheckoutOrder,
+    deleteOrderComponent,
     OrderError,
     readCheckoutOrder,
     resolveOrderDraft,

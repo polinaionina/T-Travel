@@ -1,4 +1,4 @@
-import type { ReactElement, ReactNode } from 'react';
+import { useState, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import type { Passenger } from '../../../entities/passenger';
@@ -35,7 +35,14 @@ export function OrderReview({
     passengersPath,
     editOrderPath,
 }: OrderReviewProps): ReactElement {
-    const demoStatus = useReviewBooking(services, booking);
+    const [removedServices, setRemovedServices] = useState<Set<BookingService>>(new Set());
+    const [removeError, setRemoveError] = useState<string>();
+    const displayedServices: Services = {
+        ...services,
+        transfer: removedServices.has('transfer') ? undefined : services.transfer,
+        insurance: removedServices.has('insurance') ? undefined : services.insurance,
+    };
+    const demoStatus = useReviewBooking(displayedServices, booking);
     const server = useServerBooking(booking);
     const serverStatus = server.order?.status;
     const serverEditable = serverStatus === 'DRAFT' || serverStatus === 'ACTION_REQUIRED';
@@ -59,19 +66,21 @@ export function OrderReview({
         if (component?.status === 'RESERVED') return 'reserved';
         return 'not-started';
     }
-    const selected = Object.keys(booking.offers) as BookingService[];
+    const selected = Object.keys(booking.offers).filter(
+        (service) => !removedServices.has(service as BookingService),
+    ) as BookingService[];
     const servicePrices: Record<BookingService, number> = {
-        flight: services.flight.price,
-        hotel: services.hotel.price,
-        transfer: services.transfer?.legs.reduce((sum, leg) => sum + leg.price, 0) ?? 0,
-        insurance: services.insurance?.price ?? 0,
+        flight: displayedServices.flight.price,
+        hotel: displayedServices.hotel.price,
+        transfer: displayedServices.transfer?.legs.reduce((sum, leg) => sum + leg.price, 0) ?? 0,
+        insurance: displayedServices.insurance?.price ?? 0,
     };
     const estimatedTotal = selected.reduce(
         (sum, service) =>
             sum + (!live && status(service) === 'unconfirmed' ? 0 : servicePrices[service]),
         0,
     );
-    const total = server.order && !serverEditable ? server.order.totalPrice / 100 : estimatedTotal;
+    const total = server.order ? server.order.totalPrice / 100 : estimatedTotal;
     const paymentDisabled = live
         ? serverStatus !== 'PAYMENT_PENDING'
         : selected.some((service) => status(service) !== 'confirmed');
@@ -79,10 +88,29 @@ export function OrderReview({
         paymentDisabled && serverStatus !== 'CONFIRMED' && serverStatus !== 'CANCELLED';
     const bookingNotice =
         booking.checkout?.blocked ??
+        removeError ??
         server.error ??
         (serverStatus === 'ACTION_REQUIRED'
             ? server.order?.failureReason || 'Замените неподтверждённые услуги.'
             : undefined);
+
+    function reload(): void {
+        setRemovedServices(new Set());
+        setRemoveError(undefined);
+        server.reload();
+    }
+
+    async function removeService(service: BookingService): Promise<void> {
+        setRemoveError(undefined);
+        try {
+            await server.removeComponent(service.toUpperCase() as Uppercase<BookingService>);
+            setRemovedServices((current) => new Set([...current, service]));
+        } catch (reason) {
+            setRemoveError(
+                reason instanceof Error ? reason.message : 'Не удалось удалить услугу.',
+            );
+        }
+    }
 
     return (
         <section className={styles.page}>
@@ -107,15 +135,20 @@ export function OrderReview({
             {bookingNotice && (
                 <div>
                     <p role={server.error ? 'alert' : 'status'}>{bookingNotice}</p>
-                    {server.error && (
-                        <Button variant="secondary" onClick={server.reload}>
+                    {(server.error || removeError) && (
+                        <Button variant="secondary" onClick={reload}>
                             Повторить
                         </Button>
                     )}
                 </div>
             )}
             <div className={styles.columns}>
-                <ReviewServices services={services} booking={booking} status={status} />
+                <ReviewServices
+                    services={displayedServices}
+                    booking={booking}
+                    status={status}
+                    onRemove={canEdit ? removeService : undefined}
+                />
                 <ReviewPassengers
                     passengers={passengers}
                     total={total}

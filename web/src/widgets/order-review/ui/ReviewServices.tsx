@@ -110,10 +110,12 @@ export function ReviewServices({
     services,
     booking,
     status,
+    onRemove,
 }: {
     services: Services;
     booking: ReviewBooking;
     status: (service: BookingService) => BookingStatus | undefined;
+    onRemove?: (service: BookingService) => void;
 }): ReactElement {
     const { flight, hotel, transfer, insurance } = services;
     const ticketPrice = flight.price / (flight.travelers * flight.legs.length);
@@ -148,6 +150,7 @@ export function ReviewServices({
                     title="Трансфер"
                     status={status('transfer')}
                     editPath={booking.editPaths.transfer}
+                    onRemove={onRemove ? () => onRemove('transfer') : undefined}
                 >
                     {transfer.legs.map((leg, index) => (
                         <TransferTicket
@@ -164,6 +167,7 @@ export function ReviewServices({
                     title="Страхование"
                     status={status('insurance')}
                     editPath={booking.editPaths.insurance}
+                    onRemove={onRemove ? () => onRemove('insurance') : undefined}
                 >
                     <div className={styles.card}>
                         <div className={styles.row}>

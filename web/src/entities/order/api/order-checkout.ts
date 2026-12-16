@@ -135,6 +135,20 @@ export async function cancelOrder(id: number, signal: AbortSignal): Promise<Chec
     );
 }
 
+export async function deleteOrderComponent(
+    orderId: number,
+    componentId: number,
+    signal: AbortSignal,
+): Promise<CheckoutOrder> {
+    return readOrder(
+        await fetchOrchestrator(`/orders/${orderId}/components/${componentId}`, {
+            method: 'DELETE',
+            headers: jsonHeaders,
+            signal,
+        }),
+    );
+}
+
 export async function confirmCheckoutOrder(
     id: number,
     offers: readonly CheckoutOffer[],

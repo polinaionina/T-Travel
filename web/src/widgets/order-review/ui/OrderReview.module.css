@@ -214,14 +214,32 @@
     transform: translateY(2px) rotate(225deg);
 }
 
-.editService {
-    display: inline-block;
+.sectionActions {
+    display: flex;
+    gap: 16px;
     margin: 0 20px 16px;
+}
+
+.editService {
     font-weight: 500;
     text-decoration: none;
 }
 
 .editService:hover {
+    text-decoration: underline;
+}
+
+.removeService {
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--color-danger, #d32f2f);
+    font: inherit;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.removeService:hover {
     text-decoration: underline;
 }
 
@@ -350,7 +368,7 @@
         padding-inline: 14px;
     }
 
-    .editService {
+    .sectionActions {
         margin-inline: 14px;
     }
 }

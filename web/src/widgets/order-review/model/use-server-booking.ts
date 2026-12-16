@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react';
 
 import {
     confirmCheckoutOrder,
+    deleteOrderComponent,
     readCheckoutOrder,
     resolveOrderDraft,
 } from '../../../entities/order';
-import type { CheckoutOrder } from '../../../entities/order';
+import type { CheckoutOrder, OrderComponentType } from '../../../entities/order';
 import type { ReviewBooking } from './review';
 
 export function useServerBooking(booking: ReviewBooking): {
@@ -14,6 +15,7 @@ export function useServerBooking(booking: ReviewBooking): {
     submitting: boolean;
     error?: string;
     reload: () => void;
+    removeComponent: (type: OrderComponentType) => Promise<void>;
 } {
     // OrderReview is keyed by the draft and the selected offers.
     const [checkout] = useState(booking.checkout);
@@ -120,11 +122,30 @@ export function useServerBooking(booking: ReviewBooking): {
         setAttempt((value) => value + 1);
     }
 
+    async function removeComponent(type: OrderComponentType): Promise<void> {
+        if (!order) throw new Error('Заказ ещё не загружен');
+        const component = order.components
+            .filter((item) => item.type === type)
+            .sort((a, b) => (b.id ?? 0) - (a.id ?? 0))[0];
+        if (!component?.id) throw new Error('Услуга не найдена в заказе');
+
+        const controller = new AbortController();
+        try {
+            const updated = await deleteOrderComponent(order.id, component.id, controller.signal);
+            setOrder(updated);
+        } catch (reason) {
+            throw new Error(
+                reason instanceof Error ? reason.message : 'Не удалось удалить услугу.',
+            );
+        }
+    }
+
     return {
         order,
         loading: Boolean(checkout?.key && !checkout.blocked && !order && !error),
         submitting,
         error,
         reload,
+        removeComponent,
     };
 }
