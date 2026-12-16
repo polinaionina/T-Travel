@@ -1,4 +1,5 @@
 import type { FlightLeg, FlightOffer } from '../../../entities/flight-offer/flight-offer';
+import type { OfferPresentation } from '../../../shared/lib/offer-presentation';
 import aeroflot from '../assets/offers/aeroflot.png';
 import pobeda from '../assets/offers/pobeda.png';
 import ural from '../assets/offers/ural.png';
@@ -173,11 +174,9 @@ export function flightOffers(trip: PlannedTrip): FlightOffer[] {
     ];
 }
 
-interface DemoTransferOffer {
+interface DemoTransferOffer extends OfferPresentation {
     id: string;
     title: string;
-    rating: string;
-    reviews: string;
     price: number;
     description: string;
     seats: number;
@@ -197,14 +196,12 @@ export interface TransferLeg {
     luggage?: string;
 }
 
-interface LiveTransferOffer {
+interface LiveTransferOffer extends OfferPresentation {
     id: string;
     title: string;
     seats: number;
     legs: TransferLeg[];
     shuttle?: undefined;
-    rating: string;
-    reviews: string;
 }
 
 export type TransferOffer = DemoTransferOffer | LiveTransferOffer;

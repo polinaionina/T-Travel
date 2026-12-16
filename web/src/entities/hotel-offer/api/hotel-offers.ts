@@ -2,6 +2,8 @@ import { z } from 'zod';
 
 import { fetchOrchestrator } from '../../../shared/auth/auth-api';
 import { mockAuthEnabled } from '../../../shared/auth/auth-store';
+import { offerPresentation, offerPresentationSchema } from '../../../shared/lib/offer-presentation';
+import type { OfferPresentation } from '../../../shared/lib/offer-presentation';
 
 const demoHotelOffersSchema = z.array(
     z.object({
@@ -19,6 +21,7 @@ const demoHotelOffersSchema = z.array(
 );
 
 const citiesSchema = z.array(z.object({ id: z.number().int().positive(), code: z.string() }));
+const starCount = z.number().int().min(0).max(5).nullish().catch(undefined);
 
 const hotelResponseSchema = z.object({
     availableOffers: z.array(
@@ -28,27 +31,25 @@ const hotelResponseSchema = z.object({
             price: z.number().nonnegative(),
             currency: z.literal('RUB'),
             offer: z.object({
+                ...offerPresentationSchema.shape,
                 name: z.string().min(1),
                 address: z.string().nullish(),
-                rating: z.number().nullish(),
+                rating: starCount,
+                stars: starCount,
                 roomType: z.string().nullish(),
                 capacity: z.number().int(),
                 amenities: z.array(z.string()).nullish(),
                 cancellationConditions: z.string().nullish(),
-                image: z.string().trim().min(1).nullish(),
             }),
         }),
     ),
 });
 
-export interface HotelOffer {
+export interface HotelOffer extends OfferPresentation {
     id: string;
     title: string;
     city: string;
     price: number;
-    image?: string;
-    rating?: string;
-    reviews?: string;
     distance?: string;
     stars?: number;
     room?: string;
@@ -113,10 +114,8 @@ export async function fetchHotelOffers(
             title: offer.roomType ? `${offer.name} ${offer.roomType}` : offer.name,
             city: cityName,
             price,
-            image: offer.image ?? undefined,
-            rating: '5,0',
-            reviews: '10 отзывов',
-            stars: offer.rating ?? undefined,
+            ...offerPresentation(offer),
+            stars: offer.stars ?? offer.rating ?? undefined,
             address: offer.address ? localizeAddress(offer.address) : undefined,
             amenities: offer.amenities ?? undefined,
             cancellation: offer.cancellationConditions ?? undefined,

@@ -222,6 +222,23 @@
     align-items: flex-start;
 }
 
+.transferSummary {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    min-width: 0;
+}
+
+.transferPhoto {
+    display: block;
+    flex: none;
+    inline-size: clamp(72px, 16vw, 104px);
+    block-size: auto;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    border-radius: var(--radius-md);
+}
+
 .transferHeading {
     display: grid;
     gap: 4px;
@@ -502,7 +519,7 @@
     .transferHeader {
         flex-wrap: wrap;
     }
-    .transferHeading {
+    .transferSummary {
         flex: 1 1 170px;
     }
     .transferCost {

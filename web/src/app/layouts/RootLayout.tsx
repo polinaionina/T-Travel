@@ -12,7 +12,8 @@ import styles from './RootLayout.module.css';
 export function RootLayout(): ReactElement {
     const account = useAuthStore((state) => state.session?.account);
     const userId = account?.userId;
-    const { name, initials, email } = useProfile(userId, account?.email, account?.fullName);
+    const profile = useProfile(account);
+    const { name, initials, email } = profile;
     const navigate = useNavigate();
 
     function exit(): void {
@@ -37,7 +38,7 @@ export function RootLayout(): ReactElement {
                     profile={userId ? { name, initials, email, onSignOut: exit } : undefined}
                 />
                 <main className={styles.content}>
-                    <Outlet />
+                    <Outlet context={profile} />
                 </main>
             </div>
         </div>

@@ -1,10 +1,19 @@
 import { lazy, Suspense } from 'react';
 import type { ReactElement } from 'react';
-import { Link, Navigate, Route, Routes, useParams, useSearchParams } from 'react-router';
+import {
+    Link,
+    Navigate,
+    Route,
+    Routes,
+    useOutletContext,
+    useParams,
+    useSearchParams,
+} from 'react-router';
 
 import { LoginPage, RegisterPage } from '../../pages/auth';
 import { MyTripsPage, TripDetailsPage } from '../../pages/my-trips';
 import { ProfilePage } from '../../pages/profile';
+import type { Profile } from '../../pages/profile';
 import { useAuthStore } from '../../shared/auth/auth-store';
 import {
     createTripView,
@@ -41,9 +50,10 @@ function TripsRoute(): ReactElement {
 
 function ProfileRoute(): ReactElement {
     const account = useAuthStore((state) => state.session?.account);
+    const profile = useOutletContext<Profile>();
     if (!account) return <Navigate to={loginPath} replace />;
 
-    return <ProfilePage key={account.userId} {...account} />;
+    return <ProfilePage key={account.userId} profile={profile} />;
 }
 
 function TripDetailsRoute(): ReactElement {

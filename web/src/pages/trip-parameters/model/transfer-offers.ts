@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { fetchOrchestrator } from '../../../shared/auth/auth-api';
+import { offerPresentation, offerPresentationSchema } from '../../../shared/lib/offer-presentation';
 import type { TransferOffer } from './offer-options';
 
 const transferResponseSchema = z.object({
@@ -11,10 +12,12 @@ const transferResponseSchema = z.object({
             price: z.number().nonnegative(),
             currency: z.literal('RUB'),
             offer: z.object({
+                ...offerPresentationSchema.shape,
                 transportType: z.string().min(1),
                 departureAddress: z.string().min(1),
                 destinationAddress: z.string().min(1),
-                departureDateTime: z.iso.datetime({ local: true }),
+                departureDateTime: z.iso.datetime({ local: true, offset: true }).nullish(),
+                departureDate: z.iso.date().nullish(),
                 passengerCapacity: z.number().int().positive(),
                 luggage: z.string().nullish(),
             }),
@@ -121,11 +124,13 @@ export async function fetchTransferOffers(
             {
                 id: returnFare ? JSON.stringify(legs.map(({ offerId }) => offerId)) : fare.offerId,
                 title: vehicleNames.get(type) ?? type,
-                rating: '5,0',
-                reviews: '10 отзывов',
+                ...offerPresentation(fare.offer),
                 seats: Math.min(...legs.map(({ offer }) => offer.passengerCapacity)),
-                legs: legs.map(({ offer, price }) => ({
-                    departure: offer.departureDateTime,
+                legs: legs.map(({ offer, price }, index) => ({
+                    departure:
+                        offer.departureDateTime ??
+                        offer.departureDate ??
+                        (index === 0 ? arrivalDate : (returnDate ?? arrivalDate)),
                     from: routeNames.get(offer.departureAddress) ?? offer.departureAddress,
                     to: routeNames.get(offer.destinationAddress) ?? offer.destinationAddress,
                     price,

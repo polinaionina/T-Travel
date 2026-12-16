@@ -2,6 +2,7 @@ import type { ReactElement, ReactNode } from 'react';
 
 import { priceLabel } from '../../lib/price-label';
 import styles from './RatedOfferCard.module.css';
+import { useOfferImage } from './useOfferImage';
 
 interface RatedOfferCardProps {
     title: string;
@@ -20,10 +21,13 @@ interface RatedOfferCardProps {
 export function OfferRating({
     rating,
     reviews,
-}: Pick<RatedOfferCardProps, 'rating' | 'reviews'>): ReactElement {
+}: Pick<RatedOfferCardProps, 'rating' | 'reviews'>): ReactElement | null {
+    if (!rating && !reviews) return null;
+
     return (
         <p className={styles.rating}>
-            <strong>{rating}</strong> {reviews}
+            {rating && <strong>{rating}</strong>}
+            {reviews && <span>{reviews}</span>}
         </p>
     );
 }
@@ -42,21 +46,24 @@ export function RatedOfferCard({
     children,
 }: RatedOfferCardProps): ReactElement {
     const imageSize = largeImage ? 272 : 224;
+    const photo = useOfferImage(image);
 
     return (
         <article
             className={styles.card}
             data-selected={selected}
             data-large-image={largeImage}
-            data-has-image={Boolean(image)}
+            data-has-image={Boolean(photo.src)}
         >
-            {image && (
+            {photo.src && (
                 <img
                     className={styles.image}
-                    src={image}
+                    src={photo.src}
                     alt=""
                     width={imageSize}
                     height={imageSize}
+                    loading="lazy"
+                    onError={photo.onError}
                 />
             )}
             <div className={styles.body}>
@@ -64,7 +71,7 @@ export function RatedOfferCard({
                     <h2>{title}</h2>
                     {badge}
                 </header>
-                {rating && <OfferRating rating={rating} reviews={reviews} />}
+                <OfferRating rating={rating} reviews={reviews} />
                 {children}
                 <footer className={styles.footer}>
                     <div className={styles.price}>

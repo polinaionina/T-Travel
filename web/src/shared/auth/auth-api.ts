@@ -139,7 +139,9 @@ export async function logout(): Promise<void> {
     await postAuth('logout', { refreshToken: (rotated ?? session.tokens).refreshToken });
 }
 
-export async function fetchOrchestrator(path: string, init: RequestInit): Promise<Response> {
+export { fetchWithSession as fetchOrchestrator };
+
+export async function fetchWithSession(path: string, init: RequestInit): Promise<Response> {
     init.signal?.throwIfAborted();
     const { session } = useAuthStore.getState();
     if (!session?.tokens) {
