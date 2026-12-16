@@ -25,6 +25,9 @@ jobs:
           java-version: '25'
           cache: maven
 
+      - name: Build modules
+        run: mvn -B -f app/pom.xml install -DskipTests
+
       - name: Run integration tests
         env:
           TESTCONTAINERS_RYUK_DISABLED: true
