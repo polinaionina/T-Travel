@@ -1,0 +1,7 @@
+auth:
+  jwt:
+    secret: dC10cmF2ZWwtYXV0aC1zZWNyZXQta2V5LWZvci1pdC10ZXN0LW9ubHk=
+
+spring:
+  flyway:
+    schemas: auth,orchestrator

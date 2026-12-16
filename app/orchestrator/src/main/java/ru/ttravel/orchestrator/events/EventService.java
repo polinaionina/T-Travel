@@ -1,5 +1,7 @@
 package ru.ttravel.orchestrator.events;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,6 +26,7 @@ public class EventService {
     private final OrderRepository orderRepository;
     private final NotificationService notificationService;
     private final OrderEventSseService sseService;
+    private final ObjectMapper objectMapper;
 
     private static final Logger log = LoggerFactory.getLogger(EventService.class);
 
@@ -31,12 +34,14 @@ public class EventService {
             OrderEventRepository eventRepository,
             OrderRepository orderRepository,
             NotificationService notificationService,
-            OrderEventSseService sseService
+            OrderEventSseService sseService,
+            ObjectMapper objectMapper
     ) {
         this.eventRepository = eventRepository;
         this.orderRepository = orderRepository;
         this.notificationService = notificationService;
         this.sseService = sseService;
+        this.objectMapper = objectMapper;
     }
 
     /**
@@ -50,7 +55,7 @@ public class EventService {
             String fromStatus,
             String toStatus,
             String reason,
-            String payload
+            Object payload
     ) {
         OrderEvent event = new OrderEvent(
                 orderId,
@@ -59,7 +64,7 @@ public class EventService {
                 fromStatus,
                 toStatus,
                 reason,
-                payload
+                payloadToString(payload)
         );
 
         log.debug("Event recorded: orderId={}, componentId={}, eventType={}, fromStatus={}, toStatus={}",
@@ -85,6 +90,21 @@ public class EventService {
         createNotificationIfNeeded(saved);
 
         return saved;
+    }
+
+    private String payloadToString(Object payload) {
+        if (payload == null) {
+            return null;
+        }
+        if (payload instanceof String s) {
+            return s;
+        }
+        try {
+            return objectMapper.writeValueAsString(payload);
+        } catch (JsonProcessingException e) {
+            log.warn("Failed to serialize event payload, using toString(): {}", payload, e);
+            return payload.toString();
+        }
     }
 
     private void createNotificationIfNeeded(OrderEvent event) {

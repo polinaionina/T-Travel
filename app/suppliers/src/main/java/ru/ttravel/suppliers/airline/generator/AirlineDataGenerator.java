@@ -24,6 +24,8 @@ import ru.ttravel.contracts.reference.CityDto;
 import ru.ttravel.suppliers.ReferenceClient;
 import ru.ttravel.suppliers.airline.domain.*;
 import ru.ttravel.suppliers.airline.repository.*;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Fills the airline simulator with deterministic test data on startup.
@@ -33,6 +35,7 @@ import ru.ttravel.suppliers.airline.repository.*;
 public class AirlineDataGenerator implements ApplicationRunner{
 
     private record Route(String from, String to, int durationMin, long basePrice) {}
+    private static final Logger log = LoggerFactory.getLogger(AirlineDataGenerator.class);
 
     private static final List<Route> ROUTES = List.of(
             new Route("SVO", "AER", 175, 900000),
@@ -71,8 +74,10 @@ public class AirlineDataGenerator implements ApplicationRunner{
     @Transactional
     public void run(ApplicationArguments args) {
         if (flights.count() > 0) {
+            log.info("Airline data already exists, generation skipped");
             return;
         }
+        log.info("Airline generation started: daysAhead={}, seed={}", daysAhead, seed);
         Random random = new Random(seed);
         seedReferenceData();
         generateFlights(random);
@@ -139,6 +144,7 @@ public class AirlineDataGenerator implements ApplicationRunner{
 
         flights.saveAll(flightBatch);
         fares.saveAll(fareBatch);
+        log.info("Airline generation finished: flights={}, fares={}", flightBatch.size(), fareBatch.size());
     }
 
     private List<FlightFare> buildFares(Flight flight, Route route, Random random) {

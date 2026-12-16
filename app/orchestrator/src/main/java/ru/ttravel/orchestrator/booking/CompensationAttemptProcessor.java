@@ -45,6 +45,7 @@ public class CompensationAttemptProcessor {
     private final OrderRepository orderRepository;
     private final SupplierClient supplierClient;
     private final CompensationService compensationService;
+    private final ComponentProcessor componentProcessor;
 
     private record CancelItemsResult(AttemptResult result, String reason) {
     }
@@ -129,13 +130,15 @@ public class CompensationAttemptProcessor {
             OrderComponentRepository componentRepository,
             OrderRepository orderRepository,
             SupplierClient supplierClient,
-            CompensationService compensationService
+            CompensationService compensationService,
+            ComponentProcessor componentProcessor
     ) {
         this.attemptRepository = attemptRepository;
         this.componentRepository = componentRepository;
         this.orderRepository = orderRepository;
         this.supplierClient = supplierClient;
         this.compensationService = compensationService;
+        this.componentProcessor = componentProcessor;
     }
 
     @Async("bookingTaskExecutor")
@@ -160,9 +163,14 @@ public class CompensationAttemptProcessor {
             return;
         }
 
+        boolean isFailedConfirmCompensation = component.getStatus() == ComponentStatus.COMPENSATING
+                && (order.getStatus() == OrderStatus.CONFIRMING
+                        || order.getStatus() == OrderStatus.ACTION_REQUIRED);
+
         if (order.getStatus() != OrderStatus.CANCELLING
                 && order.getStatus() != OrderStatus.DRAFT
-                && order.getStatus() != OrderStatus.PAYMENT_FAILED) {
+                && order.getStatus() != OrderStatus.PAYMENT_FAILED
+                && !isFailedConfirmCompensation) {
             log.debug("Skipping cancel attempt: order status={}, orderId={}",
                     order.getStatus(), order.getId());
             return;
@@ -213,14 +221,23 @@ public class CompensationAttemptProcessor {
         }
 
         try {
-            compensationService.handleCancellationResult(
-                    order.getId(),
-                    order.getUserId(),
-                    component.getId(),
-                    attempt,
-                    result,
-                    reason
-            );
+            if (isFailedConfirmCompensation) {
+                componentProcessor.completeCancel(
+                        component.getId(),
+                        attempt,
+                        result,
+                        reason
+                );
+            } else {
+                compensationService.handleCancellationResult(
+                        order.getId(),
+                        order.getUserId(),
+                        component.getId(),
+                        attempt,
+                        result,
+                        reason
+                );
+            }
         } catch (OrchestratorException e) {
             log.error("Failed to handle cancellation result: orderId={}, componentId={}",
                     order.getId(), component.getId(), e);

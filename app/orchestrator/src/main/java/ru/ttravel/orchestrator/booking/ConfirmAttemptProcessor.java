@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import ru.ttravel.contracts.supplier.models.SupplierOperationStatus;
+import ru.ttravel.contracts.supplier.request.CancelRequest;
 import ru.ttravel.contracts.supplier.request.ConfirmRequest;
 import ru.ttravel.contracts.supplier.response.ConfirmResponse;
 import ru.ttravel.orchestrator.domain.data.ComponentAttempt;
@@ -17,13 +18,16 @@ import ru.ttravel.orchestrator.domain.models.ComponentStatus;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import ru.ttravel.orchestrator.domain.exceptions.OrchestratorException;
 import ru.ttravel.orchestrator.domain.models.AttemptOperation;
 import ru.ttravel.orchestrator.domain.models.AttemptResult;
+import ru.ttravel.orchestrator.domain.models.EventType;
 import ru.ttravel.orchestrator.domain.models.OrderStatus;
 import ru.ttravel.orchestrator.domain.repositories.ComponentAttemptRepository;
 import ru.ttravel.orchestrator.domain.repositories.OrderComponentRepository;
 import ru.ttravel.orchestrator.domain.repositories.OrderRepository;
+import ru.ttravel.orchestrator.events.EventService;
 import ru.ttravel.orchestrator.payment.PaymentService;
 import ru.ttravel.orchestrator.providers.SupplierClient;
 import ru.ttravel.orchestrator.providers.exceptions.SupplierException;
@@ -47,8 +51,70 @@ public class ConfirmAttemptProcessor {
     private final SupplierClient supplierClient;
     private final BookingService bookingService;
     private final PaymentService paymentService;
+    private final EventService eventService;
 
     private record ConfirmItemsResult(AttemptResult result, String reason) {
+    }
+
+    private void cancelChangedPriceItem(
+            TripOrder order,
+            OrderComponent component,
+            ComponentItem item,
+            Long newPrice,
+            String reason
+    ) {
+        try {
+            CancelRequest cancelRequest = new CancelRequest(
+                    order.getId(),
+                    component.getId(),
+                    item.externalBookingId(),
+                    order.getId() + ":" + component.getId() + ":" + item.offerId() + ":CANCEL"
+            );
+            supplierClient.cancel(component.getType().name(), cancelRequest);
+        } catch (Exception e) {
+            log.warn("Failed to cancel item with changed price: orderId={}, componentId={}, item={}",
+                    order.getId(), component.getId(), item.direction(), e);
+        }
+
+        eventService.record(
+                order.getId(),
+                component.getId(),
+                EventType.PRICE_CHANGED,
+                component.getStatus().name(),
+                component.getStatus().name(),
+                reason,
+                Map.of("newPrice", String.valueOf(newPrice), "currency", item.currency(), "direction", item.direction())
+        );
+    }
+
+    private void cancelChangedPriceBooking(
+            TripOrder order,
+            OrderComponent component,
+            Long newPrice,
+            String reason
+    ) {
+        try {
+            CancelRequest cancelRequest = new CancelRequest(
+                    order.getId(),
+                    component.getId(),
+                    component.getExternalBookingId(),
+                    order.getId() + ":" + component.getId() + ":CANCEL"
+            );
+            supplierClient.cancel(component.getType().name(), cancelRequest);
+        } catch (Exception e) {
+            log.warn("Failed to cancel booking with changed price: orderId={}, componentId={}",
+                    order.getId(), component.getId(), e);
+        }
+
+        eventService.record(
+                order.getId(),
+                component.getId(),
+                EventType.PRICE_CHANGED,
+                component.getStatus().name(),
+                component.getStatus().name(),
+                reason,
+                Map.of("newPrice", String.valueOf(newPrice), "currency", component.getCurrency())
+        );
     }
 
     private ConfirmItemsResult confirmItems(
@@ -82,16 +148,24 @@ public class ConfirmAttemptProcessor {
                 );
 
                 if (response.status() == SupplierOperationStatus.SUCCESS) {
-                    updatedItems.add(new ComponentItem(
-                            item.id(),
-                            item.direction(),
-                            item.offerId(),
-                            item.passengers(),
-                            ComponentStatus.CONFIRMED,
-                            item.price(),
-                            item.currency(),
-                            item.externalBookingId()
-                    ));
+                    if (response.price() != null && !response.price().equals(item.price())) {
+                        anyFailed = true;
+                        failureReason = "Цена изменилась для участка " + item.direction()
+                                + ": " + item.price() + " -> " + response.price();
+                        cancelChangedPriceItem(order, component, item, response.price(), failureReason);
+                        updatedItems.add(item);
+                    } else {
+                        updatedItems.add(new ComponentItem(
+                                item.id(),
+                                item.direction(),
+                                item.offerId(),
+                                item.passengers(),
+                                ComponentStatus.CONFIRMED,
+                                item.price(),
+                                item.currency(),
+                                item.externalBookingId()
+                        ));
+                    }
                 } else {
                     anyFailed = true;
                     failureReason = response.error() != null
@@ -132,7 +206,8 @@ public class ConfirmAttemptProcessor {
             OrderRepository orderRepository,
             SupplierClient supplierClient,
             BookingService bookingService,
-            PaymentService paymentService
+            PaymentService paymentService,
+            EventService eventService
     ) {
         this.attemptRepository = attemptRepository;
         this.componentRepository = componentRepository;
@@ -140,6 +215,7 @@ public class ConfirmAttemptProcessor {
         this.supplierClient = supplierClient;
         this.bookingService = bookingService;
         this.paymentService = paymentService;
+        this.eventService = eventService;
     }
 
     @Async("bookingTaskExecutor")
@@ -193,8 +269,14 @@ public class ConfirmAttemptProcessor {
                 );
 
                 if (response.status() == SupplierOperationStatus.SUCCESS) {
-                    result = AttemptResult.SUCCESS;
-                    reason = null;
+                    if (response.price() != null && !response.price().equals(component.getPrice())) {
+                        result = AttemptResult.FAILED;
+                        reason = "Цена изменилась: " + component.getPrice() + " -> " + response.price();
+                        cancelChangedPriceBooking(order, component, response.price(), reason);
+                    } else {
+                        result = AttemptResult.SUCCESS;
+                        reason = null;
+                    }
                 } else {
                     result = AttemptResult.FAILED;
                     reason = response.error() != null

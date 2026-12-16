@@ -16,6 +16,8 @@ import ru.ttravel.suppliers.insurance.domain.InsuranceActivityType;
 import ru.ttravel.suppliers.insurance.repository.InsuranceActivityTypeRepository;
 import ru.ttravel.suppliers.insurance.domain.InsuranceOption;
 import ru.ttravel.suppliers.insurance.repository.InsuranceOptionRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Fills the insurance simulator with test data on startup.
@@ -33,6 +35,8 @@ public class InsuranceDataGenerator implements ApplicationRunner {
     private final InsuranceActivityTypeRepository activities;
     private final InsuranceOptionRepository options;
 
+    private static final Logger log = LoggerFactory.getLogger(InsuranceDataGenerator.class);
+
     public InsuranceDataGenerator(InsuranceProgramRepository programs,
                                   InsuranceCoverageLevelRepository levels,
                                   InsuranceActivityTypeRepository activities,
@@ -47,9 +51,10 @@ public class InsuranceDataGenerator implements ApplicationRunner {
     @Transactional
     public void run(ApplicationArguments args) {
         if (programs.count() > 0) {
+            log.info("Insurance data already exists, generation skipped");
             return;
         }
-
+        log.info("Insurance generation started");
         InsuranceProgram med = programs.save(
                 new InsuranceProgram("MED", "Медицинские расходы", "WORLD", 15_000L, "RUB", true));
         programs.save(
@@ -83,5 +88,6 @@ public class InsuranceDataGenerator implements ApplicationRunner {
                 new InsuranceOption("LEGAL", "Юридическая помощь",
                         "Расходы на консультацию юриста во время поездки",
                         34_100L, true)));
+        log.info("Insurance generation finished: programs={}", programs.count());
     }
 }

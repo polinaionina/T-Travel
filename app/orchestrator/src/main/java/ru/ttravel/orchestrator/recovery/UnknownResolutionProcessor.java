@@ -88,22 +88,36 @@ public class UnknownResolutionProcessor {
             return;
         }
 
-        AttemptOperation originalOperation = originalAttemptOpt.get().getOperation();
-
-        BookingStatusRequest request = new BookingStatusRequest(
-                order.getId(),
-                component.getId(),
-                component.getExternalBookingId(),
-                order.getId() + ":" + component.getId() + ":STATUS"
-        );
+        ComponentAttempt originalAttempt = originalAttemptOpt.get();
+        AttemptOperation originalOperation = originalAttempt.getOperation();
 
         SupplierBookingStatus supplierStatus;
         try {
-            BookingStatusResponse response = supplierClient.status(
-                    component.getType().name(),
-                    request
-            );
-            supplierStatus = response.status();
+            if (component.getExternalBookingId() == null || component.getExternalBookingId().isBlank()) {
+                String reserveRequestId = originalAttempt.getRequestId();
+                if (reserveRequestId == null || reserveRequestId.isBlank()) {
+                    log.warn("Cannot resolve UNKNOWN component without externalBookingId or requestId: componentId={}", componentId);
+                    return;
+                }
+                log.info("Resolving UNKNOWN component by requestId: componentId={}, requestId={}", componentId, reserveRequestId);
+                BookingStatusResponse response = supplierClient.statusByRequestId(
+                        component.getType().name(),
+                        reserveRequestId
+                );
+                supplierStatus = response.status();
+            } else {
+                BookingStatusRequest request = new BookingStatusRequest(
+                        order.getId(),
+                        component.getId(),
+                        component.getExternalBookingId(),
+                        order.getId() + ":" + component.getId() + ":STATUS"
+                );
+                BookingStatusResponse response = supplierClient.status(
+                        component.getType().name(),
+                        request
+                );
+                supplierStatus = response.status();
+            }
         } catch (SupplierException e) {
             log.warn("Failed to check supplier status: componentId={}", componentId, e);
             return;

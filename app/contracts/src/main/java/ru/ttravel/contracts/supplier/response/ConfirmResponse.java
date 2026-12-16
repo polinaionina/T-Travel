@@ -7,6 +7,11 @@ import ru.ttravel.contracts.supplier.models.SupplierOperationStatus;
 public record ConfirmResponse(
         SupplierOperationStatus status,
         String externalBookingId,
+        Long price,
+        String currency,
         SupplierError error
 ) {
+    public ConfirmResponse(SupplierOperationStatus status, String externalBookingId, SupplierError error) {
+        this(status, externalBookingId, null, null, error);
+    }
 }

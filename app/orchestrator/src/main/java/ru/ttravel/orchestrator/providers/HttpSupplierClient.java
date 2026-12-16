@@ -99,6 +99,13 @@ public class HttpSupplierClient implements SupplierClient {
         return get(path, request.externalBookingId(), BookingStatusResponse.class);
     }
 
+    @Override
+    public BookingStatusResponse statusByRequestId(String componentType, String requestId) {
+        String prefix = prefixFor(componentType);
+        String path = prefix + "/status";
+        return getWithQueryParam(path, "requestId", requestId, BookingStatusResponse.class);
+    }
+
     private <T> T post(String path, Object request, Class<T> responseType, String idempotencyKey) {
         return post(path, null, request, responseType, idempotencyKey);
     }
@@ -141,10 +148,24 @@ public class HttpSupplierClient implements SupplierClient {
     }
 
     private <T> T get(String path, String pathVariable, Class<T> responseType) {
+        return executeGet(path, pathVariable, null, null, responseType);
+    }
+
+    private <T> T getWithQueryParam(String path, String paramName, String paramValue, Class<T> responseType) {
+        return executeGet(path, "", paramName, paramValue, responseType);
+    }
+
+    private <T> T executeGet(String path, String pathVariable, String paramName, String paramValue, Class<T> responseType) {
         try {
-            return restClient.get()
-                    .uri(path, pathVariable != null ? pathVariable : "")
-                    .retrieve()
+            var uriSpec = restClient.get()
+                    .uri(uriBuilder -> {
+                        var builder = uriBuilder.path(path);
+                        if (paramName != null && paramValue != null) {
+                            builder.queryParam(paramName, paramValue);
+                        }
+                        return builder.build(pathVariable != null ? pathVariable : "");
+                    });
+            return uriSpec.retrieve()
                     .body(responseType);
         } catch (ResourceAccessException e) {
             if (e.getCause() instanceof SocketTimeoutException) {

@@ -26,12 +26,15 @@ import ru.ttravel.suppliers.airline.domain.FlightFare;
 import ru.ttravel.suppliers.models.BookingStatus;
 import ru.ttravel.suppliers.airline.repository.AirlineBookingRepository;
 import ru.ttravel.suppliers.airline.repository.FlightFareRepository;
+import ru.ttravel.suppliers.sim.FaultSimulator;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @Service
 public class AirlineService {
@@ -39,13 +42,17 @@ public class AirlineService {
     private final FlightFareRepository fares;
     private final AirlineBookingRepository bookings;
     private final AirlineReserveTx reserveTx;
+    private final FaultSimulator faultSimulator;
+    private static final Logger log = LoggerFactory.getLogger(AirlineService.class);
 
     public AirlineService(FlightFareRepository fares,
                           AirlineBookingRepository bookings,
-                          AirlineReserveTx reserveTx) {
+                          AirlineReserveTx reserveTx,
+                          FaultSimulator faultSimulator) {
         this.fares = fares;
         this.bookings = bookings;
         this.reserveTx = reserveTx;
+        this.faultSimulator = faultSimulator;
     }
 
     // ---------- offers (OffersRequest / OfferResponse are provisional) ----------
@@ -79,6 +86,8 @@ public class AirlineService {
         for (FlightFare fare : found) {
             offers.add(toOffer(fare));
         }
+        log.debug("Airline offers: from={}, to={}, dateFrom={}, dateTo={}, found={}",
+                request.from(), request.to(), dateFrom, dateTo, offers.size());
         return new OfferResponse(offers);
     }
 
@@ -105,32 +114,60 @@ public class AirlineService {
     // ---------- reserve (no transaction here on purpose) ----------
 
     public ReserveResponse reserve(ReserveRequest request) {
+        log.info("Airline reserve: requestId={}, offerId={}", request.requestId(), request.offerId());
+
+        ReserveResponse response;
         try {
-            return reserveTx.reserve(request);
+            response = reserveTx.reserve(request);
         } catch (DataIntegrityViolationException e) {
-            // two identical requests raced and the other one won: return its booking
-            return reserveTx.replay(request.requestId()).orElseThrow(() -> e);
+            log.warn("Airline reserve: concurrent duplicate, returning existing booking: requestId={}",
+                    request.requestId());
+            response = reserveTx.replay(request.requestId()).orElseThrow(() -> e);
         }
+
+        if (response.error() == null) {
+            log.info("Airline reserve done: requestId={}, bookingId={}, bookingStatus={}, price={}",
+                    request.requestId(), response.externalBookingId(),
+                    response.bookingStatus(), response.price());
+        } else {
+            log.warn("Airline reserve rejected: requestId={}, code={}, message={}",
+                    request.requestId(), response.error().code(), response.error().message());
+        }
+        return response;
     }
 
     // ---------- confirm ----------
 
     @Transactional
     public ConfirmResponse confirm(ConfirmRequest request) {
+        log.info("Airline confirm: requestId={}, bookingId={}",
+                request.requestId(), request.externalBookingId());
+
         Booking booking = find(request.externalBookingId());
         if (booking == null) {
+            log.warn("Airline confirm: booking not found: bookingId={}", request.externalBookingId());
             return confirmFailed(request.externalBookingId(),
                     "BOOKING_NOT_FOUND",
                     "Booking not found: " + request.externalBookingId());
         }
 
         if (booking.getStatus() == BookingStatus.CANCELLED) {
+            log.warn("Airline confirm: booking is cancelled: bookingId={}", booking.getId());
             return confirmFailed(request.externalBookingId(),
                     "INVALID_STATE",
                     "Booking is cancelled and cannot be confirmed");
         }
 
-        booking.confirm(); // repeated confirmation is a no-op
+        var changedPrice = faultSimulator.getChangedPrice("airline", booking.getPrice());
+        if (changedPrice.isPresent()) {
+            log.info("Airline confirm: simulated price change: bookingId={}, oldPrice={}, newPrice={}",
+                    booking.getId(), booking.getPrice(), changedPrice.get());
+            return new ConfirmResponse(SupplierOperationStatus.SUCCESS,
+                    String.valueOf(booking.getId()), changedPrice.get(), "RUB", null);
+        }
+
+        booking.confirm();
+        log.info("Airline confirm done: bookingId={}, status={}", booking.getId(), booking.getStatus());
         return new ConfirmResponse(SupplierOperationStatus.SUCCESS,
                 String.valueOf(booking.getId()), null);
     }
@@ -139,8 +176,12 @@ public class AirlineService {
 
     @Transactional
     public CancelResponse cancel(CancelRequest request) {
+        log.info("Airline cancel: requestId={}, bookingId={}",
+                request.requestId(), request.externalBookingId());
+
         Booking booking = find(request.externalBookingId());
         if (booking == null) {
+            log.warn("Airline cancel: booking not found: bookingId={}", request.externalBookingId());
             return new CancelResponse(
                     SupplierOperationStatus.FAILED,
                     SupplierBookingStatus.NOT_FOUND,
@@ -149,7 +190,8 @@ public class AirlineService {
         }
 
         if (booking.getStatus() == BookingStatus.CANCELLED) {
-            // repeated cancellation: success, the seat is not released twice
+            log.info("Airline cancel: already cancelled, seat is not released again: bookingId={}",
+                    booking.getId());
             return new CancelResponse(SupplierOperationStatus.SUCCESS,
                     SupplierBookingStatus.CANCELLED, null);
         }
@@ -159,6 +201,7 @@ public class AirlineService {
         booking.cancel();
         bookings.saveAndFlush(booking);
         fares.releaseSeats(fareId, passengers);
+        log.info("Airline cancel done: bookingId={}, fareId={}, seat released", booking.getId(), fareId);
 
         return new CancelResponse(SupplierOperationStatus.SUCCESS,
                 SupplierBookingStatus.CANCELLED, null);
@@ -170,10 +213,25 @@ public class AirlineService {
     public BookingStatusResponse status(BookingStatusRequest request) {
         Booking booking = find(request.externalBookingId());
         if (booking == null) {
-            // NOT_FOUND is a normal answer, not an error: error stays null
+            log.info("Airline status: booking not found: bookingId={}", request.externalBookingId());
             return new BookingStatusResponse(SupplierBookingStatus.NOT_FOUND,
                     request.externalBookingId(), null);
         }
+        log.debug("Airline status: bookingId={}, status={}", booking.getId(), booking.getStatus());
+        return new BookingStatusResponse(
+                SupplierBookingStatus.valueOf(booking.getStatus().name()),
+                String.valueOf(booking.getId()),
+                null);
+    }
+
+    @Transactional(readOnly = true)
+    public BookingStatusResponse statusByRequestId(String requestId) {
+        Booking booking = bookings.findByRequestId(requestId).orElse(null);
+        if (booking == null) {
+            log.info("Airline status by requestId: booking not found: requestId={}", requestId);
+            return new BookingStatusResponse(SupplierBookingStatus.NOT_FOUND, null, null);
+        }
+        log.debug("Airline status by requestId: bookingId={}, status={}", booking.getId(), booking.getStatus());
         return new BookingStatusResponse(
                 SupplierBookingStatus.valueOf(booking.getStatus().name()),
                 String.valueOf(booking.getId()),

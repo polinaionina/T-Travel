@@ -21,6 +21,8 @@ import ru.ttravel.suppliers.transfer.domain.TransferRoute;
 import ru.ttravel.suppliers.transfer.repository.TransferAvailabilityRepository;
 import ru.ttravel.suppliers.transfer.repository.TransferFareRepository;
 import ru.ttravel.suppliers.transfer.repository.TransferRouteRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Fills the transfer simulator with test data on startup.
@@ -28,6 +30,8 @@ import ru.ttravel.suppliers.transfer.repository.TransferRouteRepository;
  */
 @Component
 public class TransferDataGenerator implements ApplicationRunner {
+
+    private static final Logger log = LoggerFactory.getLogger(TransferDataGenerator.class);
 
     private record RouteTemplate(String from, String to, int distanceKm, int durationMin) {}
 
@@ -71,8 +75,10 @@ public class TransferDataGenerator implements ApplicationRunner {
     @Transactional
     public void run(ApplicationArguments args) {
         if (routes.count() > 0) {
+            log.info("Transfer data already exists, generation skipped");
             return;
         }
+        log.info("Transfer generation started: daysAhead={}, seed={}", daysAhead, seed);
         Random random = new Random(seed);
         LocalDate firstDay = LocalDate.now(ZoneOffset.UTC).plusDays(1);
 
@@ -86,6 +92,7 @@ public class TransferDataGenerator implements ApplicationRunner {
             }
         }
         generateDemoRoute(cities, firstDay);
+        log.info("Transfer generation finished: routes={}", routes.count());
     }
 
     private void generateRoute(CityDto city, RouteTemplate template, Random random, LocalDate firstDay) {

@@ -66,4 +66,13 @@ public class StubSupplierClient implements SupplierClient {
                 null
         );
     }
+
+    @Override
+    public BookingStatusResponse statusByRequestId(String componentType, String requestId) {
+        return new BookingStatusResponse(
+                SupplierBookingStatus.RESERVED,
+                UUID.randomUUID().toString(),
+                null
+        );
+    }
 }

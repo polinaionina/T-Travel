@@ -1,0 +1,55 @@
+name: Integration Tests
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  backend:
+    name: Backend integration tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: public.ecr.aws/docker/library/postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: reference
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Reset Docker credentials
+        run: |
+          docker logout || true
+          rm -f ~/.docker/config.json
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      - name: Build modules
+        run: mvn -B -f app/pom.xml install -DskipTests
+
+      - name: Run integration tests
+        env:
+          IT_DB_URL: jdbc:postgresql://localhost:5432/reference
+          IT_DB_USERNAME: postgres
+          IT_DB_PASSWORD: postgres
+        run: mvn -B -f app/pom.xml failsafe:integration-test failsafe:verify
