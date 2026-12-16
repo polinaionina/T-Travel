@@ -21,7 +21,6 @@ import ru.ttravel.orchestrator.providers.SupplierClient;
 
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class CompensationAttemptProcessorTest {
