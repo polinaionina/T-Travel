@@ -55,9 +55,14 @@ export function OrderReview({
         const selectedOffer = booking.checkout?.offers.find(
             ({ type }) => type === service.toUpperCase(),
         );
+        const selectedOfferIds = selectedOffer?.items?.length
+            ? selectedOffer.items.map((item) => item.offerId)
+            : selectedOffer?.offerId
+              ? [selectedOffer.offerId]
+              : [];
         const component = server.order?.components.find(
             ({ type, offerId }) =>
-                type === selectedOffer?.type && offerId === selectedOffer.offerId,
+                type === selectedOffer?.type && selectedOfferIds.includes(offerId ?? ''),
         );
         if (component?.status === 'CONFIRMED') return 'confirmed';
         if (component?.status === 'FAILED' || component?.status === 'CANCELLED')
@@ -106,9 +111,7 @@ export function OrderReview({
             await server.removeComponent(service.toUpperCase() as Uppercase<BookingService>);
             setRemovedServices((current) => new Set([...current, service]));
         } catch (reason) {
-            setRemoveError(
-                reason instanceof Error ? reason.message : 'Не удалось удалить услугу.',
-            );
+            setRemoveError(reason instanceof Error ? reason.message : 'Не удалось удалить услугу.');
         }
     }
 
