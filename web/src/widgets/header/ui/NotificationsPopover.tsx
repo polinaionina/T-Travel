@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 
 import { loginPath, tripDetailsPath } from '../../../shared/routes';
 import { Button } from '../../../shared/ui/button';
+import { LoadingMessage } from '../../../shared/ui/LoadingMessage';
 import type { NotificationPanelState } from '../model/useNotifications';
 import styles from './Header.module.css';
 
@@ -84,9 +85,9 @@ export default function NotificationsPopover({
                     </Button>
                 </div>
             ) : !notifications ? (
-                <p className={styles.notificationsEmpty} role="status">
+                <LoadingMessage className={styles.notificationsEmpty}>
                     Загружаем уведомления…
-                </p>
+                </LoadingMessage>
             ) : notifications.length === 0 ? (
                 <p className={styles.notificationsEmpty}>Уведомлений нет</p>
             ) : (

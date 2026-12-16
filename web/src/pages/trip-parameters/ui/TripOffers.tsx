@@ -9,6 +9,7 @@ import type { PassengerDraft } from '../../../entities/passenger';
 import { mockAuthEnabled } from '../../../shared/auth/auth-store';
 import { priceLabel } from '../../../shared/lib/price-label';
 import { Button } from '../../../shared/ui/button';
+import { LoadingMessage } from '../../../shared/ui/LoadingMessage';
 import { EmptyOffers } from '../../../shared/ui/offer-card/EmptyOffers';
 import { HotelOffers } from '../../../widgets/hotel-offers';
 import { OrderReview, readRejectedOffers } from '../../../widgets/order-review';
@@ -513,7 +514,7 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
             <section className={styles.page}>
                 <h1>Проверка заказа</h1>
                 {hotelOffers.status === 'loading' ? (
-                    <p role="status">Загружаем детали заказа…</p>
+                    <LoadingMessage>Загружаем детали заказа…</LoadingMessage>
                 ) : hotelOffers.status === 'error' ? (
                     <div className={styles.offerList}>
                         <p role="alert">Не удалось загрузить данные отеля.</p>
@@ -543,7 +544,7 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
             <section className={styles.page}>
                 <h1>Проверка заказа</h1>
                 {transferSearch.status === 'loading' ? (
-                    <p role="status">Загружаем данные трансфера…</p>
+                    <LoadingMessage>Загружаем данные трансфера…</LoadingMessage>
                 ) : transferSearch.status === 'error' ? (
                     <div className={styles.offerList}>
                         <p role="alert">Не удалось загрузить данные трансфера.</p>
@@ -573,7 +574,7 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
             <section className={styles.page}>
                 <h1>Проверка заказа</h1>
                 {insuranceSearch.status === 'loading' ? (
-                    <p role="status">Загружаем данные страховки…</p>
+                    <LoadingMessage>Загружаем данные страховки…</LoadingMessage>
                 ) : insuranceSearch.status === 'error' ? (
                     <div className={styles.offerList}>
                         <p role="alert">Не удалось загрузить данные страховки.</p>
@@ -795,7 +796,7 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                             />
                         ))}
                     {step === 'flight' && flightSearch.status === 'loading' && (
-                        <p role="status">Ищем билеты…</p>
+                        <LoadingMessage>Ищем билеты…</LoadingMessage>
                     )}
                     {step === 'flight' && flightSearch.status === 'error' && (
                         <div>
@@ -854,7 +855,7 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                     {step === 'transfer' && chosenFlight && (
                         <>
                             {transferSearch.status === 'loading' && (
-                                <p role="status">Загружаем предложения трансфера…</p>
+                                <LoadingMessage>Загружаем предложения трансфера…</LoadingMessage>
                             )}
                             {transferSearch.status === 'error' && (
                                 <div>
@@ -893,7 +894,7 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                     {step === 'insurance' && !mockAuthEnabled && (
                         <>
                             {catalogSearch.status === 'loading' && (
-                                <p role="status">Загружаем каталог страховки…</p>
+                                <LoadingMessage>Загружаем каталог страховки…</LoadingMessage>
                             )}
                             {catalogSearch.status === 'error' && (
                                 <div>
@@ -978,12 +979,12 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                                     </div>
                                     {title ? (
                                         <p>{title}</p>
+                                    ) : pendingInsurance ? (
+                                        <LoadingMessage className={styles.muted}>
+                                            Рассчитываем стоимость…
+                                        </LoadingMessage>
                                     ) : (
-                                        <p className={styles.muted}>
-                                            {pendingInsurance
-                                                ? 'Рассчитываем стоимость…'
-                                                : 'Не выбрано'}
-                                        </p>
+                                        <p className={styles.muted}>Не выбрано</p>
                                     )}
                                     {details && <p className={styles.muted}>{details}</p>}
                                 </li>

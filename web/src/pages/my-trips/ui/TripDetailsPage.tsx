@@ -7,6 +7,7 @@ import type { OrderComponentType } from '../../../entities/order';
 import { priceLabel } from '../../../shared/lib/price-label';
 import { homePath } from '../../../shared/routes';
 import { Button } from '../../../shared/ui/button';
+import { LoadingMessage } from '../../../shared/ui/LoadingMessage';
 import { orderStatusLabel, tripDatesLabel } from '../model/trip-cards';
 import { useTripDetails } from '../model/useTripDetails';
 import styles from './MyTripsPage.module.css';
@@ -52,7 +53,7 @@ export function TripDetailsPage({ orderId }: { orderId: number }): ReactElement 
                 )}
                 {summary && <p className={styles.description}>{tripDatesLabel(summary)}</p>}
             </header>
-            {!order && !error && <p role="status">Загружаем поездку…</p>}
+            {!order && !error && <LoadingMessage>Загружаем поездку…</LoadingMessage>}
             {error && (
                 <div className={styles.errorState}>
                     <p className={styles.feedbackText} role="alert">

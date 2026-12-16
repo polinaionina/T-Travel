@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router';
 
 import { createTripView, tripViewParam } from '../../../shared/routes';
 import { Button } from '../../../shared/ui/button';
+import { LoadingMessage } from '../../../shared/ui/LoadingMessage';
 import type { TripCity } from '../model/cities';
 import { planTrip } from '../model/offer-options';
 import { readTripParameters, tripParametersQuery } from '../model/trip-parameters';
@@ -23,7 +24,7 @@ export function TripParametersPage({ userId }: { userId?: string }): ReactElemen
             <section className={styles.page}>
                 <h1>Куда отправимся?</h1>
                 {state.status === 'loading' ? (
-                    <p role="status">Загружаем города…</p>
+                    <LoadingMessage>Загружаем города…</LoadingMessage>
                 ) : (
                     <div>
                         <p role="alert">Не удалось загрузить список городов</p>

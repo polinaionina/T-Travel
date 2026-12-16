@@ -24,6 +24,7 @@ import {
     tripDetailsRoute,
     tripViewParam,
 } from '../../shared/routes';
+import { LoadingMessage } from '../../shared/ui/LoadingMessage';
 import { AuthLayout } from '../layouts/AuthLayout';
 import { RootLayout } from '../layouts/RootLayout';
 
@@ -42,7 +43,7 @@ function TripsRoute(): ReactElement {
     if (!userId) return <Navigate to={loginPath} replace />;
 
     return (
-        <Suspense fallback={<p role="status">Загружаем форму поездки…</p>}>
+        <Suspense fallback={<LoadingMessage>Загружаем форму поездки…</LoadingMessage>}>
             <TripParametersPage key={userId} userId={userId} />
         </Suspense>
     );

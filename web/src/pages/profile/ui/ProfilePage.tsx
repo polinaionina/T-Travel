@@ -4,6 +4,7 @@ import type { FormEvent, ReactElement, ReactNode } from 'react';
 import editIcon from '../../../shared/assets/edit.svg';
 import { todayIso } from '../../../shared/lib/iso-date';
 import { Button } from '../../../shared/ui/button';
+import { LoadingMessage } from '../../../shared/ui/LoadingMessage';
 import { OptionSelect } from '../../../shared/ui/option-select/OptionSelect';
 import { TextField } from '../../../shared/ui/text-field';
 import { MaskedDateField } from '../../../shared/ui/text-field/MaskedDateField';
@@ -64,7 +65,7 @@ export function ProfilePage({ profile }: { profile: Profile }): ReactElement {
     return (
         <section className={styles.page}>
             <h1>Настройки профиля</h1>
-            {profile.status === 'loading' && <p role="status">Загружаем профиль…</p>}
+            {profile.status === 'loading' && <LoadingMessage>Загружаем профиль…</LoadingMessage>}
             {profile.status === 'error' && (
                 <div>
                     <p role="alert">Не удалось загрузить профиль</p>
