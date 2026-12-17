@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react';
 import type { FormEvent, ReactElement } from 'react';
-import { IMaskInput } from 'react-imask';
+import { IMask, IMaskInput } from 'react-imask';
 import { useLocation } from 'react-router';
 
 import { internationalPassport } from '../../../entities/passenger';
@@ -33,7 +33,14 @@ const documentPatterns = {
     [internationalPassport]: '\\d{2} \\d{7}',
     [birthCertificate]: '[IVX]{1,4}\\x2D[А-ЯЁ]{2} \\d{6}',
 };
-const documentDefinitions = { R: /[IVX]/, L: /[А-ЯЁ]/ };
+const documentDefinitions = {
+    R: IMask.createMask({
+        mask: /^[IVX]?$/,
+        prepareChar: (value) => value.replaceAll('І', 'I').replaceAll('Х', 'X'),
+    }),
+    L: /[А-ЯЁ]/,
+};
+const birthCertificateExample = 'IV-АБ 123456';
 
 const serverFieldToFormName: Record<string, string> = {
     firstName: 'givenName',
@@ -291,15 +298,23 @@ function PassengerFields({
                 <IMaskInput
                     key={type}
                     aria-label={numberLabel}
-                    placeholder={numberLabel}
+                    placeholder={type === birthCertificate ? birthCertificateExample : numberLabel}
                     name={`documentNumber-${number}`}
                     value={numbers[type] ?? ''}
                     mask={documentMasks[type]}
                     definitions={documentDefinitions}
-                    prepare={(value) => value.toUpperCase()}
+                    prepare={(value) =>
+                        (type === birthCertificate ? value.normalize('NFKC') : value).toUpperCase()
+                    }
                     onAccept={(value) => setNumbers((current) => ({ ...current, [type]: value }))}
-                    pattern={documentPatterns[type]}
-                    title="Укажите серию и номер через пробел"
+                    inputRef={(input: HTMLInputElement | null) => {
+                        input?.setAttribute('pattern', documentPatterns[type]);
+                    }}
+                    title={
+                        type === birthCertificate
+                            ? `Введите серию и номер, например ${birthCertificateExample}`
+                            : 'Укажите серию и номер через пробел'
+                    }
                     required
                 />
                 <FieldErrorMessage error={fieldError('documentNumber')} />
