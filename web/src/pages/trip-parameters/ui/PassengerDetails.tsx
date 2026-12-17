@@ -252,39 +252,45 @@ function PassengerFields({
                     />
                     В документе нет отчества
                 </label>
-                <div className={styles.birthAndGender}>
-                    <MaskedDateField
-                        className={styles.dateField}
-                        label="Дата рождения"
-                        name={`birthDate-${number}`}
-                        initial={initial?.birthDate}
-                        max={todayIso()}
-                        required
-                    />
-                    <FieldErrorMessage error={fieldError('birthDate')} />
-                    <PassengerSelect
-                        label="Пол"
-                        name={`gender-${number}`}
-                        value={gender}
-                        options={genders}
-                        invalid={genderMissing}
-                        onChange={setGender}
-                    />
-                    <FieldErrorMessage error={fieldError('gender')} />
-                    {genderMissing && (
-                        <p className={styles.genderError} role="alert">
-                            Выберите пол
-                        </p>
-                    )}
+                <div className={styles.personalFields}>
+                    <div>
+                        <MaskedDateField
+                            className={styles.dateField}
+                            label="Дата рождения"
+                            name={`birthDate-${number}`}
+                            initial={initial?.birthDate}
+                            max={todayIso()}
+                            required
+                        />
+                        <FieldErrorMessage error={fieldError('birthDate')} />
+                    </div>
+                    <div>
+                        <PassengerSelect
+                            label="Пол"
+                            name={`gender-${number}`}
+                            value={gender}
+                            options={genders}
+                            invalid={genderMissing}
+                            onChange={setGender}
+                        />
+                        <FieldErrorMessage error={fieldError('gender')} />
+                        {genderMissing && (
+                            <p className={styles.genderError} role="alert">
+                                Выберите пол
+                            </p>
+                        )}
+                    </div>
+                    <div>
+                        <PassengerSelect
+                            label="Гражданство"
+                            name={`citizenship-${number}`}
+                            value={citizenships[0]}
+                            options={citizenships}
+                            onChange={() => {}}
+                        />
+                        <FieldErrorMessage error={fieldError('citizenship')} />
+                    </div>
                 </div>
-                <PassengerSelect
-                    label="Гражданство"
-                    name={`citizenship-${number}`}
-                    value={citizenships[0]}
-                    options={citizenships}
-                    onChange={() => {}}
-                />
-                <FieldErrorMessage error={fieldError('citizenship')} />
                 <PassengerSelect
                     label="Тип документа"
                     name={`documentType-${number}`}

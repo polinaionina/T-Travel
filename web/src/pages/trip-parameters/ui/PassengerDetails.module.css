@@ -49,25 +49,46 @@
     font-size: 12px;
 }
 .fields,
-.contact,
-.birthAndGender {
+.contact {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
     align-items: start;
 }
-.birthAndGender .genderError {
+.fields {
+    container: passenger-fields / inline-size;
+}
+
+.personalFields {
+    display: grid;
     grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: 10px;
+}
+
+.personalFields > div {
+    display: grid;
+    min-width: 0;
+    gap: 4px;
+}
+
+.personalFields .genderError {
     margin: 0;
     font-size: 13px;
     color: #b42318;
 }
 
-.birthAndGender {
-    grid-template-columns: minmax(10rem, 1fr) minmax(0, 1fr);
+@container passenger-fields (min-width: calc(20rem + 10px)) {
+    .personalFields {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
 }
-.birthAndGender .dateField > span {
-    white-space: nowrap;
+
+@container passenger-fields (min-width: calc(30rem + 20px)) {
+    .personalFields {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
 }
 
 .fields > input,
@@ -222,12 +243,6 @@
 @media (max-width: 420px) {
     .fields,
     .contact {
-        grid-template-columns: minmax(0, 1fr);
-    }
-}
-
-@media (max-width: 350px) {
-    .birthAndGender {
         grid-template-columns: minmax(0, 1fr);
     }
 }
