@@ -3,7 +3,7 @@ import type { ReactElement } from 'react';
 import { flightBaggageLabel } from '../../../entities/flight-offer/flight-offer';
 import type { FlightOffer } from '../../../entities/flight-offer/flight-offer';
 import { priceLabel } from '../../../shared/lib/price-label';
-import { OfferRating, OfferSelectButton, useOfferImage } from '../../../shared/ui/offer-card';
+import { OfferRating, OfferSelectButton } from '../../../shared/ui/offer-card';
 import seats from '../assets/offers/seats.svg?no-inline';
 import { transferPrice, transferSchedule, tripDateLabel } from '../model/offer-options';
 import type { TransferOffer } from '../model/offer-options';
@@ -87,7 +87,6 @@ export function TransferCard({
     flight,
     ...choice
 }: OfferChoice & { offer: TransferOffer; passengers: number; flight: FlightOffer }): ReactElement {
-    const photo = useOfferImage(offer.image);
     const capacity = offer.shuttle ? passengers : offer.seats;
     const fits = passengers <= capacity;
     const legs = transferSchedule(offer, passengers, flight);
@@ -102,29 +101,16 @@ export function TransferCard({
             data-selected={choice.selected}
         >
             <header className={`${styles.row} ${styles.transferHeader}`}>
-                <div className={styles.transferSummary}>
-                    {photo.src && (
-                        <img
-                            className={styles.transferPhoto}
-                            src={photo.src}
-                            alt=""
-                            width={104}
-                            height={78}
-                            loading="lazy"
-                            onError={photo.onError}
-                        />
-                    )}
-                    <div className={styles.transferHeading}>
-                        <div className={styles.transferTitle}>
-                            <h2>{offer.title}</h2>
-                            <OfferRating rating={offer.rating} reviews={offer.reviews} />
-                        </div>
-                        {!offer.legs && (
-                            <p className={styles.transferDetail}>
-                                {offer.shuttle ? 'Групповой трансфер' : 'Индивидуальный трансфер'}
-                            </p>
-                        )}
+                <div className={styles.transferHeading}>
+                    <div className={styles.transferTitle}>
+                        <h2>{offer.title}</h2>
+                        <OfferRating rating={offer.rating} reviews={offer.reviews} />
                     </div>
+                    {!offer.legs && (
+                        <p className={styles.transferDetail}>
+                            {offer.shuttle ? 'Групповой трансфер' : 'Индивидуальный трансфер'}
+                        </p>
+                    )}
                 </div>
                 <div className={styles.transferCost}>
                     <strong className={styles.price}>
