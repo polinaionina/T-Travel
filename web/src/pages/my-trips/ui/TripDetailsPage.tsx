@@ -89,21 +89,23 @@ export function TripDetailsPage({ orderId }: { orderId: number }): ReactElement 
     return (
         <section className={styles.page}>
             <Link to={homePath}>К моим поездкам</Link>
-            <TripHeading
-                as="h1"
-                route={
-                    route.length === 2 ? (
-                        <RouteDirection
-                            from={route[0]}
-                            to={route[1]}
-                            roundTrip={Boolean(returnFlight)}
-                        />
-                    ) : (
-                        title
-                    )
-                }
-                description={description}
-            />
+            {summary && (
+                <TripHeading
+                    as="h1"
+                    route={
+                        route.length === 2 ? (
+                            <RouteDirection
+                                from={route[0]}
+                                to={route[1]}
+                                roundTrip={Boolean(returnFlight)}
+                            />
+                        ) : (
+                            title
+                        )
+                    }
+                    description={description}
+                />
+            )}
             {!order && !error && <LoadingMessage>Загружаем поездку…</LoadingMessage>}
             {error && (
                 <div className={styles.errorState}>
