@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { FormEvent, ReactElement } from 'react';
 import { IMask, IMaskInput } from 'react-imask';
 import { useLocation } from 'react-router';
@@ -41,6 +41,7 @@ const documentDefinitions = {
     L: /[А-ЯЁ]/,
 };
 const birthCertificateExample = 'IV-АБ 123456';
+const phonePattern = /^\+7 \(\d{3}\) \d{3}-\d{2}-\d{2}$/;
 
 const serverFieldToFormName: Record<string, string> = {
     firstName: 'givenName',
@@ -346,6 +347,7 @@ interface PassengerDetailsProps {
     initial?: PassengerDraft;
     submitting?: boolean;
     serverError?: FieldError;
+    onValidityChange: (valid: boolean) => void;
     onComplete: (draft: PassengerDraft) => void;
 }
 
@@ -355,9 +357,11 @@ export function PassengerDetails({
     initial,
     submitting,
     serverError,
+    onValidityChange,
     onComplete,
 }: PassengerDetailsProps): ReactElement {
     const { hash } = useLocation();
+    const formRef = useRef<HTMLFormElement>(null);
     const [validationAttempted, setValidationAttempted] = useState(false);
     const [phoneError, setPhoneError] = useState('');
     const passengerCount = Math.min(count, 30);
@@ -370,6 +374,43 @@ export function PassengerDetails({
         if (/^#passenger-\d+$/.test(hash)) document.getElementById(hash.slice(1))?.focus();
     }, [hash]);
 
+    useLayoutEffect(() => {
+        const form = formRef.current;
+        if (!form) return;
+
+        const updateValidity = (): void => {
+            const fields = new FormData(form);
+            const hasPassengerDetails = Array.from({ length: passengerCount }, (_, index) => {
+                const number = index + 1;
+                return fields.get(`birthDate-${number}`) && fields.get(`gender-${number}`);
+            }).every(Boolean);
+            onValidityChange(
+                form.matches(':valid') &&
+                    phonePattern.test(String(fields.get('phone') ?? '').trim()) &&
+                    hasPassengerDetails,
+            );
+        };
+
+        // The date and select components update hidden inputs when their values change.
+        const observer = new MutationObserver(updateValidity);
+        observer.observe(form, {
+            subtree: true,
+            childList: true,
+            attributes: true,
+            attributeFilter: ['value', 'disabled', 'pattern'],
+        });
+        form.addEventListener('input', updateValidity);
+        form.addEventListener('change', updateValidity);
+        updateValidity();
+
+        return () => {
+            observer.disconnect();
+            form.removeEventListener('input', updateValidity);
+            form.removeEventListener('change', updateValidity);
+            onValidityChange(false);
+        };
+    }, [onValidityChange, passengerCount]);
+
     function submit(event: FormEvent<HTMLFormElement>): void {
         event.preventDefault();
         if (submitting) return;
@@ -378,7 +419,7 @@ export function PassengerDetails({
         const read = (name: string): string => String(fields.get(name) ?? '').trim();
 
         const phone = read('phone');
-        const phoneValid = /^\+7 \(\d{3}\) \d{3}-\d{2}-\d{2}$/.test(phone);
+        const phoneValid = phonePattern.test(phone);
         setPhoneError(phoneValid ? '' : 'Введите 10 цифр номера телефона после +7');
         if (!phoneValid) {
             const phoneInput = event.currentTarget.elements.namedItem('phone');
@@ -413,6 +454,7 @@ export function PassengerDetails({
 
     return (
         <form
+            ref={formRef}
             id="passenger-details"
             className={styles.form}
             inert={submitting}
