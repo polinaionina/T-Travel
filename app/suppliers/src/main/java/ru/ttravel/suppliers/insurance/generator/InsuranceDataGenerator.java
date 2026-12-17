@@ -76,7 +76,7 @@ public class InsuranceDataGenerator implements ApplicationRunner {
 
         options.saveAll(List.of(
                 new InsuranceOption("ACCIDENT", "Несчастный случай",
-                        "Компенсация при тяжком вреде здоровью или жизни в результате несчастного случая во время поездки",
+                        "Компенсация при тяжком вреде здоровью в результате несчастного случая во время поездки",
                         12_200L, true),
                 new InsuranceOption("ALCOHOL", "Алкогольное опьянение",
                         "Медицинские расходы, если травма получена в состоянии алкогольного опьянения",
