@@ -117,7 +117,7 @@ export function ReviewPassengers({
                 <div className={styles.paymentAction}>
                     {orderStatus === 'CONFIRMED' ? (
                         <ButtonLink className={styles.paymentButton} to={homePath}>
-                            Мои поездки
+                            Оплатить
                         </ButtonLink>
                     ) : (
                         <Button

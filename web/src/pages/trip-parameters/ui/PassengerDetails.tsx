@@ -338,6 +338,7 @@ export function PassengerDetails({
 }: PassengerDetailsProps): ReactElement {
     const { hash } = useLocation();
     const [validationAttempted, setValidationAttempted] = useState(false);
+    const [phoneError, setPhoneError] = useState('');
     const passengerCount = Math.min(count, 30);
     const contactError = toContactError(serverError);
     const passengerErrors = Array.from({ length: passengerCount }, (_, index) =>
@@ -354,6 +355,16 @@ export function PassengerDetails({
         setValidationAttempted(true);
         const fields = new FormData(event.currentTarget);
         const read = (name: string): string => String(fields.get(name) ?? '').trim();
+
+        const phone = read('phone');
+        const phoneValid = /^\+7 \(\d{3}\) \d{3}-\d{2}-\d{2}$/.test(phone);
+        setPhoneError(phoneValid ? '' : 'Введите 10 цифр номера телефона после +7');
+        if (!phoneValid) {
+            const phoneInput = event.currentTarget.elements.namedItem('phone');
+            if (phoneInput instanceof HTMLElement) phoneInput.focus();
+            return;
+        }
+
         for (let number = 1; number <= passengerCount; number++) {
             if (!read(`gender-${number}`)) {
                 document.getElementById(`gender-${number}`)?.focus();
@@ -418,6 +429,11 @@ export function PassengerDetails({
                             defaultValue={initial?.phone}
                             required
                         />
+                        {phoneError && (
+                            <p className={styles.serverError} role="alert">
+                                {phoneError}
+                            </p>
+                        )}
                         <FieldErrorMessage
                             error={contactError?.fieldName === 'phone' ? contactError : undefined}
                         />
