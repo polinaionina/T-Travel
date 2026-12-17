@@ -140,8 +140,12 @@ public class AuthService {
 
         migrateLegacyName(user);
 
-        user.setGivenName(request.givenName());
-        user.setSurname(request.surname());
+        if (request.givenName() != null) {
+            user.setGivenName(request.givenName());
+        }
+        if (request.surname() != null) {
+            user.setSurname(request.surname());
+        }
 
         if (request.birthDate() != null) {
             user.setBirthDate(request.birthDate());
