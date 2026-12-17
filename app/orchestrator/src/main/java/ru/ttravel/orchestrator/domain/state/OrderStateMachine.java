@@ -20,7 +20,7 @@ public class OrderStateMachine extends StateMachine<OrderStatus> {
                 CONFIRMING, Set.of(PAYMENT_PENDING, ACTION_REQUIRED),
                 ACTION_REQUIRED, Set.of(CONFIRMING, CANCELLING),
                 PAYMENT_PENDING, Set.of(CONFIRMED, PAYMENT_FAILED),
-                CONFIRMED, Set.of(),
+                CONFIRMED, Set.of(CANCELLING),
                 PAYMENT_FAILED, Set.of(CANCELLED),
                 CANCELLING, Set.of(CANCELLED, NEEDS_HELP),
                 CANCELLED, Set.of(),

@@ -4,7 +4,7 @@
     line-height: 1.45;
 }
 
-.page :is(h2, h3, h4, p, dl, dd) {
+:is(.page, .services, .reviewSection) :is(h2, h3, h4, p, dl, dd) {
     margin: 0;
 }
 
@@ -50,19 +50,36 @@
     gap: 6px;
 }
 
-.trip h2 {
+.trip :is(h1, h2) {
+    margin: 0;
     font-size: clamp(22px, 4vw, 28px);
     font-weight: var(--font-weight-bold);
     line-height: 1.2;
 }
 
-.trip h2 [role='img'] {
+.trip .routeArrow {
     margin-inline: 0.3em;
     font-size: 0.75em;
 }
 
+.routeArrow {
+    display: inline-block;
+    flex: none;
+    inline-size: 1em;
+    block-size: 1em;
+    background-color: currentColor;
+    mask: url('../../../shared/assets/arrow-right.svg') center / contain no-repeat;
+    vertical-align: -0.15em;
+}
+
+.routeArrow[data-direction='both'] {
+    mask-image: url('../../../shared/assets/arrow-right-left.svg');
+}
+
 .trip p {
+    margin: 0;
     font-size: clamp(14px, 2vw, 18px);
+    line-height: 1.45;
 }
 
 .back {

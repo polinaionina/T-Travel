@@ -80,7 +80,13 @@ export function useTripDetails(orderId: number): {
     }, []);
 
     const updating = cancelling || Boolean(order && needsRefresh(order));
-    const canCancel = Boolean(order && cancellable.has(order.status) && !updating);
+    const confirmedUpcoming =
+        order?.status === 'CONFIRMED' &&
+        !!order.dateFrom &&
+        order.dateFrom > new Date().toISOString().slice(0, 10);
+    const canCancel = Boolean(
+        order && !updating && (cancellable.has(order.status) || confirmedUpcoming),
+    );
 
     function refresh(): void {
         setError(undefined);

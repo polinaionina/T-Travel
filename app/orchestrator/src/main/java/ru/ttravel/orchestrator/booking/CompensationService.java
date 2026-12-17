@@ -18,6 +18,8 @@ import ru.ttravel.orchestrator.domain.repositories.ComponentAttemptRepository;
 import ru.ttravel.orchestrator.domain.repositories.OrderRepository;
 import ru.ttravel.orchestrator.order.OrderTransitionService;
 
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.Comparator;
 import java.util.List;
 
@@ -52,7 +54,7 @@ public class CompensationService {
      * DRAFT и PAYMENT_FAILED остаются в исходном статусе
      * до завершения компенсации.
      *
-     * ACTION_REQUIRED и NEEDS_HELP переходят в CANCELLING.
+     * Запланированные CONFIRMED, ACTION_REQUIRED и NEEDS_HELP переходят в CANCELLING.
      *
      * @param orderId идентификатор заказа
      * @param userId идентификатор пользователя
@@ -75,7 +77,13 @@ public class CompensationService {
             return null;
         }
 
-        if (status == OrderStatus.ACTION_REQUIRED
+        if (status == OrderStatus.CONFIRMED
+                && (order.getDateFrom() == null || !order.getDateFrom().isAfter(LocalDate.now(ZoneOffset.UTC)))) {
+            throw new InvalidRequestException("Подтверждённую поездку можно отменить до даты её начала");
+        }
+
+        if (status == OrderStatus.CONFIRMED
+                || status == OrderStatus.ACTION_REQUIRED
                 || status == OrderStatus.NEEDS_HELP) {
 
             String reason = status == OrderStatus.NEEDS_HELP

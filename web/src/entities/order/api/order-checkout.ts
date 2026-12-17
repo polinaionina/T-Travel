@@ -6,10 +6,11 @@ const componentType = z.enum(['FLIGHT', 'HOTEL', 'INSURANCE', 'TRANSFER']);
 export type OrderComponentType = z.infer<typeof componentType>;
 
 const componentItemSchema = z.object({
-    id: z.number().int().positive().optional(),
+    id: z.number().int().positive().nullish(),
     direction: z.string(),
     offerId: z.string().min(1),
     passengers: z.number().int().positive(),
+    price: z.number().nonnegative().nullish(),
 });
 
 const orderSchema = z.object({
@@ -74,7 +75,9 @@ function readError(response: Response, body: unknown): OrderError {
     };
     return new OrderError(
         response.status,
-        code && messages[code] ? messages[code] : (data?.message ?? `Заказ недоступен (HTTP ${response.status})`),
+        code && messages[code]
+            ? messages[code]
+            : (data?.message ?? `Заказ недоступен (HTTP ${response.status})`),
         code,
     );
 }
