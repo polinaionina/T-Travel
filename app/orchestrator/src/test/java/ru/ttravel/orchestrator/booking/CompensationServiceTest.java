@@ -13,6 +13,8 @@ import ru.ttravel.orchestrator.domain.repositories.ComponentAttemptRepository;
 import ru.ttravel.orchestrator.domain.repositories.OrderRepository;
 import ru.ttravel.orchestrator.order.OrderTransitionService;
 
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -101,6 +103,27 @@ class CompensationServiceTest {
 
         verifyNoInteractions(processor);
         verifyNoInteractions(transitionService);
+    }
+
+    @Test
+    void startCompensationCancelsConfirmedTripBeforeDeparture() throws Exception {
+        order.changeStatus(OrderStatus.CONFIRMED);
+        ReflectionTestUtils.setField(order, "dateFrom", LocalDate.now(ZoneOffset.UTC).plusDays(1));
+
+        service.startCompensation(1L, 10L);
+
+        verify(transitionService).transition(order, OrderStatus.CANCELLING,
+                EventType.COMPENSATION_STARTED, "Начата отмена заказа");
+        verify(processor).startCancel(12L);
+    }
+
+    @Test
+    void startCompensationRejectsConfirmedTripOnDepartureDate() {
+        order.changeStatus(OrderStatus.CONFIRMED);
+        ReflectionTestUtils.setField(order, "dateFrom", LocalDate.now(ZoneOffset.UTC));
+
+        assertThrows(InvalidRequestException.class, () -> service.startCompensation(1L, 10L));
+        verifyNoInteractions(transitionService, processor);
     }
 
     @Test

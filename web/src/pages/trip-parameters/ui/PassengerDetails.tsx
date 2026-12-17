@@ -1,6 +1,6 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { FormEvent, ReactElement } from 'react';
-import { IMaskInput } from 'react-imask';
+import { IMask, IMaskInput } from 'react-imask';
 import { useLocation } from 'react-router';
 
 import { internationalPassport } from '../../../entities/passenger';
@@ -33,7 +33,15 @@ const documentPatterns = {
     [internationalPassport]: '\\d{2} \\d{7}',
     [birthCertificate]: '[IVX]{1,4}\\x2D[А-ЯЁ]{2} \\d{6}',
 };
-const documentDefinitions = { R: /[IVX]/, L: /[А-ЯЁ]/ };
+const documentDefinitions = {
+    R: IMask.createMask({
+        mask: /^[IVX]?$/,
+        prepareChar: (value) => value.replaceAll('І', 'I').replaceAll('Х', 'X'),
+    }),
+    L: /[А-ЯЁ]/,
+};
+const birthCertificateExample = 'IV-АБ 123456';
+const phonePattern = /^\+7 \(\d{3}\) \d{3}-\d{2}-\d{2}$/;
 
 const serverFieldToFormName: Record<string, string> = {
     firstName: 'givenName',
@@ -245,39 +253,45 @@ function PassengerFields({
                     />
                     В документе нет отчества
                 </label>
-                <div className={styles.birthAndGender}>
-                    <MaskedDateField
-                        className={styles.dateField}
-                        label="Дата рождения"
-                        name={`birthDate-${number}`}
-                        initial={initial?.birthDate}
-                        max={todayIso()}
-                        required
-                    />
-                    <FieldErrorMessage error={fieldError('birthDate')} />
-                    <PassengerSelect
-                        label="Пол"
-                        name={`gender-${number}`}
-                        value={gender}
-                        options={genders}
-                        invalid={genderMissing}
-                        onChange={setGender}
-                    />
-                    <FieldErrorMessage error={fieldError('gender')} />
-                    {genderMissing && (
-                        <p className={styles.genderError} role="alert">
-                            Выберите пол
-                        </p>
-                    )}
+                <div className={styles.personalFields}>
+                    <div>
+                        <MaskedDateField
+                            className={styles.dateField}
+                            label="Дата рождения"
+                            name={`birthDate-${number}`}
+                            initial={initial?.birthDate}
+                            max={todayIso()}
+                            required
+                        />
+                        <FieldErrorMessage error={fieldError('birthDate')} />
+                    </div>
+                    <div>
+                        <PassengerSelect
+                            label="Пол"
+                            name={`gender-${number}`}
+                            value={gender}
+                            options={genders}
+                            invalid={genderMissing}
+                            onChange={setGender}
+                        />
+                        <FieldErrorMessage error={fieldError('gender')} />
+                        {genderMissing && (
+                            <p className={styles.genderError} role="alert">
+                                Выберите пол
+                            </p>
+                        )}
+                    </div>
+                    <div>
+                        <PassengerSelect
+                            label="Гражданство"
+                            name={`citizenship-${number}`}
+                            value={citizenships[0]}
+                            options={citizenships}
+                            onChange={() => {}}
+                        />
+                        <FieldErrorMessage error={fieldError('citizenship')} />
+                    </div>
                 </div>
-                <PassengerSelect
-                    label="Гражданство"
-                    name={`citizenship-${number}`}
-                    value={citizenships[0]}
-                    options={citizenships}
-                    onChange={() => {}}
-                />
-                <FieldErrorMessage error={fieldError('citizenship')} />
                 <PassengerSelect
                     label="Тип документа"
                     name={`documentType-${number}`}
@@ -291,15 +305,23 @@ function PassengerFields({
                 <IMaskInput
                     key={type}
                     aria-label={numberLabel}
-                    placeholder={numberLabel}
+                    placeholder={type === birthCertificate ? birthCertificateExample : numberLabel}
                     name={`documentNumber-${number}`}
                     value={numbers[type] ?? ''}
                     mask={documentMasks[type]}
                     definitions={documentDefinitions}
-                    prepare={(value) => value.toUpperCase()}
+                    prepare={(value) =>
+                        (type === birthCertificate ? value.normalize('NFKC') : value).toUpperCase()
+                    }
                     onAccept={(value) => setNumbers((current) => ({ ...current, [type]: value }))}
-                    pattern={documentPatterns[type]}
-                    title="Укажите серию и номер через пробел"
+                    inputRef={(input: HTMLInputElement | null) => {
+                        input?.setAttribute('pattern', documentPatterns[type]);
+                    }}
+                    title={
+                        type === birthCertificate
+                            ? `Введите серию и номер, например ${birthCertificateExample}`
+                            : 'Укажите серию и номер через пробел'
+                    }
                     required
                 />
                 <FieldErrorMessage error={fieldError('documentNumber')} />
@@ -325,6 +347,7 @@ interface PassengerDetailsProps {
     initial?: PassengerDraft;
     submitting?: boolean;
     serverError?: FieldError;
+    onValidityChange: (valid: boolean) => void;
     onComplete: (draft: PassengerDraft) => void;
 }
 
@@ -334,9 +357,11 @@ export function PassengerDetails({
     initial,
     submitting,
     serverError,
+    onValidityChange,
     onComplete,
 }: PassengerDetailsProps): ReactElement {
     const { hash } = useLocation();
+    const formRef = useRef<HTMLFormElement>(null);
     const [validationAttempted, setValidationAttempted] = useState(false);
     const [phoneError, setPhoneError] = useState('');
     const passengerCount = Math.min(count, 30);
@@ -349,6 +374,43 @@ export function PassengerDetails({
         if (/^#passenger-\d+$/.test(hash)) document.getElementById(hash.slice(1))?.focus();
     }, [hash]);
 
+    useLayoutEffect(() => {
+        const form = formRef.current;
+        if (!form) return;
+
+        const updateValidity = (): void => {
+            const fields = new FormData(form);
+            const hasPassengerDetails = Array.from({ length: passengerCount }, (_, index) => {
+                const number = index + 1;
+                return fields.get(`birthDate-${number}`) && fields.get(`gender-${number}`);
+            }).every(Boolean);
+            onValidityChange(
+                form.matches(':valid') &&
+                    phonePattern.test(String(fields.get('phone') ?? '').trim()) &&
+                    hasPassengerDetails,
+            );
+        };
+
+        // The date and select components update hidden inputs when their values change.
+        const observer = new MutationObserver(updateValidity);
+        observer.observe(form, {
+            subtree: true,
+            childList: true,
+            attributes: true,
+            attributeFilter: ['value', 'disabled', 'pattern'],
+        });
+        form.addEventListener('input', updateValidity);
+        form.addEventListener('change', updateValidity);
+        updateValidity();
+
+        return () => {
+            observer.disconnect();
+            form.removeEventListener('input', updateValidity);
+            form.removeEventListener('change', updateValidity);
+            onValidityChange(false);
+        };
+    }, [onValidityChange, passengerCount]);
+
     function submit(event: FormEvent<HTMLFormElement>): void {
         event.preventDefault();
         if (submitting) return;
@@ -357,7 +419,7 @@ export function PassengerDetails({
         const read = (name: string): string => String(fields.get(name) ?? '').trim();
 
         const phone = read('phone');
-        const phoneValid = /^\+7 \(\d{3}\) \d{3}-\d{2}-\d{2}$/.test(phone);
+        const phoneValid = phonePattern.test(phone);
         setPhoneError(phoneValid ? '' : 'Введите 10 цифр номера телефона после +7');
         if (!phoneValid) {
             const phoneInput = event.currentTarget.elements.namedItem('phone');
@@ -392,6 +454,7 @@ export function PassengerDetails({
 
     return (
         <form
+            ref={formRef}
             id="passenger-details"
             className={styles.form}
             inert={submitting}

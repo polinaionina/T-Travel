@@ -19,12 +19,14 @@ export function ReviewRouteCard({
         <section className={styles.group}>
             <h4 className={styles.direction}>{returnLeg ? 'Обратно' : 'Туда'}</h4>
             <div className={styles.ticket}>
-                <header className={styles.header}>
-                    {logo && (
-                        <img className={styles.logo} src={logo} alt="" width={34} height={34} />
-                    )}
-                    <div className={styles.cost}>{cost}</div>
-                </header>
+                {(logo || cost) && (
+                    <header className={styles.header}>
+                        {logo && (
+                            <img className={styles.logo} src={logo} alt="" width={34} height={34} />
+                        )}
+                        {cost && <div className={styles.cost}>{cost}</div>}
+                    </header>
+                )}
                 {children}
                 {details && <div className={styles.fare}>{details}</div>}
             </div>

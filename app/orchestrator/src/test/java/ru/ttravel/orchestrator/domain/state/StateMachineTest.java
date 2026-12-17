@@ -38,11 +38,13 @@ class StateMachineTest {
     }
 
     @Test
-    void confirmedOrderCannotChangeStatus() {
+    void confirmedOrderCanTransitionToCancelling() {
+        assertTrue(orderStateMachine.isAllowed(
+                OrderStatus.CONFIRMED, OrderStatus.CANCELLING
+        ));
         assertFalse(orderStateMachine.isAllowed(
                 OrderStatus.CONFIRMED, OrderStatus.CANCELLED
         ));
-        assertTrue(orderStateMachine.allowedFrom(OrderStatus.CONFIRMED).isEmpty());
     }
 
     @Test

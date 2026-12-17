@@ -36,6 +36,17 @@ function parseDate(value: string | undefined): Date | undefined {
     if (Number.isFinite(date.getTime())) return date;
 }
 
+function tripDateRange(order: OrderSummary): { start?: Date; end?: Date } {
+    const start = parseDate(order.dateFrom);
+    const end = parseDate(order.dateTo);
+    return { start, end: start && end && end < start ? undefined : end };
+}
+
+function isPastTrip(lastDate: Date | undefined, now: Date): boolean {
+    const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+    return lastDate !== undefined && lastDate.getTime() < today;
+}
+
 function formatDates(start: Date | undefined, end: Date | undefined): string {
     const knownDate = start ?? end;
     if (!knownDate) return 'Даты не указаны';
@@ -50,37 +61,35 @@ export function orderStatusLabel(status: string): string {
 }
 
 export function tripDatesLabel(order: OrderSummary): string {
-    const start = parseDate(order.dateFrom);
-    const end = parseDate(order.dateTo);
-    return formatDates(start, start && end && end < start ? undefined : end);
+    const { start, end } = tripDateRange(order);
+    return formatDates(start, end);
+}
+
+export function tripStatusLabel(order: OrderSummary, now = new Date()): string {
+    if (order.status !== 'CONFIRMED') return orderStatusLabel(order.status);
+    const { start, end } = tripDateRange(order);
+    return isPastTrip(end ?? start, now) ? 'Завершена' : 'Запланирована';
 }
 
 export function groupTrips(
     orders: OrderSummary[],
     now = new Date(),
 ): { upcoming: TripCardData[]; past: TripCardData[] } {
-    const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
     const upcoming: Array<{ date: number; card: TripCardData }> = [];
     const past: typeof upcoming = [];
 
     for (const order of orders) {
-        const start = parseDate(order.dateFrom);
-        const reportedEnd = parseDate(order.dateTo);
-        const end = start && reportedEnd && reportedEnd < start ? undefined : reportedEnd;
+        const { start, end } = tripDateRange(order);
         const lastDate = end ?? start;
-        const isPast = lastDate !== undefined && lastDate.getTime() < today;
         const card = {
             id: order.id,
             title: order.title ?? `Поездка №${order.id}`,
             destination: [order.destination, order.country].filter(Boolean).join(', '),
             dates: formatDates(start, end),
-            status:
-                isPast && end && order.status === 'CONFIRMED'
-                    ? 'Завершена'
-                    : orderStatusLabel(order.status),
+            status: tripStatusLabel(order, now),
         };
 
-        if (isPast) {
+        if (lastDate && isPastTrip(lastDate, now)) {
             past.push({ date: lastDate.getTime(), card });
         } else {
             upcoming.push({ date: (start ?? end)?.getTime() ?? Number.MAX_SAFE_INTEGER, card });

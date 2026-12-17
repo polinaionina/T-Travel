@@ -56,14 +56,13 @@ public class InsuranceDataGenerator implements ApplicationRunner {
         }
         log.info("Insurance generation started");
         InsuranceProgram med = programs.save(
-                new InsuranceProgram("MED", "Медицинские расходы", "WORLD", 15_000L, "RUB", true));
+                new InsuranceProgram("MED", "Медицинские расходы", "WORLD", 6_930L, "RUB", true));
         programs.save(
-                new InsuranceProgram("DEMO_INACTIVE", "Demo: снята с продажи", "WORLD", 15_000L, "RUB", false));
+                new InsuranceProgram("DEMO_INACTIVE", "Demo: снята с продажи", "WORLD", 6_930L, "RUB", false));
 
         levels.saveAll(List.of(
-                new InsuranceCoverageLevel(med, 35_000L, "EUR", new BigDecimal("1.00")),
-                new InsuranceCoverageLevel(med, 50_000L, "EUR", new BigDecimal("1.20")),
-                new InsuranceCoverageLevel(med, 100_000L, "EUR", new BigDecimal("1.80"))));
+                new InsuranceCoverageLevel(med, 600_000L, "RUB", new BigDecimal("1.00")),
+                new InsuranceCoverageLevel(med, 1_000_000L, "RUB", new BigDecimal("1.15"))));
 
         activities.saveAll(List.of(
                 new InsuranceActivityType("CALM", "Спокойный отдых",
@@ -77,7 +76,7 @@ public class InsuranceDataGenerator implements ApplicationRunner {
 
         options.saveAll(List.of(
                 new InsuranceOption("ACCIDENT", "Несчастный случай",
-                        "Компенсация при тяжком вреде здоровью или жизни в результате несчастного случая во время поездки",
+                        "Компенсация при тяжком вреде здоровью в результате несчастного случая во время поездки",
                         12_200L, true),
                 new InsuranceOption("ALCOHOL", "Алкогольное опьянение",
                         "Медицинские расходы, если травма получена в состоянии алкогольного опьянения",

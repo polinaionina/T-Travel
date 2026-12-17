@@ -110,11 +110,11 @@
 }
 
 .arrow[data-direction='right'] {
-    --arrow-icon: url('../assets/offers/arrow-right.svg');
+    --arrow-icon: url('../../../shared/assets/arrow-right.svg');
 }
 
 .arrow[data-direction='both'] {
-    --arrow-icon: url('../assets/offers/arrow-right-left.svg');
+    --arrow-icon: url('../../../shared/assets/arrow-right-left.svg');
 }
 .back:hover,
 .actions :is(a, button:not(:first-child)):hover {
@@ -220,23 +220,6 @@
 
 .transferHeader {
     align-items: flex-start;
-}
-
-.transferSummary {
-    display: flex;
-    align-items: flex-start;
-    gap: 12px;
-    min-width: 0;
-}
-
-.transferPhoto {
-    display: block;
-    flex: none;
-    inline-size: clamp(72px, 16vw, 104px);
-    block-size: auto;
-    aspect-ratio: 4 / 3;
-    object-fit: cover;
-    border-radius: var(--radius-md);
 }
 
 .transferHeading {
@@ -527,7 +510,7 @@
     .transferHeader {
         flex-wrap: wrap;
     }
-    .transferSummary {
+    .transferHeading {
         flex: 1 1 170px;
     }
     .transferCost {

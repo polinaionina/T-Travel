@@ -3,6 +3,8 @@ package ru.ttravel.orchestrator.order;
 import org.springframework.stereotype.Service;
 
 import jakarta.validation.constraints.NotNull;
+import ru.ttravel.contracts.order.OrderDto;
+import ru.ttravel.orchestrator.api.mapper.OrderMapper;
 import ru.ttravel.orchestrator.domain.data.TripOrder;
 import ru.ttravel.orchestrator.domain.exceptions.InvalidRequestException;
 import ru.ttravel.orchestrator.domain.exceptions.OrchestratorException;
@@ -31,6 +33,7 @@ public class OrderService {
     private final OrderTransitionService orderTransitionService;
     private final EventService eventService;
     private final UserService userService;
+    private final OrderMapper orderMapper;
 
     private static final Logger log = LoggerFactory.getLogger(OrderService.class);
 
@@ -42,20 +45,22 @@ public class OrderService {
         ComponentStatus.RESERVING
     );
 
-    public record CreateOrderResult(TripOrder order, boolean created) {}
+    public record CreateOrderResult(OrderDto order, boolean created) {}
 
     public OrderService(
         OrderRepository orderRepository,
         IdempotencyService idempotencyService,
         OrderTransitionService orderTransitionService,
         EventService eventService,
-        UserService userService
+        UserService userService,
+        OrderMapper orderMapper
     ) {
         this.orderRepository = orderRepository;
         this.idempotencyService = idempotencyService;
         this.orderTransitionService = orderTransitionService;
         this.eventService = eventService;
         this.userService = userService;
+        this.orderMapper = orderMapper;
     }
 
     @Transactional
@@ -67,7 +72,7 @@ public class OrderService {
         var existing = idempotencyService.findExistingOrder(userId, idempotencyKey);
 
         if (existing.isPresent()) {
-            return new CreateOrderResult(existing.get(), false);
+            return new CreateOrderResult(orderMapper.toDto(existing.get()), false);
         }
 
         userService.ensureUserExists(userId);
@@ -99,7 +104,7 @@ public class OrderService {
                 null
         );
 
-        return new CreateOrderResult(savedOrder, true);
+        return new CreateOrderResult(orderMapper.toDto(savedOrder), true);
     }
 
     @Transactional(readOnly = true)
@@ -109,16 +114,15 @@ public class OrderService {
     }
 
     @Transactional(readOnly = true)
-    public Page<TripOrder> getUserOrders(
+    public Page<OrderDto> getUserOrders(
             Long userId,
             OrderStatus status,
             Pageable pageable
     ) {
-        if (status == null) {
-            return orderRepository.findByUserId(userId, pageable);
-        }
-
-        return orderRepository.findByUserIdAndStatus(userId, status, pageable);
+        var orders = status == null
+                ? orderRepository.findByUserId(userId, pageable)
+                : orderRepository.findByUserIdAndStatus(userId, status, pageable);
+        return orders.map(orderMapper::toDto);
     }
 
     /**

@@ -87,7 +87,7 @@ public class OrderController {
                 ? HttpStatus.CREATED
                 : HttpStatus.OK;
 
-        return ResponseEntity.status(status).body(orderMapper.toDto(result.order()));
+        return ResponseEntity.status(status).body(result.order());
     }
 
     /**
@@ -115,8 +115,7 @@ public class OrderController {
                 Sort.by(Sort.Direction.DESC, "createdAt")
         );
 
-        return orderService.getUserOrders(CurrentUser.id(), status, pageable)
-                .map(orderMapper::toDto);
+        return orderService.getUserOrders(CurrentUser.id(), status, pageable);
     }
 
     /**

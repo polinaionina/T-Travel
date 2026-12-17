@@ -14,6 +14,7 @@ import { useReviewBooking } from '../model/use-review-booking';
 import { useServerBooking } from '../model/use-server-booking';
 import { ReviewPassengers } from './ReviewPassengers';
 import { ReviewServices } from './ReviewServices';
+import { TripHeading } from './TripHeading';
 import styles from './OrderReview.module.css';
 
 interface OrderReviewProps {
@@ -131,10 +132,7 @@ export function OrderReview({
                     <span className={styles.backIcon} aria-hidden="true" />К заполнению данных
                 </Link>
             )}
-            <div className={styles.trip}>
-                <h2>{route}</h2>
-                <p>{description}</p>
-            </div>
+            <TripHeading route={route} description={description} />
             {bookingNotice && (
                 <div>
                     <p role={server.error ? 'alert' : 'status'}>{bookingNotice}</p>

@@ -8,11 +8,13 @@ import type { CheckoutOffer } from '../../../entities/order';
 import type { PassengerDraft } from '../../../entities/passenger';
 import { mockAuthEnabled } from '../../../shared/auth/auth-store';
 import { priceLabel } from '../../../shared/lib/price-label';
+import { reviewTripLabel } from '../../../shared/lib/review-trip-label';
 import { Button } from '../../../shared/ui/button';
 import { LoadingMessage } from '../../../shared/ui/LoadingMessage';
 import { EmptyOffers } from '../../../shared/ui/offer-card/EmptyOffers';
 import { HotelOffers } from '../../../widgets/hotel-offers';
-import { OrderReview, readRejectedOffers } from '../../../widgets/order-review';
+import { OrderReview, readRejectedOffers, RouteDirection } from '../../../widgets/order-review';
+import type { ReviewServices } from '../../../widgets/order-review';
 import calendarIcon from '../assets/calendar.svg?no-inline';
 import flight from '../assets/offers/flight.svg?no-inline';
 import flightActive from '../assets/offers/flight-active.svg?no-inline';
@@ -31,7 +33,6 @@ import {
     nightLabel,
     passengerCount,
     passengerLabel,
-    reviewTripLabel,
     transferPrice,
     transferSchedule,
     tripDateLabel,
@@ -120,29 +121,6 @@ interface TripOffersProps {
         query: URLSearchParams,
         options?: { replace?: boolean; preventScrollReset?: boolean },
     ) => void;
-}
-
-function RouteDirection({
-    from,
-    to,
-    roundTrip,
-}: {
-    from: string;
-    to: string;
-    roundTrip: boolean;
-}): ReactElement {
-    return (
-        <>
-            {from}{' '}
-            <span
-                className={styles.arrow}
-                data-direction={roundTrip ? 'both' : 'right'}
-                role="img"
-                aria-label={roundTrip ? 'туда и обратно' : 'в одну сторону'}
-            />{' '}
-            {to}
-        </>
-    );
 }
 
 function readHotelStay(query: URLSearchParams, flightDate: string): TripDates {
@@ -322,6 +300,7 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
     }, [requested]);
 
     const passengerSending = passengerSubmission?.status === 'sending';
+    const [passengerFormValid, setPassengerFormValid] = useState(false);
     const passengerError =
         passengerSubmission?.status === 'error' ? passengerSubmission.message : undefined;
     const editedStep = passengerDraft
@@ -701,17 +680,63 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                       passengers,
                   }))
                 : undefined;
+        const services: ReviewServices = {
+            flight: {
+                price: chosenFlight.price,
+                carriers: chosenFlight.carriers,
+                legs: chosenFlight.legs,
+                cabin: cabins[trip.cabin],
+                travelers: passengers,
+            },
+            hotel: {
+                title: chosenHotel.title,
+                city: chosenHotel.city,
+                address: chosenHotel.address,
+                amenities: chosenHotel.amenities,
+                cancellation: chosenHotel.cancellation,
+                price: hotelPrice,
+                nights: roundTrip ? nights : stayDetails,
+            },
+            transfer: chosenTransfer && {
+                title: chosenTransfer.title,
+                legs: transferSchedule(chosenTransfer, passengers, bookedTransferFlight),
+                seats: chosenTransfer.shuttle ? passengers : chosenTransfer.seats,
+                shuttle: chosenTransfer.shuttle,
+                demo: !chosenTransfer.legs,
+            },
+            insurance: savedInsurance
+                ? {
+                      price: savedInsurance.price,
+                      title: savedInsurance.program,
+                      coverage: savedInsurance.coverage,
+                      activity: catalog?.activities.find(
+                          ({ id }) => id === savedInsurance.activityCode,
+                      )?.title,
+                      options: catalog?.options.filter(({ id }) =>
+                          savedInsurance.optionCodes.includes(id),
+                      ),
+                  }
+                : insuranceIncluded
+                  ? {
+                        basePrice: insuranceBasePrice,
+                        price: insurancePrice,
+                        title: activity,
+                        coverage: amount,
+                        options: insuranceAddOns,
+                    }
+                  : undefined,
+        };
         const checkoutOffers: CheckoutOffer[] = [
             {
                 type: 'FLIGHT',
                 offerId: chosenFlight.id,
-                offer: { to: destination, departure: trip.dates.start },
+                offer: { to: destination, departure: trip.dates.start, details: services.flight },
                 items: flightItems,
             },
             {
                 type: 'HOTEL',
                 offerId: chosenHotel.id,
-                offer: { name: chosenHotel.title, city: chosenHotel.city },
+                offer: { name: chosenHotel.title, city: chosenHotel.city, details: services.hotel },
             },
         ];
         if (savedInsurance) {
@@ -724,6 +749,7 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                     activityCode: savedInsurance.activityCode,
                     optionCodes: savedInsurance.optionCodes,
                     insuredPassengers: savedInsurance.insuredPassengers,
+                    details: services.insurance,
                 },
             });
         }
@@ -731,6 +757,7 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
             checkoutOffers.push({
                 type: 'TRANSFER',
                 offerId: chosenTransfer.id,
+                offer: { details: services.transfer },
                 items: transferItems,
             });
         }
@@ -765,42 +792,7 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                 }}
                 description={reviewTripLabel(trip)}
                 route={<RouteDirection from={origin} to={destination} roundTrip={roundTrip} />}
-                services={{
-                    flight: { ...chosenFlight, cabin: cabins[trip.cabin], travelers: passengers },
-                    hotel: {
-                        ...chosenHotel,
-                        price: hotelPrice,
-                        nights: roundTrip ? nights : stayDetails,
-                    },
-                    transfer: chosenTransfer && {
-                        title: chosenTransfer.title,
-                        legs: transferSchedule(chosenTransfer, passengers, bookedTransferFlight),
-                        seats: chosenTransfer.shuttle ? passengers : chosenTransfer.seats,
-                        shuttle: chosenTransfer.shuttle,
-                        demo: !chosenTransfer.legs,
-                    },
-                    insurance: savedInsurance
-                        ? {
-                              price: savedInsurance.price,
-                              title: savedInsurance.program,
-                              coverage: savedInsurance.coverage,
-                              activity: catalog?.activities.find(
-                                  ({ id }) => id === savedInsurance.activityCode,
-                              )?.title,
-                              options: catalog?.options.filter(({ id }) =>
-                                  savedInsurance.optionCodes.includes(id),
-                              ),
-                          }
-                        : insuranceIncluded
-                          ? {
-                                basePrice: insuranceBasePrice,
-                                price: insurancePrice,
-                                title: activity,
-                                coverage: amount,
-                                options: insuranceAddOns,
-                            }
-                          : undefined,
-                }}
+                services={services}
                 passengers={passengerDraft.passengers}
                 passengersPath={`?${stepQuery('passengers')}`}
                 editOrderPath={`?${stepQuery('flight')}`}
@@ -1023,6 +1015,7 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                                       }
                                     : undefined
                             }
+                            onValidityChange={setPassengerFormValid}
                             onComplete={(draft) => void reviewTrip(draft)}
                         />
                     )}
@@ -1087,7 +1080,7 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                                 <Button
                                     type="submit"
                                     form="passenger-details"
-                                    disabled={passengerSending}
+                                    disabled={passengerSending || !passengerFormValid}
                                 >
                                     {passengerSending ? 'Отправляем…' : 'Продолжить'}
                                 </Button>

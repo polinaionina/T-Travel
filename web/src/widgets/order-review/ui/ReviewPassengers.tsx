@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 
 import { internationalPassport } from '../../../entities/passenger';
 import type { Passenger } from '../../../entities/passenger';
@@ -65,6 +65,23 @@ function PassengerCard({
     );
 }
 
+export function PassengerDetailsSection({
+    passengers,
+    children,
+}: {
+    passengers?: readonly Passenger[];
+    children?: ReactNode;
+}): ReactElement {
+    return (
+        <ReviewSection title="Данные пассажиров">
+            {passengers?.map((passenger, index) => (
+                <PassengerCard key={index + 1} passenger={passenger} number={index + 1} />
+            ))}
+            {children}
+        </ReviewSection>
+    );
+}
+
 export function ReviewPassengers({
     passengers,
     total,
@@ -99,11 +116,7 @@ export function ReviewPassengers({
 
     return (
         <aside className={styles.passengers} aria-label="Данные пассажиров и оплата">
-            <ReviewSection title="Данные пассажиров">
-                {passengers.map((passenger, index) => (
-                    <PassengerCard key={index + 1} passenger={passenger} number={index + 1} />
-                ))}
-            </ReviewSection>
+            <PassengerDetailsSection passengers={passengers} />
             <div className={styles.payment}>
                 <div className={styles.row}>
                     <span>Итого</span>
