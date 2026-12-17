@@ -1,5 +1,4 @@
-import { delay } from 'msw';
-import { http, HttpResponse } from 'msw/http';
+import { delay, http, HttpResponse } from 'msw';
 
 import { getDemoHotelOffers } from './hotel-offers';
 
