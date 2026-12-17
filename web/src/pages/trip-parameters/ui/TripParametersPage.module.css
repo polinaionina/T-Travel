@@ -202,10 +202,10 @@
 
 .photo > img {
     position: absolute;
-    inset-block-start: -2.71%;
-    inset-inline-start: -21.77%;
-    inline-size: 145.58%;
-    block-size: 105.42%;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
 }
 
 .country {
