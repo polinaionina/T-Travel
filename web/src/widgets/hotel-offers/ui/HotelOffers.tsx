@@ -2,7 +2,6 @@ import type { ReactElement } from 'react';
 
 import { HotelOfferCard } from '../../../entities/hotel-offer';
 import type { HotelOffersState } from '../../../entities/hotel-offer';
-import { Button } from '../../../shared/ui/button';
 import { LoadingMessage } from '../../../shared/ui/LoadingMessage';
 import { OfferSelectButton } from '../../../shared/ui/offer-card';
 import { HotelOffersEmpty } from './HotelOffersEmpty';
@@ -32,16 +31,8 @@ export function HotelOffers({
     if (state.status === 'loading')
         return <LoadingMessage>Загружаем предложения отелей…</LoadingMessage>;
 
-    if (state.status === 'error') {
-        return (
-            <div className={styles.feedback}>
-                <p role="alert">Не удалось загрузить отели</p>
-                <Button variant="secondary" onClick={onRetry}>
-                    Повторить
-                </Button>
-            </div>
-        );
-    }
+    if (state.status === 'error')
+        return <HotelOffersEmpty editTripPath={editTripPath} onRetry={onRetry} />;
 
     const offers = state.offers.filter(({ id }) => !rejectedIds?.includes(id));
     if (offers.length === 0) return <HotelOffersEmpty editTripPath={editTripPath} />;

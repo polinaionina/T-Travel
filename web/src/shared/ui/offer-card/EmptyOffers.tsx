@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react';
 
-import { ButtonLink } from '../button';
+import { Button, ButtonLink } from '../button';
 import styles from './EmptyOffers.module.css';
 
 export function EmptyOffers({
@@ -9,23 +9,31 @@ export function EmptyOffers({
     title,
     description,
     to,
+    onRetry,
 }: {
     image: string;
     width: number;
     title: string;
-    description: string;
+    description?: string;
     to: string;
+    onRetry?: () => void;
 }): ReactElement {
     return (
         <section className={styles.empty}>
             <img src={image} alt="" width={width} height={200} />
-            <div>
+            <div role={onRetry ? 'alert' : 'status'}>
                 <h2>{title}</h2>
-                <p>{description}</p>
+                {description && <p>{description}</p>}
             </div>
-            <ButtonLink to={to} variant="secondary">
-                Изменить даты
-            </ButtonLink>
+            {onRetry ? (
+                <Button variant="secondary" onClick={onRetry}>
+                    Повторить
+                </Button>
+            ) : (
+                <ButtonLink to={to} variant="secondary">
+                    Изменить даты
+                </ButtonLink>
+            )}
         </section>
     );
 }

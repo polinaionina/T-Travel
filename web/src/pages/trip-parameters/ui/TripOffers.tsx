@@ -23,6 +23,7 @@ import hotelActive from '../assets/offers/hotel-active.svg?no-inline';
 import insurance from '../assets/offers/insurance.svg?no-inline';
 import insuranceActive from '../assets/offers/insurance-active.svg?no-inline';
 import noFlights from '../assets/offers/no-flights.svg?no-inline';
+import shuttle from '../assets/offers/shuttle.png';
 import transfer from '../assets/offers/transfer.svg?no-inline';
 import transferActive from '../assets/offers/transfer-active.svg?no-inline';
 import { cityLabel } from '../model/cities';
@@ -170,6 +171,9 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
         trip.dates.start < todayIso()
             ? []
             : allFlights.filter(({ id }) => !rejected.flight?.includes(id));
+    const flightSearchFailed = flightSearch.status === 'error';
+    const showFlightFeedback =
+        flightSearchFailed || (flightSearch.status === 'ready' && flights.length === 0);
     const chosenFlight = allFlights.find(({ id }) => id === query.get('flight'));
     const transferFlight =
         allFlights.find(({ id }) => id === query.get(transferFlightParam)) ?? chosenFlight;
@@ -187,9 +191,10 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
             : null,
     );
     const offeredHotels = hotelOffers.status === 'ready' ? hotelOffers.offers : [];
-    const hasNoHotels =
-        hotelOffers.status === 'ready' &&
-        offeredHotels.every(({ id }) => rejected.hotel?.includes(id));
+    const showHotelFeedback =
+        hotelOffers.status === 'error' ||
+        (hotelOffers.status === 'ready' &&
+            offeredHotels.every(({ id }) => rejected.hotel?.includes(id)));
     const chosenHotel = offeredHotels.find(({ id }) => id === query.get('hotel'));
     const selectedHotel =
         chosenHotel && !rejected.hotel?.includes(chosenHotel.id) ? chosenHotel : undefined;
@@ -203,6 +208,10 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
         transferSearch.status === 'ready'
             ? transferSearch.offers.filter(({ id }) => !rejected.transfer?.includes(id))
             : [];
+    const transferSearchFailed = transferSearch.status === 'error';
+    const showTransferFeedback =
+        transferSearchFailed ||
+        (transferSearch.status === 'ready' && offeredTransfers.length === 0);
     const chosenTransfer = (transferSearch.status === 'ready' ? transferSearch.offers : []).find(
         ({ id, seats, shuttle }) =>
             id === query.get('transfer') && (shuttle || seats >= passengers),
@@ -841,12 +850,8 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
             <div className={styles.columns}>
                 <div className={styles.offerList}>
                     {!editingService &&
-                        !(step === 'hotel' && roundTrip && hasNoHotels) &&
-                        !(
-                            step === 'flight' &&
-                            flightSearch.status === 'ready' &&
-                            flights.length === 0
-                        ) && (
+                        !(step === 'hotel' && roundTrip && showHotelFeedback) &&
+                        !(step === 'flight' && showFlightFeedback) && (
                             <Link className={styles.back} to={backLink}>
                                 <span
                                     className={styles.arrow}
@@ -868,25 +873,24 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                     {step === 'flight' && flightSearch.status === 'loading' && (
                         <LoadingMessage>Ищем билеты…</LoadingMessage>
                     )}
-                    {step === 'flight' && flightSearch.status === 'error' && (
-                        <div>
-                            <p role="alert">Не удалось загрузить билеты</p>
-                            <Button variant="secondary" onClick={retryFlights}>
-                                Повторить
-                            </Button>
-                        </div>
+                    {step === 'flight' && showFlightFeedback && (
+                        <EmptyOffers
+                            image={noFlights}
+                            width={202}
+                            title={
+                                flightSearchFailed
+                                    ? 'Упс, возникла ошибка при поиске билетов'
+                                    : 'Кажется, в эти даты можно улететь только на Луну'
+                            }
+                            description={
+                                flightSearchFailed
+                                    ? 'Попробуйте ещё раз'
+                                    : 'Билетов по заданным параметрам нет. Попробуйте изменить маршрут, даты или класс обслуживания'
+                            }
+                            to={`?${stepQuery()}`}
+                            onRetry={flightSearchFailed ? retryFlights : undefined}
+                        />
                     )}
-                    {step === 'flight' &&
-                        flightSearch.status === 'ready' &&
-                        flights.length === 0 && (
-                            <EmptyOffers
-                                image={noFlights}
-                                width={202}
-                                title="Кажется, в эти даты можно улететь только на Луну"
-                                description="Билетов по заданным параметрам нет. Попробуйте изменить маршрут, даты или класс обслуживания."
-                                to={`?${stepQuery()}`}
-                            />
-                        )}
                     {step === 'hotel' && !roundTrip && (
                         <section className={styles.stayDates}>
                             <h2>Даты проживания</h2>
@@ -927,14 +931,21 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                             {transferSearch.status === 'loading' && (
                                 <LoadingMessage>Загружаем предложения трансфера…</LoadingMessage>
                             )}
-                            {transferSearch.status === 'error' && (
-                                <div>
-                                    <p role="alert">Не удалось загрузить трансферы.</p>
-                                    <Button onClick={retryTransfers}>Повторить</Button>
-                                </div>
-                            )}
-                            {transferSearch.status === 'ready' && offeredTransfers.length === 0 && (
-                                <p role="status">Нет доступных трансферов на выбранные даты.</p>
+                            {showTransferFeedback && (
+                                <EmptyOffers
+                                    image={shuttle}
+                                    width={200}
+                                    title={
+                                        transferSearchFailed
+                                            ? 'Упс, возникла ошибка при поиске трансферов'
+                                            : 'Нет доступных трансферов на выбранные даты'
+                                    }
+                                    description={
+                                        transferSearchFailed ? 'Попробуйте ещё раз' : undefined
+                                    }
+                                    to={`?${stepQuery()}`}
+                                    onRetry={transferSearchFailed ? retryTransfers : undefined}
+                                />
                             )}
                             {offeredTransfers.map((offer) => (
                                 <TransferCard
