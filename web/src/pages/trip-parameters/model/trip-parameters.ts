@@ -60,7 +60,7 @@ export function readTripParameters(
     const from = query.get('from');
     const to = query.get('to');
     const cabin = query.get('cabin') as Cabin;
-    const adults = Math.max(1, count(query.get('adults'), 2));
+    const adults = Math.max(1, count(query.get('adults'), 1));
     const kind = query.get('kind') === 'one-way' ? 'one-way' : 'round-trip';
     const start = readDate(query.get('dateFrom'));
     const end = readDate(query.get('dateTo'));
