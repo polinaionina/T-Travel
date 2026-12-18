@@ -16,6 +16,9 @@ export function MaskedDateField({
     required,
     max,
     disabled,
+    submitDisplayValue,
+    'aria-invalid': invalid,
+    'aria-describedby': describedBy,
 }: {
     className: string;
     label: string;
@@ -24,6 +27,9 @@ export function MaskedDateField({
     required?: boolean;
     max?: string;
     disabled?: boolean;
+    submitDisplayValue?: boolean;
+    'aria-invalid'?: boolean;
+    'aria-describedby'?: string;
 }): ReactElement {
     const input = useRef<HTMLInputElement>(null);
     const [value, setValue] = useState(displayDate(initial));
@@ -41,6 +47,9 @@ export function MaskedDateField({
             <span>{label}</span>
             <IMaskInput
                 inputRef={input}
+                name={submitDisplayValue ? name : undefined}
+                aria-invalid={invalid}
+                aria-describedby={describedBy}
                 inputMode="numeric"
                 mask="00.00.0000"
                 placeholder="дд.мм.гггг"
@@ -60,7 +69,9 @@ export function MaskedDateField({
                 }}
                 pattern={valid ? undefined : '(?!)'}
             />
-            <input type="hidden" name={name} value={valid ? iso : ''} disabled={disabled} />
+            {!submitDisplayValue && (
+                <input type="hidden" name={name} value={valid ? iso : ''} disabled={disabled} />
+            )}
         </label>
     );
 }

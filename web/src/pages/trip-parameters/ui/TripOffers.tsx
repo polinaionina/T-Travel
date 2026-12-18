@@ -325,7 +325,6 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
     }, [requested]);
 
     const passengerSending = passengerSubmission?.status === 'sending';
-    const [passengerFormValid, setPassengerFormValid] = useState(false);
     const passengerError =
         passengerSubmission?.status === 'error' ? passengerSubmission.message : undefined;
     const editedStep = passengerDraft
@@ -1035,7 +1034,6 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                                       }
                                     : undefined
                             }
-                            onValidityChange={setPassengerFormValid}
                             onComplete={(draft) => void reviewTrip(draft)}
                         />
                     )}
@@ -1100,7 +1098,7 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                                 <Button
                                     type="submit"
                                     form="passenger-details"
-                                    disabled={passengerSending || !passengerFormValid}
+                                    disabled={passengerSending}
                                 >
                                     {passengerSending ? 'Отправляем…' : 'Продолжить'}
                                 </Button>

@@ -15,6 +15,7 @@ interface OptionSelectProps {
     triggerId?: string;
     appearance?: 'field';
     invalid?: boolean;
+    describedBy?: string;
 }
 
 export function OptionSelect({
@@ -26,6 +27,7 @@ export function OptionSelect({
     triggerId,
     appearance,
     invalid,
+    describedBy,
 }: OptionSelectProps): ReactElement {
     const id = useId();
     const buttonId = triggerId ?? `${id}-trigger`;
@@ -47,6 +49,7 @@ export function OptionSelect({
                 aria-expanded={open}
                 aria-controls={open ? `${id}-menu` : undefined}
                 aria-invalid={invalid || undefined}
+                aria-describedby={describedBy}
                 onClick={(event) => setAnchor(event.currentTarget)}
             >
                 <span className={styles.caption}>

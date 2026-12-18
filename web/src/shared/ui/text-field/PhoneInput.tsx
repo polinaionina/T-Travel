@@ -12,7 +12,15 @@ function preparePhone(value: string): string {
 export function PhoneInput(
     props: Pick<
         ComponentProps<'input'>,
-        'id' | 'name' | 'defaultValue' | 'required' | 'aria-label' | 'className' | 'autoFocus'
+        | 'id'
+        | 'name'
+        | 'defaultValue'
+        | 'required'
+        | 'aria-label'
+        | 'aria-invalid'
+        | 'aria-describedby'
+        | 'className'
+        | 'autoFocus'
     >,
 ): ReactElement {
     const [focused, setFocused] = useState(false);
