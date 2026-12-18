@@ -23,7 +23,7 @@ import hotelActive from '../assets/offers/hotel-active.svg?no-inline';
 import insurance from '../assets/offers/insurance.svg?no-inline';
 import insuranceActive from '../assets/offers/insurance-active.svg?no-inline';
 import noFlights from '../assets/offers/no-flights.svg?no-inline';
-import shuttle from '../assets/offers/shuttle.png';
+import noTransfers from '../assets/offers/no-transfers.svg?no-inline';
 import transfer from '../assets/offers/transfer.svg?no-inline';
 import transferActive from '../assets/offers/transfer-active.svg?no-inline';
 import { cityLabel } from '../model/cities';
@@ -851,6 +851,7 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                 <div className={styles.offerList}>
                     {!editingService &&
                         !(step === 'hotel' && roundTrip && showHotelFeedback) &&
+                        !(step === 'transfer' && showTransferFeedback) &&
                         !(step === 'flight' && showFlightFeedback) && (
                             <Link className={styles.back} to={backLink}>
                                 <span
@@ -933,15 +934,17 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                             )}
                             {showTransferFeedback && (
                                 <EmptyOffers
-                                    image={shuttle}
-                                    width={200}
+                                    image={noTransfers}
+                                    width={243}
                                     title={
                                         transferSearchFailed
                                             ? 'Упс, возникла ошибка при поиске трансферов'
-                                            : 'Нет доступных трансферов на выбранные даты'
+                                            : 'Похоже, придётся пойти пешком'
                                     }
                                     description={
-                                        transferSearchFailed ? 'Попробуйте ещё раз' : undefined
+                                        transferSearchFailed
+                                            ? 'Попробуйте ещё раз'
+                                            : 'На выбранные даты нет доступных трансферов. Можно продолжить оформление поездки без трансфера или изменить даты поездки'
                                     }
                                     to={`?${stepQuery()}`}
                                     onRetry={transferSearchFailed ? retryTransfers : undefined}
