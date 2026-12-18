@@ -11,16 +11,20 @@ export function EmptyOffers({
     to,
     onRetry,
 }: {
-    image: string;
-    width: number;
+    image: string | ReactElement;
+    width?: number;
     title: string;
     description?: string;
-    to: string;
+    to?: string;
     onRetry?: () => void;
 }): ReactElement {
     return (
         <section className={styles.empty}>
-            <img src={image} alt="" width={width} height={200} />
+            {typeof image === 'string' ? (
+                <img src={image} alt="" width={width} height={200} />
+            ) : (
+                image
+            )}
             <div role={onRetry ? 'alert' : 'status'}>
                 <h2>{title}</h2>
                 {description && <p>{description}</p>}
@@ -29,11 +33,11 @@ export function EmptyOffers({
                 <Button variant="secondary" onClick={onRetry}>
                     Повторить
                 </Button>
-            ) : (
+            ) : to ? (
                 <ButtonLink to={to} variant="secondary">
                     Изменить даты
                 </ButtonLink>
-            )}
+            ) : null}
         </section>
     );
 }

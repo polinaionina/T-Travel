@@ -22,6 +22,7 @@ import hotel from '../assets/offers/hotel.svg?no-inline';
 import hotelActive from '../assets/offers/hotel-active.svg?no-inline';
 import insurance from '../assets/offers/insurance.svg?no-inline';
 import insuranceActive from '../assets/offers/insurance-active.svg?no-inline';
+import insuranceLoadError from '../assets/offers/insurance-load-error.svg?no-inline';
 import noFlights from '../assets/offers/no-flights.svg?no-inline';
 import noTransfers from '../assets/offers/no-transfers.svg?no-inline';
 import transfer from '../assets/offers/transfer.svg?no-inline';
@@ -65,6 +66,21 @@ import styles from './TripOffers.module.css';
 import { TripPicker } from './TripPicker';
 
 export type TripStep = 'flight' | 'hotel' | 'transfer' | 'insurance' | 'passengers';
+
+function InsuranceLoadError({ onRetry }: { onRetry: () => void }): ReactElement {
+    return (
+        <EmptyOffers
+            image={
+                <div className={styles.insuranceErrorIllustration}>
+                    <img src={insuranceLoadError} alt="" width={145} height={171} />
+                </div>
+            }
+            title="Упс, возникла ошибка при загрузке страховки"
+            description="Попробуйте ещё раз"
+            onRetry={onRetry}
+        />
+    );
+}
 
 const serviceEditParam = 'editService';
 const checkoutParam = 'checkout';
@@ -335,6 +351,14 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                 ? displayedInsurance
                 : undefined
             : savedInsurance;
+    const retryInsuranceLoad =
+        catalogSearch.status === 'error' || (catalog && !activityCode)
+            ? retryCatalog
+            : activityCode &&
+                (insuranceSearch.status === 'error' ||
+                    (insuranceSearch.status === 'ready' && !selectedInsurance))
+              ? retryInsurance
+              : undefined;
     const insuranceIncluded = mockAuthEnabled
         ? savedInsuranceId === 'yes'
         : Boolean(savedInsurance);
@@ -620,10 +644,7 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                 {insuranceSearch.status === 'loading' ? (
                     <LoadingMessage>Загружаем данные страховки…</LoadingMessage>
                 ) : insuranceSearch.status === 'error' ? (
-                    <div className={styles.offerList}>
-                        <p role="alert">Не удалось загрузить данные страховки.</p>
-                        <Button onClick={retryInsurance}>Повторить</Button>
-                    </div>
+                    <InsuranceLoadError onRetry={retryInsurance} />
                 ) : (
                     <div className={styles.offerList}>
                         <p role="status">Выберите актуальное предложение страховки.</p>
@@ -852,6 +873,7 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                     {!editingService &&
                         !(step === 'hotel' && roundTrip && showHotelFeedback) &&
                         !(step === 'transfer' && showTransferFeedback) &&
+                        !(step === 'insurance' && retryInsuranceLoad) &&
                         !(step === 'flight' && showFlightFeedback) && (
                             <Link className={styles.back} to={backLink}>
                                 <span
@@ -975,21 +997,15 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                             onToggle={toggleExtra}
                         />
                     )}
-                    {step === 'insurance' && !mockAuthEnabled && (
-                        <>
-                            {catalogSearch.status === 'loading' && (
-                                <LoadingMessage>Загружаем каталог страховки…</LoadingMessage>
-                            )}
-                            {catalogSearch.status === 'error' && (
-                                <div>
-                                    <p role="alert">Не удалось загрузить каталог страховки.</p>
-                                    <Button onClick={retryCatalog}>Повторить</Button>
-                                </div>
-                            )}
-                            {catalog && !activityCode && (
-                                <p role="status">В каталоге пока нет доступных типов отдыха.</p>
-                            )}
-                            {catalog && activityCode && (
+                    {step === 'insurance' &&
+                        !mockAuthEnabled &&
+                        (retryInsuranceLoad ? (
+                            <InsuranceLoadError onRetry={retryInsuranceLoad} />
+                        ) : catalogSearch.status === 'loading' ? (
+                            <LoadingMessage>Загружаем каталог страховки…</LoadingMessage>
+                        ) : (
+                            catalog &&
+                            activityCode && (
                                 <LiveInsuranceOptions
                                     catalog={catalog}
                                     offers={offeredInsurance}
@@ -1000,18 +1016,8 @@ export function TripOffers({ trip, userId, query, onChange }: TripOffersProps): 
                                     onActivity={(id) => changeInsuranceOption('activity', id)}
                                     onToggle={toggleExtra}
                                 />
-                            )}
-                            {activityCode && insuranceSearch.status === 'error' && (
-                                <div>
-                                    <p role="alert">Не удалось рассчитать стоимость страховки.</p>
-                                    <Button onClick={retryInsurance}>Повторить</Button>
-                                </div>
-                            )}
-                            {insuranceSearch.status === 'ready' && !selectedInsurance && (
-                                <p role="status">Нет доступных страховок на выбранные даты.</p>
-                            )}
-                        </>
-                    )}
+                            )
+                        ))}
                     {step === 'passengers' && (
                         <PassengerDetails
                             count={passengers}
