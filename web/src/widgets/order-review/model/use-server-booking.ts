@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react';
 
 import {
     confirmCheckoutOrder,
-    deleteOrderComponent,
+    OrderError,
     readCheckoutOrder,
     resolveOrderDraft,
 } from '../../../entities/order';
+import { matchesCheckoutOffer } from '../../../entities/order/api/order-checkout';
+import type { CheckoutPriceApproval } from '../../../entities/order/api/order-checkout';
 import { subscribeOrderEvents } from '../../../entities/order/api/order-events';
 import type { CheckoutOrder, OrderComponentType } from '../../../entities/order';
 import type { ReviewBooking } from './review';
@@ -15,15 +17,24 @@ export function useServerBooking(booking: ReviewBooking): {
     loading: boolean;
     submitting: boolean;
     error?: string;
+    unavailable?: OrderComponentType;
+    supplierFailure?: { componentType?: OrderComponentType; checking?: boolean };
+    acceptPrice: (approval: CheckoutPriceApproval) => void;
     reload: () => void;
-    removeComponent: (type: OrderComponentType) => Promise<void>;
 } {
     // OrderReview is keyed by the draft and the selected offers.
     const [checkout] = useState(booking.checkout);
     const [order, setOrder] = useState<CheckoutOrder>();
     const [error, setError] = useState<string>();
+    const [unavailable, setUnavailable] = useState<OrderComponentType>();
+    const [supplierFailure, setSupplierFailure] = useState<{
+        componentType?: OrderComponentType;
+        checking?: boolean;
+    }>();
+    const [retrySupplier, setRetrySupplier] = useState(false);
     const [attempt, setAttempt] = useState(0);
     const [submitting, setSubmitting] = useState(false);
+    const [approval, setApproval] = useState<CheckoutPriceApproval>();
 
     useEffect(() => {
         if (!checkout?.userId || !checkout.key || checkout.blocked) return;
@@ -43,20 +54,28 @@ export function useServerBooking(booking: ReviewBooking): {
                 if (signal.aborted) return;
                 draftId = draft.id;
                 const changed = offers.some(
-                    ({ type, offerId }) =>
-                        !draft.components.some(
-                            (component) => component.type === type && component.offerId === offerId,
+                    (offer) =>
+                        !draft.components.some((component) =>
+                            matchesCheckoutOffer(component, offer),
                         ),
                 );
                 const shouldConfirm =
-                    draft.status === 'DRAFT' || (draft.status === 'ACTION_REQUIRED' && changed);
+                    draft.status === 'DRAFT' ||
+                    (draft.status === 'ACTION_REQUIRED' &&
+                        (changed || Boolean(approval) || retrySupplier));
                 if (shouldConfirm) setSubmitting(true);
-                setOrder(draft);
+                if (!approval || !shouldConfirm) setOrder(draft);
                 if (!shouldConfirm) return;
 
-                const updated = await confirmCheckoutOrder(draft.id, offers, signal, (snapshot) => {
-                    if (!signal.aborted) setOrder(snapshot);
-                });
+                const updated = await confirmCheckoutOrder(
+                    draft.id,
+                    offers,
+                    signal,
+                    (snapshot) => {
+                        if (!signal.aborted && !approval) setOrder(snapshot);
+                    },
+                    approval,
+                );
                 if (!signal.aborted) setOrder(updated);
             } catch (reason) {
                 if (signal.aborted) return;
@@ -66,14 +85,36 @@ export function useServerBooking(booking: ReviewBooking): {
                     ? await readCheckoutOrder(draftId, signal).catch(() => undefined)
                     : undefined;
                 if (signal.aborted) return;
-                if (current) {
+                const priceExceeded =
+                    reason instanceof OrderError && reason.code === 'PRICE_APPROVAL_EXCEEDED';
+                if (current && !priceExceeded) {
                     setOrder(current);
                     if (['CONFIRMING', 'PAYMENT_PENDING', 'CONFIRMED'].includes(current.status))
                         return;
                 }
-                setError(
-                    reason instanceof Error ? reason.message : 'Не удалось запустить бронирование.',
-                );
+                if (
+                    reason instanceof OrderError &&
+                    reason.code === 'OFFER_UNAVAILABLE' &&
+                    reason.componentType
+                ) {
+                    setUnavailable(reason.componentType);
+                } else if (
+                    reason instanceof OrderError &&
+                    (reason.code === 'SUPPLIER_UNAVAILABLE' || reason.code === 'BOOKING_PROCESSING')
+                ) {
+                    setSupplierFailure({
+                        componentType: reason.componentType,
+                        checking: reason.code === 'BOOKING_PROCESSING',
+                    });
+                } else {
+                    setError(
+                        priceExceeded
+                            ? reason.message
+                            : approval
+                              ? 'Не удалось подтвердить цену, выберите другой вариант'
+                              : 'Не удалось запустить бронирование. Попробуйте ещё раз.',
+                    );
+                }
             } finally {
                 if (!signal.aborted) setSubmitting(false);
             }
@@ -81,20 +122,24 @@ export function useServerBooking(booking: ReviewBooking): {
 
         void start();
         return (): void => controller.abort();
-    }, [checkout, attempt]);
+    }, [checkout, attempt, approval, retrySupplier]);
 
     const orderId = order?.id;
     const confirming = order?.status === 'CONFIRMING';
 
     useEffect(() => {
-        if (!orderId || error) return;
+        if (!orderId || error || submitting) return;
         const id = orderId;
+        const controller = new AbortController();
         const active = new Set(['CONFIRMING', 'CANCELLING', 'PAYMENT_PENDING']);
 
         function refresh(): void {
-            void readCheckoutOrder(id, new AbortController().signal).then(
+            void readCheckoutOrder(id, controller.signal).then(
                 (current) => {
-                    if (active.has(current.status) || current.status !== order?.status) {
+                    if (
+                        !controller.signal.aborted &&
+                        (active.has(current.status) || current.status !== order?.status)
+                    ) {
                         setOrder(current);
                     }
                 },
@@ -105,8 +150,11 @@ export function useServerBooking(booking: ReviewBooking): {
         }
 
         const unsubscribe = subscribeOrderEvents(id, refresh);
-        return unsubscribe;
-    }, [orderId, order?.status, error]);
+        return (): void => {
+            controller.abort();
+            unsubscribe();
+        };
+    }, [orderId, order?.status, error, submitting]);
 
     useEffect(() => {
         if (!confirming || !orderId || error) return;
@@ -141,34 +189,33 @@ export function useServerBooking(booking: ReviewBooking): {
     }, [confirming, orderId, error]);
 
     function reload(): void {
+        setRetrySupplier(Boolean(supplierFailure));
         setOrder(undefined);
         setError(undefined);
+        setUnavailable(undefined);
+        setSupplierFailure(undefined);
+        setApproval(undefined);
         setAttempt((value) => value + 1);
     }
 
-    async function removeComponent(type: OrderComponentType): Promise<void> {
-        if (!order) throw new Error('Заказ ещё не загружен');
-        const component = order.components
-            .filter((item) => item.type === type)
-            .sort((a, b) => (b.id ?? 0) - (a.id ?? 0))[0];
-        if (!component?.id) throw new Error('Услуга не найдена в заказе');
-
-        const controller = new AbortController();
-        try {
-            const updated = await deleteOrderComponent(order.id, component.id, controller.signal);
-            setOrder(updated);
-        } catch (reason) {
-            const message = reason instanceof Error ? reason.message : 'Не удалось удалить услугу.';
-            throw new Error(message, { cause: reason });
-        }
+    function acceptPrice(price: CheckoutPriceApproval): void {
+        if (submitting) return;
+        setError(undefined);
+        setSubmitting(true);
+        setApproval(price);
+        setAttempt((value) => value + 1);
     }
 
     return {
         order,
-        loading: Boolean(checkout?.key && !checkout.blocked && !order && !error),
+        loading: Boolean(
+            checkout?.key && !checkout.blocked && !order && !error && !supplierFailure,
+        ),
         submitting,
         error,
+        unavailable,
+        supplierFailure,
+        acceptPrice,
         reload,
-        removeComponent,
     };
 }

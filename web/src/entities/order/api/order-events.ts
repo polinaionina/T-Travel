@@ -1,11 +1,35 @@
+import { z } from 'zod';
+
+import { fetchOrchestrator } from '../../../shared/auth/auth-api';
 import { useAuthStore } from '../../../shared/auth/auth-store';
+
+const componentEvents = z.array(
+    z.object({
+        id: z.number(),
+        eventType: z.string(),
+        reason: z.string().nullish(),
+    }),
+);
+export type ComponentEvent = z.infer<typeof componentEvents>[number];
+
+export async function readComponentEvents(
+    orderId: number,
+    componentId: number,
+    signal: AbortSignal,
+): Promise<ComponentEvent[]> {
+    const response = await fetchOrchestrator(
+        `/orders/${orderId}/events?componentId=${componentId}`,
+        {
+            signal,
+        },
+    );
+    if (!response.ok) throw new Error('Не удалось загрузить изменения цены');
+    return componentEvents.parse(await response.json());
+}
 
 export type OrderEventCallback = () => void;
 
-export function subscribeOrderEvents(
-    orderId: number,
-    onEvent: OrderEventCallback,
-): () => void {
+export function subscribeOrderEvents(orderId: number, onEvent: OrderEventCallback): () => void {
     const { session } = useAuthStore.getState();
     const token = session?.tokens?.accessToken;
     if (!token) return () => {};

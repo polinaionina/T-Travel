@@ -15,21 +15,17 @@ const bookingBadges: Record<
     confirmed: { label: 'Забронировано', icon: check, width: 12, height: 9 },
     booking: { label: 'Бронируется', icon: bookingProgress, width: 10, height: 10 },
     unconfirmed: { label: 'Не подтверждено', icon: bookingUnconfirmed, width: 12, height: 12 },
-    reserved: { label: 'Зарезервировано' },
-    'not-started': { label: 'Не начато' },
 };
 
 export function ReviewSection({
     title,
     status,
     editPath,
-    onRemove,
     children,
 }: {
     title: string;
     status?: BookingStatus;
     editPath?: string;
-    onRemove?: () => void;
     children: ReactNode;
 }): ReactElement {
     const id = useId();
@@ -67,29 +63,17 @@ export function ReviewSection({
                     </span>
                 </button>
             </h2>
-            {(status === 'unconfirmed' && editPath) || onRemove ? (
+            {status === 'unconfirmed' && editPath && (
                 <div className={styles.sectionActions}>
-                    {status === 'unconfirmed' && editPath && (
-                        <Link
-                            className={styles.editService}
-                            to={editPath}
-                            aria-label={`Изменить выбор: ${title}`}
-                        >
-                            Изменить выбор
-                        </Link>
-                    )}
-                    {onRemove && (
-                        <button
-                            type="button"
-                            className={styles.removeService}
-                            onClick={onRemove}
-                            aria-label={`Удалить: ${title}`}
-                        >
-                            Удалить
-                        </button>
-                    )}
+                    <Link
+                        className={styles.editService}
+                        to={editPath}
+                        aria-label={`Изменить выбор: ${title}`}
+                    >
+                        Изменить выбор
+                    </Link>
                 </div>
-            ) : null}
+            )}
             <div className={styles.sectionBody} id={id} hidden={!expanded}>
                 {status === 'unconfirmed' ? (
                     <p className={styles.muted}>
