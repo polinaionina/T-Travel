@@ -524,3 +524,15 @@
         padding: 10px;
     }
 }
+.insuranceErrorIllustration {
+    position: relative;
+    width: min(248px, 100%);
+    aspect-ratio: 248 / 200;
+}
+
+.insuranceErrorIllustration img {
+    position: absolute;
+    top: 7.5%;
+    left: 14.52%;
+    width: 58.32%;
+}

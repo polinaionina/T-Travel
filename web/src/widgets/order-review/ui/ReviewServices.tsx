@@ -191,16 +191,12 @@ export function ReviewServices({
     services,
     booking,
     status,
-    onRemove,
 }: {
     services: Services;
     booking: ReviewBooking;
     status: (service: BookingService) => BookingStatus | undefined;
-    onRemove?: (service: BookingService) => void;
 }): ReactElement {
     const { flight, hotel, transfer, insurance } = services;
-    const removeTransfer = onRemove ? (): void => onRemove('transfer') : undefined;
-    const removeInsurance = onRemove ? (): void => onRemove('insurance') : undefined;
 
     return (
         <div className={styles.services}>
@@ -223,7 +219,6 @@ export function ReviewServices({
                     title="Трансфер"
                     status={status('transfer')}
                     editPath={booking.editPaths.transfer}
-                    onRemove={removeTransfer}
                 >
                     <TransferDetails transfer={transfer} />
                 </ReviewSection>
@@ -233,7 +228,6 @@ export function ReviewServices({
                     title="Страхование"
                     status={status('insurance')}
                     editPath={booking.editPaths.insurance}
-                    onRemove={removeInsurance}
                 >
                     <InsuranceDetails insurance={insurance} />
                 </ReviewSection>

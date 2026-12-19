@@ -19,6 +19,8 @@ const orderSchema = z.object({
     totalPrice: z.number().nonnegative(),
     currency: z.literal('RUB'),
     failureReason: z.string().nullish(),
+    actionRequiredFor: componentType.nullish(),
+    actionRequiredComponentId: z.number().int().positive().nullish(),
     title: z.string().nullish(),
     destination: z.string().nullish(),
     dateFrom: z.string().nullish(),
@@ -46,16 +48,51 @@ export interface CheckoutOffer {
     items?: readonly { direction: string; offerId: string; passengers: number }[];
 }
 
+export interface CheckoutPriceApproval {
+    componentId: number;
+    type: OrderComponentType;
+    reason: string;
+    total: number;
+    componentPrice: number;
+    itemPrices?: readonly { direction: string; offerId: string; price: number }[];
+}
+
+export function matchesCheckoutOffer(
+    component: CheckoutOrder['components'][number],
+    offer: CheckoutOffer,
+): boolean {
+    if (component.type !== offer.type) return false;
+    if (!offer.items) return component.offerId === offer.offerId;
+    return (
+        component.items?.length === offer.items.length &&
+        component.items.every((item, index) => {
+            const selected = offer.items?.[index];
+            return (
+                item.offerId === selected?.offerId &&
+                item.direction === selected.direction &&
+                item.passengers === selected.passengers
+            );
+        })
+    );
+}
+
 const jsonHeaders = { Accept: 'application/json', 'Content-Type': 'application/json' };
 
 export class OrderError extends Error {
     readonly code?: string;
     readonly status: number;
+    readonly componentType?: OrderComponentType;
 
-    constructor(status: number, message: string, code?: string) {
+    constructor(
+        status: number,
+        message: string,
+        code?: string,
+        componentType?: OrderComponentType,
+    ) {
         super(message);
         this.status = status;
         this.code = code;
+        this.componentType = componentType;
     }
 }
 
@@ -138,29 +175,46 @@ export async function cancelOrder(id: number, signal: AbortSignal): Promise<Chec
     );
 }
 
-export async function deleteOrderComponent(
-    orderId: number,
-    componentId: number,
-    signal: AbortSignal,
-): Promise<CheckoutOrder> {
-    return readOrder(
-        await fetchOrchestrator(`/orders/${orderId}/components/${componentId}`, {
-            method: 'DELETE',
-            headers: jsonHeaders,
-            signal,
-        }),
-    );
-}
-
 export async function confirmCheckoutOrder(
     id: number,
     offers: readonly CheckoutOffer[],
     signal: AbortSignal,
     onUpdate: (order: CheckoutOrder) => void,
+    approval?: CheckoutPriceApproval,
 ): Promise<CheckoutOrder> {
     let order = await readCheckoutOrder(id, signal);
     onUpdate(order);
     if (order.status !== 'DRAFT' && order.status !== 'ACTION_REQUIRED') return order;
+
+    // A replacement may be selected before the background cancellation releases the old reservation.
+    const waitingForRelease = (current: CheckoutOrder): boolean =>
+        ['DRAFT', 'ACTION_REQUIRED'].includes(current.status) &&
+        current.components.some(
+            (component) =>
+                (offers.some(({ type }) => type === component.type) &&
+                    ['RESERVING', 'UNKNOWN'].includes(component.status)) ||
+                (component.id === current.actionRequiredComponentId &&
+                    component.status === 'COMPENSATING'),
+        );
+    const deadline = Date.now() + 12_000;
+    while (waitingForRelease(order) && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 600));
+        signal.throwIfAborted();
+        order = await readCheckoutOrder(id, signal);
+        onUpdate(order);
+    }
+    if (order.status !== 'DRAFT' && order.status !== 'ACTION_REQUIRED') return order;
+    if (approval) {
+        const component = order.components.find(({ id }) => id === approval.componentId);
+        if (
+            order.actionRequiredComponentId !== approval.componentId ||
+            order.failureReason !== approval.reason ||
+            !component ||
+            !offers.some((offer) => matchesCheckoutOffer(component, offer))
+        ) {
+            throw new OrderError(409, 'Данные заказа снова изменились', 'PRICE_APPROVAL_STALE');
+        }
+    }
 
     if (order.components.some((component) => !offers.some(({ type }) => type === component.type))) {
         throw new Error(
@@ -168,19 +222,21 @@ export async function confirmCheckoutOrder(
         );
     }
 
-    for (const { type, offerId, offer, items } of offers) {
+    for (const selection of offers) {
+        const { type, offerId, offer, items } = selection;
         const existing = order.components.find((component) => component.type === type);
-        const matches = items
-            ? existing?.items &&
-              existing.items.length === items.length &&
-              existing.items.every((item, index) => item.offerId === items[index]?.offerId)
-            : existing?.offerId === offerId;
+        const matches = existing && matchesCheckoutOffer(existing, selection);
         if (existing?.status === 'CONFIRMED') {
             if (!matches) throw new Error('Подтверждённую услугу нельзя заменить в этом заказе.');
             continue;
         }
         if (existing && ['RESERVING', 'UNKNOWN', 'COMPENSATING'].includes(existing.status)) {
-            throw new Error('Поставщик ещё обрабатывает услугу. Повторите попытку позже.');
+            throw new OrderError(
+                409,
+                'Поставщик ещё обрабатывает услугу',
+                'BOOKING_PROCESSING',
+                type,
+            );
         }
         if (
             existing?.status === 'RESERVED' &&
@@ -191,15 +247,49 @@ export async function confirmCheckoutOrder(
 
         const body: Record<string, unknown> = { offerId, offer };
         if (items) body.items = items;
-        order = await readOrder(
-            await fetchOrchestrator(`/orders/${id}/components/${type}`, {
-                method: 'PUT',
-                headers: jsonHeaders,
-                body: JSON.stringify(body),
-                signal,
-            }),
-        );
+        try {
+            order = await readOrder(
+                await fetchOrchestrator(`/orders/${id}/components/${type}`, {
+                    method: 'PUT',
+                    headers: jsonHeaders,
+                    body: JSON.stringify(body),
+                    signal,
+                }),
+            );
+        } catch (reason) {
+            if (
+                reason instanceof OrderError &&
+                (reason.code === 'OFFER_UNAVAILABLE' || reason.code === 'SUPPLIER_UNAVAILABLE')
+            )
+                throw new OrderError(reason.status, reason.message, reason.code, type);
+            throw reason;
+        }
         onUpdate(order);
+    }
+
+    if (approval) {
+        const component = order.components.find(({ type }) => type === approval.type);
+        const priceTooHigh =
+            !component ||
+            component.price === undefined ||
+            component.price > approval.componentPrice ||
+            order.totalPrice > approval.total;
+        const approvedItems = approval.itemPrices;
+        const itemsTooHigh =
+            approvedItems &&
+            (component?.items?.length !== approvedItems.length ||
+                component.items.some(({ direction, offerId, price }) => {
+                    const limit = approvedItems.find(
+                        (item) => item.direction === direction && item.offerId === offerId,
+                    );
+                    return !limit || price == null || price > limit.price;
+                }));
+        if (priceTooHigh || itemsTooHigh)
+            throw new OrderError(
+                409,
+                'Цена при повторном бронировании выше согласованной',
+                'PRICE_APPROVAL_EXCEEDED',
+            );
     }
 
     const response = await fetchOrchestrator(`/orders/${id}/submit`, {

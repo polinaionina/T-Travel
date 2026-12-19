@@ -67,16 +67,15 @@
     gap: 10px;
 }
 
-.personalFields > div {
+.field,
+.contactField {
     display: grid;
     min-width: 0;
     gap: 4px;
 }
 
-.personalFields .genderError {
-    margin: 0;
-    font-size: 13px;
-    color: #b42318;
+.field[hidden] {
+    display: none;
 }
 
 @container passenger-fields (min-width: calc(20rem + 10px)) {
@@ -91,8 +90,7 @@
     }
 }
 
-.fields > input,
-.contact > input,
+.fields .field > input,
 .contactField > input,
 .dateField {
     min-width: 0;
@@ -108,7 +106,7 @@
 .form input::placeholder {
     color: var(--color-text-muted);
 }
-.fields > input,
+.fields .field > input,
 .dateField {
     min-height: 62px;
     padding: 10px 20px;
@@ -117,7 +115,7 @@
     font-size: 16px;
     line-height: 20px;
 }
-.fields > input:disabled {
+.fields .field > input:disabled {
     background: var(--color-background);
 }
 .dateField {
@@ -157,13 +155,8 @@
     outline: none;
 }
 
-.form[data-validation-attempted='true']
-    :is(
-        .fields > input:invalid,
-        .contact > input:invalid,
-        .contactField > input:invalid,
-        .dateField:has(input:invalid)
-    ) {
+.form :is(.field > input, .contactField > input)[aria-invalid='true'],
+.form .dateField:has(input[aria-invalid='true']) {
     outline: 2px solid #b42318;
     outline-offset: -2px;
 }
@@ -171,11 +164,8 @@
     display: grid;
     gap: 4px;
 }
-.consentField .consentError {
-    margin: 0;
+.consentField .fieldError {
     padding-inline-start: 60px;
-    color: #b42318;
-    font-size: 13px;
 }
 .consent,
 .noPatronymic {
@@ -247,14 +237,8 @@
     }
 }
 
-.serverError {
-    grid-column: 1 / -1;
+.card .fieldError {
     margin: 0;
     color: #b42318;
     font-size: 13px;
-}
-
-.contactField {
-    display: grid;
-    gap: 4px;
 }

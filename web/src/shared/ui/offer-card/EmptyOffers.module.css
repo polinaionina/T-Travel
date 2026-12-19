@@ -25,6 +25,7 @@
     line-height: normal;
 }
 
-.empty a {
+.empty a,
+.empty button {
     width: min(220px, 100%);
 }

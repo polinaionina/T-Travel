@@ -48,7 +48,7 @@ export interface ReviewServices {
 }
 
 export type BookingService = 'flight' | 'hotel' | 'transfer' | 'insurance';
-export type BookingStatus = 'confirmed' | 'booking' | 'unconfirmed' | 'reserved' | 'not-started';
+export type BookingStatus = 'confirmed' | 'booking' | 'unconfirmed';
 export type BookingStatuses = Partial<Record<BookingService, BookingStatus>>;
 
 export interface ReviewBooking {

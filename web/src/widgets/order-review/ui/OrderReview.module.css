@@ -180,12 +180,6 @@
     color: #b42318;
 }
 
-.bookingStatus[data-status='not-started'] {
-    background: #f0f2f5;
-    color: var(--color-text-muted);
-}
-
-.bookingStatus[data-status='reserved'],
 .bookingStatus[data-status='booking'] {
     background: var(--color-selected);
     color: var(--color-accent);
@@ -243,20 +237,6 @@
 }
 
 .editService:hover {
-    text-decoration: underline;
-}
-
-.removeService {
-    padding: 0;
-    border: none;
-    background: none;
-    color: var(--color-danger, #d32f2f);
-    font: inherit;
-    font-weight: 500;
-    cursor: pointer;
-}
-
-.removeService:hover {
     text-decoration: underline;
 }
 
@@ -388,4 +368,70 @@
     .sectionActions {
         margin-inline: 14px;
     }
+}
+.issueDialog {
+    width: min(520px, calc(100% - 32px));
+    max-height: calc(100% - 32px);
+    padding: 28px;
+    overflow: auto;
+    border: 0;
+    border-radius: var(--radius-lg);
+    background: white;
+    color: var(--color-text);
+}
+
+.issueDialog::backdrop {
+    background: rgb(28 38 55 / 45%);
+}
+
+.issueDialog h2 {
+    margin: 0 0 24px;
+    font-size: 24px;
+    line-height: 28px;
+    font-weight: var(--font-weight-semibold);
+}
+
+.issueDescription {
+    display: grid;
+    gap: 24px;
+    font-size: 16px;
+    line-height: 24px;
+}
+
+.issueDescription p {
+    margin: 0;
+}
+
+.issuePrices {
+    display: grid;
+    gap: 8px;
+}
+
+.issueDirection,
+.issueNewPrice,
+.issueTotal {
+    font-weight: var(--font-weight-semibold);
+}
+
+.issuePreviousPrice {
+    color: var(--color-text-muted);
+}
+
+.issueTotal {
+    padding-top: 24px;
+    border-top: 1px solid #d5dce7;
+    font-size: 18px;
+}
+
+.issueActions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 24px;
+}
+
+.issueActions button {
+    font-size: 16px;
+    line-height: 20px;
+    font-weight: var(--font-weight-semibold);
 }
